@@ -1,9 +1,9 @@
-﻿import { useEffect, useState } from 'react';
-import { AnimatePresence, motion, type PanInfo } from 'framer-motion';
-import { ArrowLeft, Bot, ChevronLeft, ChevronRight, Eye, Flag, Star, X } from 'lucide-react';
+﻿import { useState } from 'react';
+import { motion } from 'framer-motion';
+import { ArrowLeft, Bot, Eye, Flag, Star } from 'lucide-react';
 import { CATEGORY_META, CURRENCY_SYMBOLS, GENDER_OPTIONS } from '../constants';
-import { haptic } from '../telegram';
 import type { Application } from '../types';
+import { ZoomableLightbox } from './ZoomableLightbox';
 
 interface Props {
   application: Application;
@@ -23,46 +23,9 @@ export function ProfileDetailModal({
   onReport,
 }: Props) {
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
-  const [slideDir, setSlideDir] = useState<number>(1);
   const [showReport, setShowReport] = useState(false);
   const [reportReason, setReportReason] = useState('');
   const [revealedNsfw, setRevealedNsfw] = useState(false);
-
-  const totalArtworks = application.artworks.length;
-
-  const goNextArt = () => {
-    if (lightboxIndex === null || totalArtworks <= 1) return;
-    haptic('light');
-    setSlideDir(1);
-    setLightboxIndex((i) => (i === null ? 0 : (i + 1) % totalArtworks));
-  };
-
-  const goPrevArt = () => {
-    if (lightboxIndex === null || totalArtworks <= 1) return;
-    haptic('light');
-    setSlideDir(-1);
-    setLightboxIndex((i) => (i === null ? 0 : (i - 1 + totalArtworks) % totalArtworks));
-  };
-
-  useEffect(() => {
-    if (lightboxIndex === null) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'ArrowRight') goNextArt();
-      else if (e.key === 'ArrowLeft') goPrevArt();
-      else if (e.key === 'Escape') setLightboxIndex(null);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lightboxIndex, totalArtworks]);
-
-  const handleLightboxDragEnd = (_: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
-    if (info.offset.x < -55 || info.velocity.x < -300) {
-      goNextArt();
-    } else if (info.offset.x > 55 || info.velocity.x > 300) {
-      goPrevArt();
-    }
-  };
 
   const author = application.author;
   const genderShort = GENDER_OPTIONS.find((g) => g.value === author?.gender)?.short ?? '';
@@ -262,93 +225,13 @@ export function ProfileDetailModal({
         </div>
       </div>
 
-      {/* Swipeable Gallery Lightbox */}
+      {/* Pinch-to-Zoom & Double-Tap Swipeable Gallery Lightbox */}
       {lightboxIndex !== null && (
-        <div
-          onClick={() => setLightboxIndex(null)}
-          className="absolute inset-0 z-50 bg-black/95 flex flex-col items-center justify-center p-4 select-none"
-        >
-          {/* Top bar: counter + close */}
-          <div className="absolute top-4 inset-x-4 z-20 flex items-center justify-between">
-            <span className="px-3 py-1 rounded-full bg-white/15 backdrop-blur text-white text-xs font-extrabold">
-              {lightboxIndex + 1} / {totalArtworks}
-            </span>
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                setLightboxIndex(null);
-              }}
-              className="w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center cursor-pointer"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
-
-          {/* Swipeable image container */}
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="relative w-full flex-1 flex items-center justify-center overflow-hidden my-12"
-          >
-            <AnimatePresence mode="popLayout" initial={false} custom={slideDir}>
-              <motion.img
-                key={lightboxIndex}
-                src={application.artworks[lightboxIndex]}
-                alt={`Art ${lightboxIndex + 1}`}
-                drag={totalArtworks > 1 ? 'x' : false}
-                dragConstraints={{ left: 0, right: 0 }}
-                dragElastic={0.75}
-                onDragEnd={handleLightboxDragEnd}
-                initial={{ x: slideDir > 0 ? 220 : -220, opacity: 0 }}
-                animate={{ x: 0, opacity: 1 }}
-                exit={{ x: slideDir > 0 ? -220 : 220, opacity: 0 }}
-                transition={{ type: 'spring', stiffness: 320, damping: 30 }}
-                draggable={false}
-                className="max-w-full max-h-full rounded-2xl object-contain cursor-grab active:cursor-grabbing"
-              />
-            </AnimatePresence>
-
-            {totalArtworks > 1 && (
-              <>
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    goPrevArt();
-                  }}
-                  className="absolute left-1 w-10 h-10 rounded-full bg-black/50 hover:bg-black/75 text-white flex items-center justify-center cursor-pointer backdrop-blur"
-                >
-                  <ChevronLeft className="w-5 h-5" />
-                </button>
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    goNextArt();
-                  }}
-                  className="absolute right-1 w-10 h-10 rounded-full bg-black/50 hover:bg-black/75 text-white flex items-center justify-center cursor-pointer backdrop-blur"
-                >
-                  <ChevronRight className="w-5 h-5" />
-                </button>
-              </>
-            )}
-          </div>
-
-          {/* Bottom dots */}
-          {totalArtworks > 1 && (
-            <div className="absolute bottom-5 flex items-center gap-1.5 z-20" onClick={(e) => e.stopPropagation()}>
-              {application.artworks.map((_, idx) => (
-                <button
-                  key={idx}
-                  onClick={() => {
-                    setSlideDir(idx > lightboxIndex ? 1 : -1);
-                    setLightboxIndex(idx);
-                  }}
-                  className={`h-2 rounded-full transition-all cursor-pointer ${
-                    idx === lightboxIndex ? 'w-6 bg-[#D7BFE8]' : 'w-2 bg-white/35 hover:bg-white/60'
-                  }`}
-                />
-              ))}
-            </div>
-          )}
-        </div>
+        <ZoomableLightbox
+          artworks={application.artworks}
+          initialIndex={lightboxIndex}
+          onClose={() => setLightboxIndex(null)}
+        />
       )}
 
       {/* Report Dialog */}
