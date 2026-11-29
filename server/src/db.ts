@@ -152,6 +152,7 @@ ensureColumn('applications', 'ai_detected_reason', "TEXT NOT NULL DEFAULT ''");
 ensureColumn('applications', 'age_rating', "TEXT NOT NULL DEFAULT 'all'");
 ensureColumn('applications', 'rate_amount', "TEXT NOT NULL DEFAULT ''");
 ensureColumn('applications', 'rate_currency', "TEXT NOT NULL DEFAULT 'UAH'");
+ensureColumn('applications', 'details', "TEXT NOT NULL DEFAULT '[]'");
 ensureColumn('feedback', 'is_read', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('responses', 'kind', "TEXT NOT NULL DEFAULT 'response'");
 ensureColumn('responses', 'from_shared_tg', 'INTEGER NOT NULL DEFAULT 0');
@@ -195,6 +196,7 @@ export function mapApplication(row: Record<string, unknown>): Application {
     title: String(row.title ?? ''),
     description: String(row.description ?? ''),
     tags: safeJsonArray(row.tags),
+    details: safeJsonArray(row.details),
     artworks: safeJsonArray(row.artworks),
     is_ai: Boolean(row.is_ai),
     ai_detected_reason: String(row.ai_detected_reason ?? ''),

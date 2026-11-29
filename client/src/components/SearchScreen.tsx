@@ -1,5 +1,5 @@
 ﻿import { useEffect, useState } from 'react';
-import { Search, SlidersHorizontal } from 'lucide-react';
+import { ChevronDown, Search, SlidersHorizontal } from 'lucide-react';
 import { api } from '../api';
 import { ALL_TAGS, CATEGORY_META } from '../constants';
 import type { AppCategory, Application } from '../types';
@@ -13,6 +13,7 @@ export function SearchScreen({ onSelectApp, onOpenFilters }: Props) {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<'all' | AppCategory>('all');
   const [selectedTag, setSelectedTag] = useState('');
+  const [tagsOpen, setTagsOpen] = useState(false);
   const [apps, setApps] = useState<Application[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -93,29 +94,45 @@ export function SearchScreen({ onSelectApp, onOpenFilters }: Props) {
 
       {/* Scrollable Content */}
       <div className="flex-1 overflow-y-auto px-4 pb-4 space-y-4">
-        {/* Popular Tags */}
-        <div>
-          <h2 className="text-xs font-extrabold text-[#6F6680] uppercase tracking-wider mb-2">
-            Популярні теги
-          </h2>
-          <div className="flex flex-wrap gap-1.5">
-            {ALL_TAGS.slice(0, 8).map((tag) => {
-              const active = selectedTag === tag;
-              return (
-                <button
-                  key={tag}
-                  onClick={() => setSelectedTag(active ? '' : tag)}
-                  className={`px-3 py-1 rounded-full text-xs font-bold transition cursor-pointer ${
-                    active
-                      ? 'bg-[#2B243A] text-white'
-                      : 'bg-white border border-[#E6DDD2] text-[#3B3250] hover:border-[#6C53A8]'
-                  }`}
-                >
-                  {tag}
-                </button>
-              );
-            })}
-          </div>
+        {/* Popular Tags under neat spoiler */}
+        <div className="rounded-2xl bg-white border border-[#E6DDD2] overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setTagsOpen((v) => !v)}
+            className="w-full px-3.5 py-2.5 flex items-center justify-between text-left cursor-pointer"
+          >
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-extrabold text-[#2B243A]">Популярні теги</span>
+              {selectedTag && (
+                <span className="px-2 py-0.5 rounded-full bg-[#6C53A8] text-white text-[10px] font-bold">
+                  {selectedTag}
+                </span>
+              )}
+            </div>
+            <ChevronDown
+              className={`w-4 h-4 text-[#6F6680] transition-transform ${tagsOpen ? 'rotate-180' : ''}`}
+            />
+          </button>
+          {tagsOpen && (
+            <div className="px-3 pb-3 pt-0.5 flex flex-wrap gap-1.5">
+              {ALL_TAGS.slice(0, 12).map((tag) => {
+                const active = selectedTag === tag;
+                return (
+                  <button
+                    key={tag}
+                    onClick={() => setSelectedTag(active ? '' : tag)}
+                    className={`px-3 py-1 rounded-full text-xs font-bold transition cursor-pointer ${
+                      active
+                        ? 'bg-[#6C53A8] text-white'
+                        : 'bg-[#FBF7F2] border border-[#E6DDD2] text-[#3B3250] hover:border-[#6C53A8]'
+                    }`}
+                  >
+                    {tag}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {/* Grid */}

@@ -1,6 +1,7 @@
-﻿import { useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowLeft, Bot, Eye, Flag, Star } from 'lucide-react';
+import { ArrowLeft, Bot, Eye, Flag, ShieldAlert, Star, Trash2 } from 'lucide-react';
+import { api } from '../api';
 import { CATEGORY_META, CURRENCY_SYMBOLS, GENDER_OPTIONS } from '../constants';
 import type { Application } from '../types';
 import { ZoomableLightbox } from './ZoomableLightbox';
@@ -8,6 +9,8 @@ import { ZoomableLightbox } from './ZoomableLightbox';
 interface Props {
   application: Application;
   isOwn?: boolean;
+  canModerate?: boolean;
+  onAdminUpdated?: () => void;
   onClose: () => void;
   onRespond: (app: Application) => void;
   onToggleFavorite: (app: Application) => void;
@@ -17,19 +20,53 @@ interface Props {
 export function ProfileDetailModal({
   application,
   isOwn = false,
+  canModerate = false,
+  onAdminUpdated,
   onClose,
   onRespond,
   onToggleFavorite,
   onReport,
 }: Props) {
+  const [appState, setAppState] = useState<Application>(application);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [showReport, setShowReport] = useState(false);
   const [reportReason, setReportReason] = useState('');
   const [revealedNsfw, setRevealedNsfw] = useState(false);
+  const [modBusy, setModBusy] = useState(false);
 
-  const author = application.author;
+  useEffect(() => {
+    setAppState(application);
+  }, [application]);
+
+  const handleAdminFlags = async (patch: {
+    age_rating?: 'all' | '16+' | '18+';
+    is_ai?: boolean;
+    remove_artwork_index?: number;
+  }) => {
+    if (modBusy || appState.id <= 0) return;
+    setModBusy(true);
+    try {
+      await api.updateAppFlags(appState.id, patch);
+      setAppState((prev) => ({
+        ...prev,
+        age_rating: patch.age_rating ?? prev.age_rating,
+        is_ai: patch.is_ai !== undefined ? patch.is_ai : prev.is_ai,
+        artworks:
+          patch.remove_artwork_index !== undefined
+            ? prev.artworks.filter((_, idx) => idx !== patch.remove_artwork_index)
+            : prev.artworks,
+      }));
+      onAdminUpdated?.();
+    } catch {
+      // Ignore error
+    } finally {
+      setModBusy(false);
+    }
+  };
+
+  const author = appState.author;
   const genderShort = GENDER_OPTIONS.find((g) => g.value === author?.gender)?.short ?? '';
-  const isBlurred = application.age_rating === '18+' && !revealedNsfw;
+  const isBlurred = appState.age_rating === '18+' && !revealedNsfw;
 
   return (
     <motion.div
@@ -127,46 +164,99 @@ export function ProfileDetailModal({
         {/* Category & Safety Markers */}
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center px-3 py-1 rounded-xl bg-[#EDE6F7] text-[#5B4196] text-xs font-extrabold">
-            {CATEGORY_META[application.category]?.label}
+            {CATEGORY_META[appState.category]?.label}
           </span>
 
-          {application.is_friend && (
+          {appState.is_friend && (
             <span className="inline-flex items-center px-2.5 py-1 rounded-xl bg-amber-100 text-amber-800 text-xs font-extrabold">
               ⭐ Друг
             </span>
           )}
 
-          {application.has_chat && (
+          {appState.has_chat && (
             <span className="inline-flex items-center px-2.5 py-1 rounded-xl bg-emerald-100 text-emerald-700 text-xs font-extrabold">
               💬 Вже є чат
             </span>
           )}
 
-          {application.rate_amount && (
+          {appState.rate_amount && (
             <span className="inline-flex items-center px-3 py-1 rounded-xl bg-emerald-100 text-emerald-800 text-xs font-extrabold">
-              Рейт: {application.rate_amount} {CURRENCY_SYMBOLS[application.rate_currency ?? 'UAH']}
+              Рейт: {appState.rate_amount} {CURRENCY_SYMBOLS[appState.rate_currency ?? 'UAH']}
             </span>
           )}
 
-          {application.is_ai && (
+          {appState.is_ai && (
             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-amber-100 text-amber-900 text-xs font-extrabold">
               <Bot className="w-3.5 h-3.5" />
               ШІ-арт
             </span>
           )}
 
-          {application.age_rating !== 'all' && (
+          {appState.age_rating !== 'all' && (
             <span className="inline-flex items-center px-2.5 py-1 rounded-xl bg-rose-100 text-rose-700 text-xs font-extrabold">
-              🔞 {application.age_rating}
+              🔞 {appState.age_rating}
             </span>
           )}
         </div>
 
+        {/* Category-specific Details Chips */}
+        {appState.details && appState.details.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {appState.details.map((item) => (
+              <span
+                key={item}
+                className="px-2.5 py-1 rounded-xl bg-white border border-[#E4DAD0] text-[#4E3B7D] text-xs font-bold"
+              >
+                {item}
+              </span>
+            ))}
+          </div>
+        )}
+
+        {/* Quick Moderation Controls for Admins & Moderators */}
+        {canModerate && appState.id > 0 && (
+          <div className="rounded-2xl bg-[#2B243A] text-white p-3 space-y-2">
+            <div className="flex items-center gap-1.5 text-[11px] font-extrabold text-[#D7BFE8]">
+              <ShieldAlert className="w-3.5 h-3.5" />
+              Модерація анкети
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {(['all', '16+', '18+'] as const).map((rating) => (
+                <button
+                  key={rating}
+                  type="button"
+                  disabled={modBusy}
+                  onClick={() => handleAdminFlags({ age_rating: rating })}
+                  className={`px-2.5 py-1 rounded-xl text-[11px] font-extrabold transition cursor-pointer disabled:opacity-50 ${
+                    appState.age_rating === rating
+                      ? rating === '18+'
+                        ? 'bg-rose-500 text-white'
+                        : 'bg-[#8B6FC9] text-white'
+                      : 'bg-white/10 text-white/80 hover:bg-white/20'
+                  }`}
+                >
+                  {rating === 'all' ? 'Без цензури' : rating === '18+' ? '🔞 18+ Блюр' : '16+'}
+                </button>
+              ))}
+              <button
+                type="button"
+                disabled={modBusy}
+                onClick={() => handleAdminFlags({ is_ai: !appState.is_ai })}
+                className={`px-2.5 py-1 rounded-xl text-[11px] font-extrabold transition cursor-pointer disabled:opacity-50 ${
+                  appState.is_ai ? 'bg-amber-500 text-white' : 'bg-white/10 text-white/80 hover:bg-white/20'
+                }`}
+              >
+                🤖 ШІ: {appState.is_ai ? 'Так' : 'Ні'}
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Application Title & Description */}
         <div className="bg-white rounded-2xl p-3.5 border border-[#EAE1D7]">
-          <h3 className="font-extrabold text-[#2B243A] text-base">{application.title}</h3>
+          <h3 className="font-extrabold text-[#2B243A] text-base">{appState.title}</h3>
           <p className="text-sm text-[#4A415D] mt-1.5 leading-relaxed whitespace-pre-line">
-            {application.description}
+            {appState.description}
           </p>
         </div>
 
@@ -182,7 +272,7 @@ export function ProfileDetailModal({
         <div>
           <div className="text-xs font-extrabold text-[#6F6680] uppercase tracking-wider mb-1.5">Теги</div>
           <div className="flex flex-wrap gap-1.5">
-            {Array.from(new Set([...application.tags, ...(author?.tags ?? [])])).map((tag) => (
+            {Array.from(new Set([...appState.tags, ...(author?.tags ?? [])])).map((tag) => (
               <span
                 key={tag}
                 className="px-3 py-1 rounded-full bg-[#EDE6F7] text-[#4E3B7D] text-xs font-bold"
@@ -199,7 +289,7 @@ export function ProfileDetailModal({
             <div className="flex items-center gap-2">
               <span className="text-sm font-extrabold text-[#2B243A]">Роботи</span>
               <span className="px-2 py-0.5 rounded-full bg-[#EDE6F7] text-[#6C53A8] text-xs font-extrabold">
-                {application.artworks.length}
+                {appState.artworks.length}
               </span>
             </div>
             {isBlurred && (
@@ -213,25 +303,44 @@ export function ProfileDetailModal({
           </div>
 
           <div className="grid grid-cols-3 gap-2">
-            {application.artworks.map((img, i) => (
-              <button
-                key={i}
-                onClick={() => (isBlurred ? setRevealedNsfw(true) : setLightboxIndex(i))}
-                className="relative aspect-square rounded-2xl overflow-hidden bg-[#2B243A] border border-[#E4DAD0] cursor-pointer"
+            {appState.artworks.map((img, i) => (
+              <div
+                key={`${img}-${i}`}
+                className="relative aspect-square rounded-2xl overflow-hidden bg-[#2B243A] border border-[#E4DAD0]"
               >
-                <img
-                  src={img}
-                  alt={`Art ${i + 1}`}
-                  className={`w-full h-full object-cover transition ${
-                    isBlurred ? 'blur-xl scale-110 opacity-70' : 'hover:scale-105'
-                  }`}
-                />
-                {isBlurred && (
-                  <span className="absolute inset-0 flex items-center justify-center text-white text-xs font-extrabold">
-                    🔞 18+
-                  </span>
+                <button
+                  type="button"
+                  onClick={() => (isBlurred ? setRevealedNsfw(true) : setLightboxIndex(i))}
+                  className="w-full h-full block cursor-pointer"
+                >
+                  <img
+                    src={img}
+                    alt={`Art ${i + 1}`}
+                    className={`w-full h-full object-cover transition ${
+                      isBlurred ? 'blur-xl scale-110 opacity-70' : 'hover:scale-105'
+                    }`}
+                  />
+                  {isBlurred && (
+                    <span className="absolute inset-0 flex items-center justify-center text-white text-xs font-extrabold">
+                      🔞 18+
+                    </span>
+                  )}
+                </button>
+                {canModerate && appState.id > 0 && (
+                  <button
+                    type="button"
+                    disabled={modBusy}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleAdminFlags({ remove_artwork_index: i });
+                    }}
+                    title="Видалити арт (модерація)"
+                    className="absolute top-1 right-1 w-6 h-6 rounded-full bg-rose-600/90 hover:bg-rose-600 text-white flex items-center justify-center shadow cursor-pointer disabled:opacity-50"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
                 )}
-              </button>
+              </div>
             ))}
           </div>
         </div>
@@ -240,7 +349,7 @@ export function ProfileDetailModal({
       {/* Pinch-to-Zoom & Double-Tap Swipeable Gallery Lightbox */}
       {lightboxIndex !== null && (
         <ZoomableLightbox
-          artworks={application.artworks}
+          artworks={appState.artworks}
           initialIndex={lightboxIndex}
           onClose={() => setLightboxIndex(null)}
         />

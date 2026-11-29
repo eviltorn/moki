@@ -71,6 +71,7 @@ export const api = {
     title: string;
     description: string;
     tags: string[];
+    details?: string[];
     artworks: string[];
     is_ai?: boolean;
     ai_detected_reason?: string;
@@ -88,6 +89,7 @@ export const api = {
       title: string;
       description: string;
       tags: string[];
+      details?: string[];
       artworks: string[];
       is_ai?: boolean;
       rate_amount?: string;
@@ -178,7 +180,10 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ decision }),
     }),
-  updateAppFlags: (id: number, flags: { is_ai?: boolean; age_rating?: 'all' | '16+' | '18+' }) =>
+  updateAppFlags: (
+    id: number,
+    flags: { is_ai?: boolean; age_rating?: 'all' | '16+' | '18+'; remove_artwork_index?: number }
+  ) =>
     request<{ ok: boolean }>(`/admin/applications/${id}/flags`, {
       method: 'POST',
       body: JSON.stringify(flags),

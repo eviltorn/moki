@@ -155,6 +155,11 @@ export function createApiRoutes(): Hono<Env> {
     return rows.map((r) => {
       const app = mapApplication(r);
       app.author = getUserById(app.user_id) ?? undefined;
+      // Also honor 18+/16+ tags from author's profile if app rating wasn't explicitly set
+      if (app.age_rating === 'all' && app.author?.tags?.length) {
+        const inferred = detectAgeRatingFromTags([...app.tags, ...app.author.tags]);
+        if (inferred !== 'all') app.age_rating = inferred;
+      }
       app.is_favorited = favSet.has(app.id);
       app.has_chat = chatSet.has(app.user_id);
       app.is_friend = friendSet.has(app.user_id);
@@ -428,6 +433,23 @@ export function createApiRoutes(): Hono<Env> {
 
     const category = String(body.category ?? 'art_friend');
     if (category === 'showcase') {
+      const nonShowcaseCount = (
+        db
+          .prepare(
+            "SELECT COUNT(*) as c FROM applications WHERE user_id = ? AND category != 'showcase' AND status IN ('active', 'pending')"
+          )
+          .get(user.id) as { c: number }
+      ).c;
+      if (nonShowcaseCount === 0 && !user.is_admin) {
+        return c.json(
+          {
+            error:
+              'Щоб створити Портфоліо, спочатку додайте хоча б одну заявку для знайомства (Арт-друг, Колаборація або Команда).',
+          },
+          400
+        );
+      }
+
       const showcaseCount = (
         db
           .prepare(
@@ -454,6 +476,9 @@ export function createApiRoutes(): Hono<Env> {
     const tags = Array.isArray(body.tags)
       ? body.tags.map((t: unknown) => String(t).trim().slice(0, 32)).filter(Boolean).slice(0, 15)
       : [];
+    const details = Array.isArray(body.details)
+      ? body.details.map((d: unknown) => String(d).trim().slice(0, 40)).filter(Boolean).slice(0, 6)
+      : [];
 
     const tagCheck = validateCustomTags(tags);
     if (!tagCheck.ok) {
@@ -475,7 +500,7 @@ export function createApiRoutes(): Hono<Env> {
     const rateCurrency = ['UAH', 'USD', 'EUR'].includes(String(body.rate_currency))
       ? String(body.rate_currency)
       : 'UAH';
-    const tagRating = detectAgeRatingFromTags(tags);
+    const tagRating = detectAgeRatingFromTags([...tags, ...user.tags]);
     const ageRating =
       body.age_rating === '18+' || tagRating === '18+'
         ? '18+'
@@ -490,8 +515,8 @@ export function createApiRoutes(): Hono<Env> {
 
     const info = db
       .prepare(
-        `INSERT INTO applications (user_id, category, title, description, tags, artworks, is_ai, ai_detected_reason, age_rating, rate_amount, rate_currency, status)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO applications (user_id, category, title, description, tags, details, artworks, is_ai, ai_detected_reason, age_rating, rate_amount, rate_currency, status)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         user.id,
@@ -499,6 +524,7 @@ export function createApiRoutes(): Hono<Env> {
         title,
         description,
         JSON.stringify(tags),
+        JSON.stringify(details),
         JSON.stringify(artworks),
         isAi ? 1 : 0,
         aiDetectedReason,
@@ -543,6 +569,9 @@ export function createApiRoutes(): Hono<Env> {
     const tags = Array.isArray(body.tags)
       ? body.tags.map((t: unknown) => String(t).trim().slice(0, 32)).filter(Boolean).slice(0, 15)
       : JSON.parse(String(existing.tags || '[]'));
+    const details = Array.isArray(body.details)
+      ? body.details.map((d: unknown) => String(d).trim().slice(0, 40)).filter(Boolean).slice(0, 6)
+      : JSON.parse(String(existing.details || '[]'));
     const tagCheck = validateCustomTags(tags);
     if (!tagCheck.ok) {
       return c.json({ error: `Тег "${tagCheck.badTag}" містить неприпустиму лексику` }, 400);
@@ -559,7 +588,7 @@ export function createApiRoutes(): Hono<Env> {
     const rateCurrency = ['UAH', 'USD', 'EUR'].includes(String(body.rate_currency))
       ? String(body.rate_currency)
       : String(existing.rate_currency ?? 'UAH');
-    const tagRating = detectAgeRatingFromTags(tags);
+    const tagRating = detectAgeRatingFromTags([...tags, ...user.tags]);
     const ageRating =
       body.age_rating === '18+' || tagRating === '18+'
         ? '18+'
@@ -569,9 +598,20 @@ export function createApiRoutes(): Hono<Env> {
 
     db.prepare(
       `UPDATE applications
-       SET title = ?, description = ?, tags = ?, artworks = ?, is_ai = ?, age_rating = ?, rate_amount = ?, rate_currency = ?
+       SET title = ?, description = ?, tags = ?, details = ?, artworks = ?, is_ai = ?, age_rating = ?, rate_amount = ?, rate_currency = ?
        WHERE id = ?`
-    ).run(title, description, JSON.stringify(tags), JSON.stringify(artworks), isAi, ageRating, rateAmount, rateCurrency, id);
+    ).run(
+      title,
+      description,
+      JSON.stringify(tags),
+      JSON.stringify(details),
+      JSON.stringify(artworks),
+      isAi,
+      ageRating,
+      rateAmount,
+      rateCurrency,
+      id
+    );
 
     const updated = db.prepare('SELECT * FROM applications WHERE id = ?').get(id) as Record<string, unknown>;
     return c.json({ application: enrichApps([updated], user.id)[0] });
@@ -702,8 +742,8 @@ export function createApiRoutes(): Hono<Env> {
       if (targetUser && targetUser.notifications_enabled) {
         const pushText =
           kind === 'like'
-            ? `❤️ <b>Новий лайк у MOKI!</b>\n\n<b>${user.display_name}</b> вподобав(-ла) твою заявку:\n"${String(appRow.title)}"`
-            : `💜 <b>Новий відгук у MOKI!</b>\n\n<b>${user.display_name}</b> відгукнувся(-лась) на твою заявку:\n"${String(appRow.title)}"`;
+            ? `❤️ <b>У вас нове вподобання в MOKI від ${user.display_name}!</b>`
+            : `💜 <b>У вас новий відгук у MOKI від ${user.display_name}!</b>`;
         await notifyUser(targetUser.telegram_id, pushText, process.env.WEBAPP_URL);
       }
 
@@ -762,7 +802,7 @@ export function createApiRoutes(): Hono<Env> {
       if (fromUser && fromUser.notifications_enabled) {
         await notifyUser(
           fromUser.telegram_id,
-          `✨ <b>Взаємний метч у MOKI!</b>\n\n<b>${user.display_name}</b> прийняв(-ла) твій відгук! Відкрий внутрішній чат у додатку.`,
+          `✨ <b>У вас новий метч у MOKI з ${user.display_name}!</b>\nВідкрий внутрішній чат у додатку.`,
           process.env.WEBAPP_URL
         );
       }
@@ -830,7 +870,7 @@ export function createApiRoutes(): Hono<Env> {
     if (peer && peer.notifications_enabled) {
       await notifyUser(
         peer.telegram_id,
-        `💬 <b>Нове повідомлення в MOKI від ${me.display_name}:</b>\n${text.slice(0, 140)}`,
+        `💬 <b>У вас нове повідомлення в MOKI від ${me.display_name}:</b>\n${text.slice(0, 140)}`,
         process.env.WEBAPP_URL
       );
     }
@@ -941,6 +981,7 @@ export function createApiRoutes(): Hono<Env> {
         title: `Профіль ${targetUser.display_name}`,
         description: targetUser.bio || 'Користувач ще не додав активної заявки.',
         tags: targetUser.tags,
+        details: [],
         artworks: targetUser.avatar_url ? [targetUser.avatar_url] : [],
         is_ai: false,
         ai_detected_reason: '',
@@ -1276,7 +1317,14 @@ export function createApiRoutes(): Hono<Env> {
     if (typeof body.age_rating === 'string' && ['all', '16+', '18+'].includes(body.age_rating)) {
       db.prepare('UPDATE applications SET age_rating = ? WHERE id = ?').run(body.age_rating, id);
     }
-    addModerationLog(admin.id, admin.display_name, 'Оновлено маркери анкети', `Заявка #${id}`);
+    if (typeof body.remove_artwork_index === 'number') {
+      const curArtworks = JSON.parse(String(row.artworks || '[]')) as string[];
+      if (body.remove_artwork_index >= 0 && body.remove_artwork_index < curArtworks.length) {
+        curArtworks.splice(body.remove_artwork_index, 1);
+        db.prepare('UPDATE applications SET artworks = ? WHERE id = ?').run(JSON.stringify(curArtworks), id);
+      }
+    }
+    addModerationLog(admin.id, admin.display_name, 'Оновлено маркери/роботи анкети', `Заявка #${id}`);
     return c.json({ ok: true });
   });
 

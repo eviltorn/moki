@@ -41,6 +41,29 @@ export const CATEGORY_META: Record<
   },
 };
 
+export const CATEGORY_DETAILS: Record<AppCategory, { title: string; options: string[] }> = {
+  art_friend: {
+    title: 'Формат спілкування',
+    options: ['Скетч-вечори', 'Голосові / Discord', 'Фідбек по артам', 'Просто переписка', 'Спільні ігри'],
+  },
+  collab: {
+    title: 'Формат колаборації',
+    options: ['Арт-трейд', 'Спільний арт', 'Короткий комікс', 'DTIYS / Челендж', 'Обмін скетчами'],
+  },
+  team: {
+    title: 'Кого шукаєте в команду?',
+    options: ['2D-художник', 'Лайнер / Колір', 'Фоновик', 'Аніматор', '3D-моделлер', 'Сценарист', 'Геймдев / Код'],
+  },
+  join_project: {
+    title: 'Формат участі',
+    options: ['За ідею / Некомерційний', 'Ревшар / Частка', 'Оплачуваний', 'Геймджем', 'Довготривалий'],
+  },
+  showcase: {
+    title: 'Що пропонуєте?',
+    options: ['Відкриті комішки', 'Пошук клієнтів', 'Ділюсь стилем', 'Прайс у чаті'],
+  },
+};
+
 export interface TagGroup {
   id: string;
   title: string;

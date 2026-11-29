@@ -237,7 +237,7 @@ export function SettingsModal({
             className="w-full p-3.5 rounded-2xl bg-[#EDE6F7] hover:bg-[#DFD2F2] text-[#4E3B7D] font-extrabold text-xs flex items-center justify-center gap-2 transition cursor-pointer"
           >
             <Share2 className="w-4 h-4" />
-            Запросити друзів-художників у MOKI
+            Запросити друзів у MOKI
           </button>
 
           <button

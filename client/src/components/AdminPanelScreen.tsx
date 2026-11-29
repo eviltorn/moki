@@ -554,6 +554,8 @@ export function AdminPanelScreen({ currentUser, onClose }: Props) {
         <div className="absolute inset-0 z-50">
           <ProfileDetailModal
             application={previewApp}
+            canModerate
+            onAdminUpdated={() => load()}
             onClose={() => setPreviewApp(null)}
             onRespond={() => handleModerate(previewApp.id, 'approve')}
             onToggleFavorite={() => {}}

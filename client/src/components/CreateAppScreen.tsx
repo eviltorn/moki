@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Compass,
   ImagePlus,
+  Lock,
   Megaphone,
   Palette,
   ShieldAlert,
@@ -14,12 +15,14 @@ import {
   Users,
 } from 'lucide-react';
 import { api } from '../api';
-import { CATEGORY_META } from '../constants';
+import { CATEGORY_DETAILS, CATEGORY_META } from '../constants';
 import type { AppCategory, Application } from '../types';
 import { TagSelector } from './TagSelector';
 
 interface Props {
   editingApp?: Application;
+  hasNonShowcaseApp?: boolean;
+  isAdmin?: boolean;
   onCreated: (sentToModeration: boolean) => void;
   onCancel: () => void;
 }
@@ -32,10 +35,17 @@ const CATEGORY_ICONS: Record<AppCategory, React.ReactNode> = {
   showcase: <Megaphone className="w-7 h-7 text-[#E83A65]" />,
 };
 
-export function CreateAppScreen({ editingApp, onCreated, onCancel }: Props) {
+export function CreateAppScreen({
+  editingApp,
+  hasNonShowcaseApp = true,
+  isAdmin = false,
+  onCreated,
+  onCancel,
+}: Props) {
   const [category, setCategory] = useState<AppCategory | null>(editingApp?.category ?? null);
   const [title, setTitle] = useState(editingApp?.title ?? '');
   const [description, setDescription] = useState(editingApp?.description ?? '');
+  const [details, setDetails] = useState<string[]>(editingApp?.details ?? []);
   const [tags, setTags] = useState<string[]>(editingApp?.tags ?? ['2D', 'Digital Art']);
   const [artworks, setArtworks] = useState<string[]>(editingApp?.artworks ?? []);
   const [rateAmount, setRateAmount] = useState(editingApp?.rate_amount ?? '');
@@ -46,6 +56,12 @@ export function CreateAppScreen({ editingApp, onCreated, onCancel }: Props) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [dragIdx, setDragIdx] = useState<number | null>(null);
+
+  const toggleDetail = (opt: string) => {
+    setDetails((prev) =>
+      prev.includes(opt) ? prev.filter((item) => item !== opt) : prev.length < 6 ? [...prev, opt] : prev
+    );
+  };
 
   const moveArtwork = (from: number, to: number) => {
     if (to < 0 || to >= artworks.length || from === to) return;
@@ -95,6 +111,7 @@ export function CreateAppScreen({ editingApp, onCreated, onCancel }: Props) {
         await api.updateApp(editingApp.id, {
           title: title.trim(),
           description: description.trim(),
+          details,
           tags,
           artworks,
           is_ai: isAi,
@@ -107,6 +124,7 @@ export function CreateAppScreen({ editingApp, onCreated, onCancel }: Props) {
           category,
           title: title.trim(),
           description: description.trim(),
+          details,
           tags,
           artworks,
           is_ai: isAi,
@@ -136,15 +154,34 @@ export function CreateAppScreen({ editingApp, onCreated, onCancel }: Props) {
         <div className="flex-1 overflow-y-auto px-4 pb-6 space-y-3">
           {(Object.keys(CATEGORY_META) as AppCategory[]).map((cat) => {
             const meta = CATEGORY_META[cat];
+            const isLocked = cat === 'showcase' && !hasNonShowcaseApp && !isAdmin;
             return (
               <button
                 key={cat}
-                onClick={() => setCategory(cat)}
-                className={`w-full text-left p-4 rounded-3xl ${meta.cardBg} border border-[#E8DFD3] flex items-center justify-between gap-4 hover:brightness-[0.98] active:scale-[0.99] transition cursor-pointer shadow-sm`}
+                type="button"
+                disabled={isLocked}
+                onClick={() => {
+                  if (isLocked) return;
+                  setCategory(cat);
+                  setDetails([]);
+                }}
+                className={`w-full text-left p-4 rounded-3xl ${meta.cardBg} border border-[#E8DFD3] flex items-center justify-between gap-4 transition shadow-sm ${
+                  isLocked
+                    ? 'opacity-60 cursor-not-allowed'
+                    : 'hover:brightness-[0.98] active:scale-[0.99] cursor-pointer'
+                }`}
               >
                 <div className="space-y-1">
-                  <h2 className="text-base font-extrabold text-[#2B243A]">{meta.label}</h2>
+                  <div className="flex items-center gap-1.5">
+                    <h2 className="text-base font-extrabold text-[#2B243A]">{meta.label}</h2>
+                    {isLocked && <Lock className="w-4 h-4 text-[#B82952] shrink-0" />}
+                  </div>
                   <p className="text-xs font-semibold text-[#5E5470] leading-snug">{meta.description}</p>
+                  {isLocked && (
+                    <p className="text-[11px] font-extrabold text-[#B82952] pt-0.5">
+                      Спочатку створіть хоча б 1 заявку для знайомства або співпраці
+                    </p>
+                  )}
                 </div>
                 <div className="w-14 h-14 rounded-2xl bg-white/75 flex items-center justify-center shrink-0 shadow-sm">
                   {CATEGORY_ICONS[cat]}
@@ -201,6 +238,34 @@ export function CreateAppScreen({ editingApp, onCreated, onCancel }: Props) {
             className="w-full mt-1 px-3.5 py-2.5 rounded-2xl bg-white border border-[#E4DAD0] text-sm focus:outline-none focus:border-[#6C53A8]"
           />
         </div>
+
+        {/* Category-specific quick detail chips */}
+        {CATEGORY_DETAILS[category] && (
+          <div>
+            <label className="text-xs font-extrabold text-[#6F6680] block mb-1.5">
+              {CATEGORY_DETAILS[category].title} (за бажанням)
+            </label>
+            <div className="flex flex-wrap gap-1.5">
+              {CATEGORY_DETAILS[category].options.map((opt) => {
+                const active = details.includes(opt);
+                return (
+                  <button
+                    key={opt}
+                    type="button"
+                    onClick={() => toggleDetail(opt)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                      active
+                        ? 'bg-[#6C53A8] text-white border-[#6C53A8] shadow-xs'
+                        : 'bg-white text-[#4E3B7D] border-[#E4DAD0] hover:border-[#6C53A8]'
+                    }`}
+                  >
+                    {opt}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {/* Rate / Price input for Portfolio / Self-presentation */}
         {category === 'showcase' && (

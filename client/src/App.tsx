@@ -336,6 +336,8 @@ export function App() {
 
               {tab === 'create' && (
                 <CreateAppScreen
+                  hasNonShowcaseApp={myApps.some((a) => a.category !== 'showcase')}
+                  isAdmin={me.user.is_admin}
                   onCancel={() => setTab('feed')}
                   onCreated={(sentToMod) => {
                     hapticSuccess();
@@ -431,6 +433,8 @@ export function App() {
                 <ProfileDetailModal
                   application={selectedApp}
                   isOwn={selectedApp.user_id === me.user.id || Boolean(activeChat)}
+                  canModerate={me.user.is_admin}
+                  onAdminUpdated={() => refreshAll()}
                   onClose={() => setSelectedApp(null)}
                   onRespond={(app) => setRespondTarget(app)}
                   onToggleFavorite={handleToggleFavorite}

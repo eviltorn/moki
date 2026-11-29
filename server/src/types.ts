@@ -35,6 +35,7 @@ export interface Application {
   title: string;
   description: string;
   tags: string[];
+  details: string[];
   artworks: string[];
   is_ai: boolean;
   ai_detected_reason: string;

@@ -78,12 +78,13 @@ export function ZoomableLightbox({ artworks, initialIndex, onClose }: Props) {
   const clampOffset = (nx: number, ny: number, targetScale: number) => {
     const img = imgRef.current;
     const box = containerRef.current;
-    if (!img || !box || targetScale <= 1) return { x: 0, y: 0 };
+    if (!box || targetScale <= 1) return { x: 0, y: 0 };
 
-    const baseW = img.offsetWidth;
-    const baseH = img.offsetHeight;
-    const maxX = Math.max(0, (baseW * targetScale - box.clientWidth) / 2);
-    const maxY = Math.max(0, (baseH * targetScale - box.clientHeight) / 2);
+    const baseW = img?.offsetWidth || box.clientWidth;
+    const baseH = img?.offsetHeight || box.clientHeight;
+    // Allow panning freely to inspect every edge and corner when zoomed in
+    const maxX = Math.max((baseW * (targetScale - 1)) / 2, (baseW * targetScale - box.clientWidth) / 2 + 40);
+    const maxY = Math.max((baseH * (targetScale - 1)) / 2, (baseH * targetScale - box.clientHeight) / 2 + 40);
     return {
       x: Math.max(-maxX, Math.min(maxX, nx)),
       y: Math.max(-maxY, Math.min(maxY, ny)),
