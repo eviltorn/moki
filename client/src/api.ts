@@ -109,6 +109,11 @@ export const api = {
     }),
   shareTelegramInChat: (responseId: number) =>
     request<{ response: AppResponse }>(`/chats/${responseId}/share-telegram`, { method: 'POST' }),
+  reactToChatMessage: (responseId: number, msgId: number, emoji: string) =>
+    request<{ reactions: Record<string, string> }>(`/chats/${responseId}/messages/${msgId}/react`, {
+      method: 'POST',
+      body: JSON.stringify({ emoji }),
+    }),
 
   reportApp: (application_id: number, reason: string) =>
     request<{ ok: boolean }>('/reports', {

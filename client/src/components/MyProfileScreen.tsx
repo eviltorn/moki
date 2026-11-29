@@ -495,7 +495,7 @@ export function MyProfileScreen({
 
             <div>
               <label className="text-xs font-extrabold text-[#6F6680] block mb-1.5">Ваші напрямки та теги</label>
-              <TagSelector selected={tags} onChange={setTags} allowCustom maxTags={9} maxPerGroup={3} />
+              <TagSelector selected={tags} onChange={setTags} allowCustom maxTags={15} maxPerGroup={5} />
             </div>
           </div>
           <div className="p-4 border-t border-[#EAE1D7]">

@@ -13,6 +13,7 @@ export interface User {
   age: number | null;
   gender: GenderOption;
   show_nsfw: boolean;
+  notifications_enabled: boolean;
   bio: string;
   avatar_url: string;
   cover_url: string;
@@ -67,6 +68,7 @@ export interface ChatMessage {
   response_id: number;
   sender_id: number;
   text: string;
+  reactions: Record<string, string>;
   created_at: string;
 }
 

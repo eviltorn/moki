@@ -202,9 +202,9 @@ export function CreateAppScreen({ onCreated, onCancel }: Props) {
         {/* Grouped Tags with Custom Tags & Profanity Filter */}
         <div>
           <label className="text-xs font-extrabold text-[#6F6680] block mb-1.5">
-            Теги напрямків (до 9 · можна додати свої)
+            Теги напрямків (до 15 · можна додати свої)
           </label>
-          <TagSelector selected={tags} onChange={setTags} allowCustom maxTags={9} maxPerGroup={3} />
+          <TagSelector selected={tags} onChange={setTags} allowCustom maxTags={15} maxPerGroup={5} />
         </div>
 
         {/* Artworks Upload */}

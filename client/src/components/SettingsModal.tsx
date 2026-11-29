@@ -36,6 +36,7 @@ export function SettingsModal({
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [showNsfw, setShowNsfw] = useState(user.show_nsfw);
   const [isOnline, setIsOnline] = useState(user.is_online);
+  const [notificationsEnabled, setNotificationsEnabled] = useState(user.notifications_enabled ?? true);
 
   const handleUploadCover = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -177,6 +178,18 @@ export function SettingsModal({
           <h3 className="text-xs font-extrabold text-[#6F6680] uppercase tracking-wider">
             Приватність і контент
           </h3>
+          <label className="flex items-center justify-between p-3.5 rounded-2xl bg-white border border-[#E4DAD0] cursor-pointer">
+            <span className="text-xs font-extrabold text-[#2B243A]">Сповіщення в Telegram-боті</span>
+            <input
+              type="checkbox"
+              checked={notificationsEnabled}
+              onChange={(e) => {
+                setNotificationsEnabled(e.target.checked);
+                onUpdateUser({ notifications_enabled: e.target.checked });
+              }}
+              className="w-4 h-4 accent-[#6C53A8]"
+            />
+          </label>
           <label className="flex items-center justify-between p-3.5 rounded-2xl bg-white border border-[#E4DAD0] cursor-pointer">
             <span className="text-xs font-extrabold text-[#2B243A]">Показувати статус "Онлайн"</span>
             <input

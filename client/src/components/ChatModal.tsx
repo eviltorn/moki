@@ -12,6 +12,8 @@ interface Props {
   onOpenUserProfile: (userId: number) => void;
 }
 
+const REACTION_EMOJIS = ['❤️', '👍', '🔥', '😂', '😢', '✨'];
+
 export function ChatModal({ response: initialResponse, currentUser, onClose, onOpenUserProfile }: Props) {
   const [resp, setResp] = useState<AppResponse>(initialResponse);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -19,12 +21,20 @@ export function ChatModal({ response: initialResponse, currentUser, onClose, onO
   const [sending, setSending] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [error, setError] = useState('');
+  const [activeReactionMsgId, setActiveReactionMsgId] = useState<number | null>(null);
+  const [keyboardPad, setKeyboardPad] = useState(0);
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
   const isFromMe = resp.from_user_id === currentUser.id;
   const peer = isFromMe ? resp.to_user : resp.from_user;
   const iSharedTg = isFromMe ? resp.from_shared_tg : resp.to_shared_tg;
   const peerSharedTg = isFromMe ? resp.to_shared_tg : resp.from_shared_tg;
+
+  const scrollToBottom = (smooth = true) => {
+    setTimeout(() => {
+      bottomRef.current?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto' });
+    }, 60);
+  };
 
   const loadMessages = async () => {
     try {
@@ -44,8 +54,27 @@ export function ChatModal({ response: initialResponse, currentUser, onClose, onO
   }, [resp.id]);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    scrollToBottom(true);
   }, [messages.length]);
+
+  // Lift chat smoothly above mobile virtual keyboard using VisualViewport API
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const onResize = () => {
+      const diff = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+      setKeyboardPad(diff);
+      if (diff > 80) {
+        scrollToBottom(false);
+      }
+    };
+    vv.addEventListener('resize', onResize);
+    vv.addEventListener('scroll', onResize);
+    return () => {
+      vv.removeEventListener('resize', onResize);
+      vv.removeEventListener('scroll', onResize);
+    };
+  }, []);
 
   const handleSend = async (e?: React.FormEvent) => {
     e?.preventDefault();
@@ -58,6 +87,7 @@ export function ChatModal({ response: initialResponse, currentUser, onClose, onO
       setMessages((prev) => [...prev, res.message]);
       setText('');
       haptic('light');
+      scrollToBottom(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не вдалося надіслати');
     } finally {
@@ -80,12 +110,24 @@ export function ChatModal({ response: initialResponse, currentUser, onClose, onO
     }
   };
 
+  const handleReact = async (msgId: number, emoji: string) => {
+    haptic('light');
+    setActiveReactionMsgId(null);
+    try {
+      const res = await api.reactToChatMessage(resp.id, msgId, emoji);
+      setMessages((prev) => prev.map((m) => (m.id === msgId ? { ...m, reactions: res.reactions } : m)));
+    } catch {
+      // Ignore error
+    }
+  };
+
   return (
     <motion.div
       initial={{ x: '100%' }}
       animate={{ x: 0 }}
       exit={{ x: '100%' }}
       transition={{ type: 'spring', damping: 28, stiffness: 300 }}
+      style={{ paddingBottom: keyboardPad > 0 ? `${keyboardPad}px` : undefined }}
       className="absolute inset-0 z-50 bg-[#FBF7F2] flex flex-col"
     >
       {/* Header */}
@@ -140,12 +182,15 @@ export function ChatModal({ response: initialResponse, currentUser, onClose, onO
       </div>
 
       {/* Info Banner */}
-      <div className="px-3 py-2 bg-[#EFE8F6] border-b border-[#EAE1D7] text-[11px] font-semibold text-[#514273] text-center">
-        Поспілкуйтеся тут, а коли довірятимете одне одному - натисніть "Дати TG" зверху.
+      <div className="px-3 py-1.5 bg-[#EFE8F6] border-b border-[#EAE1D7] text-[10px] font-semibold text-[#514273] text-center shrink-0">
+        Натисніть на повідомлення, щоб поставити реакцію · "Дати TG" зверху відкриє контакт
       </div>
 
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto px-3.5 py-3 space-y-2">
+      <div
+        onClick={() => setActiveReactionMsgId(null)}
+        className="flex-1 overflow-y-auto px-3.5 py-3 space-y-2.5"
+      >
         {resp.message && (
           <div className="mx-auto max-w-[90%] rounded-2xl bg-[#EFE8F6] px-3.5 py-2 text-center text-xs text-[#4E3B7D]">
             <span className="font-extrabold">Перший відгук:</span> {resp.message}
@@ -170,17 +215,75 @@ export function ChatModal({ response: initialResponse, currentUser, onClose, onO
                 </div>
               );
             }
+
+            const reactionEntries = Object.entries(m.reactions ?? {});
+            const groupedReactions: Record<string, { count: number; mine: boolean }> = {};
+            for (const [uid, emoji] of reactionEntries) {
+              if (!groupedReactions[emoji]) groupedReactions[emoji] = { count: 0, mine: false };
+              groupedReactions[emoji].count += 1;
+              if (Number(uid) === currentUser.id) groupedReactions[emoji].mine = true;
+            }
+            const showPicker = activeReactionMsgId === m.id;
+
             return (
-              <div key={m.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
-                <div
-                  className={`max-w-[80%] rounded-2xl px-3.5 py-2 text-sm leading-snug break-words ${
+              <div key={m.id} className={`flex flex-col ${mine ? 'items-end' : 'items-start'}`}>
+                {/* Emoji Reaction Picker Popover */}
+                {showPicker && (
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    className="mb-1 flex items-center gap-1 px-2 py-1 rounded-full bg-[#2B243A] border border-white/15 shadow-lg z-20"
+                  >
+                    {REACTION_EMOJIS.map((emoji) => (
+                      <button
+                        key={emoji}
+                        type="button"
+                        onClick={() => handleReact(m.id, emoji)}
+                        className="w-7 h-7 rounded-full hover:bg-white/15 flex items-center justify-center text-base active:scale-125 transition cursor-pointer"
+                      >
+                        {emoji}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setActiveReactionMsgId((cur) => (cur === m.id ? null : m.id));
+                  }}
+                  className={`max-w-[82%] text-left rounded-2xl px-3.5 py-2 text-sm leading-snug break-words cursor-pointer transition active:scale-[0.98] ${
                     mine
                       ? 'bg-[#6C53A8] text-white rounded-br-md'
                       : 'bg-white border border-[#E6DDD2] text-[#2B243A] rounded-bl-md'
                   }`}
                 >
                   {m.text}
-                </div>
+                </button>
+
+                {/* Active Reaction Pills */}
+                {Object.keys(groupedReactions).length > 0 && (
+                  <div className="flex flex-wrap gap-1 mt-1">
+                    {Object.entries(groupedReactions).map(([emoji, info]) => (
+                      <button
+                        key={emoji}
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleReact(m.id, emoji);
+                        }}
+                        className={`px-2 py-0.5 rounded-full text-[11px] font-bold flex items-center gap-1 border cursor-pointer transition ${
+                          info.mine
+                            ? 'bg-[#6C53A8]/20 border-[#6C53A8] text-[#5B4196]'
+                            : 'bg-white border-[#E4DAD0] text-[#4A415D]'
+                        }`}
+                      >
+                        <span>{emoji}</span>
+                        {info.count > 1 && <span>{info.count}</span>}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             );
           })
@@ -199,6 +302,7 @@ export function ChatModal({ response: initialResponse, currentUser, onClose, onO
         <input
           value={text}
           onChange={(e) => setText(e.target.value)}
+          onFocus={() => scrollToBottom(true)}
           placeholder="Написати повідомлення..."
           maxLength={600}
           className="flex-1 px-3.5 py-2.5 rounded-2xl bg-[#FBF7F2] border border-[#E4DAD0] text-sm focus:outline-none focus:border-[#6C53A8]"

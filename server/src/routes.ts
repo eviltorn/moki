@@ -189,6 +189,14 @@ export function createApiRoutes(): Hono<Env> {
     const age = body.age === null || body.age === '' ? null : Number(body.age) || user.age;
     const gender = typeof body.gender === 'string' ? body.gender : user.gender;
     const showNsfw = typeof body.show_nsfw === 'boolean' ? (body.show_nsfw ? 1 : 0) : user.show_nsfw ? 1 : 0;
+    const notificationsEnabled =
+      typeof body.notifications_enabled === 'boolean'
+        ? body.notifications_enabled
+          ? 1
+          : 0
+        : user.notifications_enabled
+        ? 1
+        : 0;
     const bio = typeof body.bio === 'string' ? body.bio.trim().slice(0, 500) : user.bio;
     if (containsLinksOrMentions(displayName) || containsLinksOrMentions(bio)) {
       return c.json(
@@ -197,7 +205,7 @@ export function createApiRoutes(): Hono<Env> {
       );
     }
     const tags = Array.isArray(body.tags)
-      ? body.tags.map((t: unknown) => String(t).trim().slice(0, 32)).filter(Boolean).slice(0, 9)
+      ? body.tags.map((t: unknown) => String(t).trim().slice(0, 32)).filter(Boolean).slice(0, 15)
       : user.tags;
     const tagCheck = validateCustomTags(tags);
     if (!tagCheck.ok) {
@@ -213,7 +221,7 @@ export function createApiRoutes(): Hono<Env> {
 
     db.prepare(
       `UPDATE users
-       SET display_name = ?, username = ?, age = ?, gender = ?, show_nsfw = ?, bio = ?, tags = ?, experience = ?, timezone = ?, portfolio_url = ?, avatar_url = ?, cover_url = ?, is_online = ?
+       SET display_name = ?, username = ?, age = ?, gender = ?, show_nsfw = ?, notifications_enabled = ?, bio = ?, tags = ?, experience = ?, timezone = ?, portfolio_url = ?, avatar_url = ?, cover_url = ?, is_online = ?
        WHERE id = ?`
     ).run(
       displayName || user.display_name,
@@ -221,6 +229,7 @@ export function createApiRoutes(): Hono<Env> {
       age,
       gender,
       showNsfw,
+      notificationsEnabled,
       bio,
       JSON.stringify(tags),
       experience,
@@ -416,7 +425,7 @@ export function createApiRoutes(): Hono<Env> {
       );
     }
     const tags = Array.isArray(body.tags)
-      ? body.tags.map((t: unknown) => String(t).trim().slice(0, 32)).filter(Boolean).slice(0, 9)
+      ? body.tags.map((t: unknown) => String(t).trim().slice(0, 32)).filter(Boolean).slice(0, 15)
       : [];
 
     const tagCheck = validateCustomTags(tags);
@@ -566,7 +575,7 @@ export function createApiRoutes(): Hono<Env> {
         .run(appId, user.id, toUserId, kind, storedMsg);
 
       const targetUser = getUserById(toUserId);
-      if (targetUser) {
+      if (targetUser && targetUser.notifications_enabled) {
         const pushText =
           kind === 'like'
             ? `❤️ <b>Новий лайк у MOKI!</b>\n\n<b>${user.display_name}</b> вподобав(-ла) твою заявку:\n"${String(appRow.title)}"`
@@ -598,7 +607,7 @@ export function createApiRoutes(): Hono<Env> {
 
     if (status === 'accepted') {
       const fromUser = getUserById(Number(row.from_user_id));
-      if (fromUser) {
+      if (fromUser && fromUser.notifications_enabled) {
         await notifyUser(
           fromUser.telegram_id,
           `✨ <b>Взаємний метч у MOKI!</b>\n\n<b>${user.display_name}</b> прийняв(-ла) твій відгук! Відкрий внутрішній чат у додатку.`,
@@ -635,6 +644,7 @@ export function createApiRoutes(): Hono<Env> {
       response_id: Number(m.response_id),
       sender_id: Number(m.sender_id),
       text: String(m.text ?? ''),
+      reactions: JSON.parse(String(m.reactions || '{}')) as Record<string, string>,
       created_at: String(m.created_at ?? ''),
     }));
 
@@ -665,7 +675,7 @@ export function createApiRoutes(): Hono<Env> {
 
     const peerId = fromId === me.id ? toId : fromId;
     const peer = getUserById(peerId);
-    if (peer) {
+    if (peer && peer.notifications_enabled) {
       await notifyUser(
         peer.telegram_id,
         `💬 <b>Нове повідомлення в MOKI від ${me.display_name}:</b>\n${text.slice(0, 140)}`,
@@ -684,11 +694,46 @@ export function createApiRoutes(): Hono<Env> {
           response_id: Number(row.response_id),
           sender_id: Number(row.sender_id),
           text: String(row.text),
+          reactions: {},
           created_at: String(row.created_at),
         },
       },
       201
     );
+  });
+
+  // Toggle emoji reaction on a chat message
+  api.post('/chats/:responseId/messages/:msgId/react', async (c) => {
+    const me = c.get('user');
+    const responseId = Number(c.req.param('responseId'));
+    const msgId = Number(c.req.param('msgId'));
+    const body = await c.req.json();
+    const allowed = ['❤️', '👍', '🔥', '😂', '😢', '✨'];
+    const emoji = String(body.emoji ?? '');
+    if (!allowed.includes(emoji)) return c.json({ error: 'Недопустима реакція' }, 400);
+
+    const respRow = db.prepare('SELECT * FROM responses WHERE id = ?').get(responseId) as
+      | Record<string, unknown>
+      | undefined;
+    if (!respRow || (Number(respRow.from_user_id) !== me.id && Number(respRow.to_user_id) !== me.id)) {
+      return c.json({ error: 'Немає доступу' }, 403);
+    }
+
+    const msgRow = db
+      .prepare('SELECT * FROM chat_messages WHERE id = ? AND response_id = ?')
+      .get(msgId, responseId) as Record<string, unknown> | undefined;
+    if (!msgRow) return c.json({ error: 'Повідомлення не знайдено' }, 404);
+
+    const reactions: Record<string, string> = JSON.parse(String(msgRow.reactions || '{}'));
+    const key = String(me.id);
+    if (reactions[key] === emoji) {
+      delete reactions[key];
+    } else {
+      reactions[key] = emoji;
+    }
+
+    db.prepare('UPDATE chat_messages SET reactions = ? WHERE id = ?').run(JSON.stringify(reactions), msgId);
+    return c.json({ reactions });
   });
 
   api.post('/chats/:responseId/share-telegram', async (c) => {

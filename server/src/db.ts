@@ -145,6 +145,7 @@ function ensureColumn(table: string, column: string, definition: string): void {
 
 ensureColumn('users', 'gender', "TEXT NOT NULL DEFAULT 'unspecified'");
 ensureColumn('users', 'show_nsfw', 'INTEGER NOT NULL DEFAULT 0');
+ensureColumn('users', 'notifications_enabled', 'INTEGER NOT NULL DEFAULT 1');
 ensureColumn('users', 'role', "TEXT NOT NULL DEFAULT 'user'");
 ensureColumn('applications', 'is_ai', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('applications', 'ai_detected_reason', "TEXT NOT NULL DEFAULT ''");
@@ -155,6 +156,7 @@ ensureColumn('feedback', 'is_read', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('responses', 'kind', "TEXT NOT NULL DEFAULT 'response'");
 ensureColumn('responses', 'from_shared_tg', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('responses', 'to_shared_tg', 'INTEGER NOT NULL DEFAULT 0');
+ensureColumn('chat_messages', 'reactions', "TEXT NOT NULL DEFAULT '{}'");
 
 // Promote existing is_admin=1 users to owner if role is still default
 db.exec("UPDATE users SET role = 'owner' WHERE is_admin = 1 AND role = 'user'");
@@ -169,6 +171,7 @@ export function mapUser(row: Record<string, unknown>): User {
     age: row.age !== null && row.age !== undefined ? Number(row.age) : null,
     gender: (row.gender as User['gender']) ?? 'unspecified',
     show_nsfw: Boolean(row.show_nsfw),
+    notifications_enabled: row.notifications_enabled === undefined ? true : Boolean(row.notifications_enabled),
     bio: String(row.bio ?? ''),
     avatar_url: String(row.avatar_url ?? ''),
     cover_url: String(row.cover_url ?? ''),
