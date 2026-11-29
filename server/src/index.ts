@@ -62,13 +62,16 @@ app.get('/uploads/*', async (c) => {
 // Mount API routes
 app.route('/api', createApiRoutes());
 
-// In production, serve built React Mini App
+// In production, serve built React Mini App (disable cache on index.html so Telegram WebView updates immediately)
 if (fs.existsSync(CLIENT_DIST)) {
-  app.use('/*', serveStatic({ root: path.relative(process.cwd(), CLIENT_DIST) }));
-  app.get('*', async (c) => {
+  const sendIndex = async (c: { header: (k: string, v: string) => void; html: (s: string) => Response }) => {
+    c.header('Cache-Control', 'no-store, no-cache, must-revalidate');
     const html = await fs.promises.readFile(path.join(CLIENT_DIST, 'index.html'), 'utf-8');
     return c.html(html);
-  });
+  };
+  app.get('/', sendIndex);
+  app.use('/*', serveStatic({ root: path.relative(process.cwd(), CLIENT_DIST) }));
+  app.get('*', sendIndex);
 }
 
 const port = Number(process.env.PORT ?? 3001);
