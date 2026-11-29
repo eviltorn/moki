@@ -6,9 +6,11 @@ import {
   Bot,
   Check,
   ClipboardCheck,
+  ExternalLink,
   Eye,
   FileText,
   MessageSquareHeart,
+  Search,
   Settings,
   Shield,
   Users,
@@ -16,6 +18,7 @@ import {
 } from 'lucide-react';
 import { api } from '../api';
 import { CATEGORY_META } from '../constants';
+import { openTelegramChat } from '../telegram';
 import type { AdminOverview, Application, User } from '../types';
 import { ProfileDetailModal } from './ProfileDetailModal';
 
@@ -32,6 +35,12 @@ export function AdminPanelScreen({ currentUser, onClose }: Props) {
   const [rulesDraft, setRulesDraft] = useState('');
   const [premodEnabled, setPremodEnabled] = useState(false);
   const [previewApp, setPreviewApp] = useState<Application | null>(null);
+
+  // Users search & filters
+  const [userSearch, setUserSearch] = useState('');
+  const [userAppFilter, setUserAppFilter] = useState<'all' | 'with' | 'without'>('all');
+  const [userAgeFilter, setUserAgeFilter] = useState<'all' | '18+' | 'under18' | 'none'>('all');
+  const [userGenderFilter, setUserGenderFilter] = useState<'all' | 'female' | 'male' | 'nonbinary'>('all');
 
   const load = async () => {
     const res = await api.getAdminOverview();
@@ -326,79 +335,169 @@ export function AdminPanelScreen({ currentUser, onClose }: Props) {
             ))
           )
         ) : section === 'users' ? (
-          data.users.map((u) => (
-            <div
-              key={u.id}
-              className="rounded-2xl bg-[#342C47] p-3 border border-white/10 space-y-2.5"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <button
-                  onClick={() => handleOpenUserProfile(u.id)}
-                  className="flex items-center gap-2.5 min-w-0 text-left flex-1 cursor-pointer"
-                >
-                  <img
-                    src={u.avatar_url || '/artlink_logo.svg'}
-                    alt=""
-                    className="w-10 h-10 rounded-full object-cover shrink-0"
-                  />
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="text-sm font-extrabold truncate">{u.display_name}</span>
-                      {u.role === 'owner' && (
-                        <span className="px-1.5 py-0.5 rounded-md bg-amber-400/20 text-amber-300 text-[10px] font-extrabold">
-                          👑 Власник
-                        </span>
-                      )}
-                      {u.role === 'moderator' && (
-                        <span className="px-1.5 py-0.5 rounded-md bg-[#8B6FC9]/30 text-[#D7BFE8] text-[10px] font-extrabold">
-                          🛡️ Модер
-                        </span>
-                      )}
-                    </div>
-                    <div className="text-xs text-white/60">@{u.username || 'немає'}</div>
-                  </div>
-                </button>
-
-                <button
-                  onClick={() => handleOpenUserProfile(u.id)}
-                  className="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-bold text-[#EDE6F7] flex items-center gap-1 shrink-0 cursor-pointer"
-                >
-                  <Eye className="w-3.5 h-3.5" />
-                  Профіль
-                </button>
+          <div className="space-y-3">
+            {/* Search & Filters bar for 70+ users */}
+            <div className="space-y-2 rounded-2xl bg-[#342C47] p-3 border border-white/10">
+              <div className="relative">
+                <Search className="w-4 h-4 text-white/45 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  value={userSearch}
+                  onChange={(e) => setUserSearch(e.target.value)}
+                  placeholder="Пошук за ніком або іменем..."
+                  className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#262034] border border-white/10 text-xs text-white placeholder:text-white/40 focus:outline-none focus:border-[#D7BFE8]"
+                />
               </div>
 
-              {u.role !== 'owner' && (
-                <div className="flex gap-2">
-                  {/* Only owner can promote/demote moderators */}
-                  {currentUser.role === 'owner' && (
-                    <button
-                      onClick={() => handleToggleModerator(u)}
-                      className={`flex-1 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer ${
-                        u.role === 'moderator'
-                          ? 'bg-white/10 text-white/80 hover:bg-white/15'
-                          : 'bg-[#8B6FC9]/35 text-[#EDE6F7] hover:bg-[#8B6FC9]/50'
-                      }`}
-                    >
-                      {u.role === 'moderator' ? 'Зняти модера' : '+ Призначити модером'}
-                    </button>
-                  )}
+              <div className="grid grid-cols-3 gap-1.5">
+                <select
+                  value={userAppFilter}
+                  onChange={(e) => setUserAppFilter(e.target.value as typeof userAppFilter)}
+                  className="rounded-xl bg-[#262034] border border-white/10 px-2 py-1.5 text-[11px] font-bold text-white"
+                >
+                  <option value="all">Анкети: усі</option>
+                  <option value="with">Є анкета</option>
+                  <option value="without">Без анкети</option>
+                </select>
 
-                  {/* Owner can ban anyone except self; moderator can ban regular users only */}
-                  {(currentUser.role === 'owner' || u.role === 'user') && (
-                    <button
-                      onClick={() => handleToggleBan(u.id)}
-                      className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer ${
-                        u.is_banned ? 'bg-emerald-600 text-white' : 'bg-[#E47982]/25 text-[#F6A5AC]'
-                      }`}
-                    >
-                      {u.is_banned ? 'Розбан' : 'Бан'}
-                    </button>
-                  )}
-                </div>
-              )}
+                <select
+                  value={userAgeFilter}
+                  onChange={(e) => setUserAgeFilter(e.target.value as typeof userAgeFilter)}
+                  className="rounded-xl bg-[#262034] border border-white/10 px-2 py-1.5 text-[11px] font-bold text-white"
+                >
+                  <option value="all">Вік: усі</option>
+                  <option value="18+">18+</option>
+                  <option value="under18">До 18</option>
+                  <option value="none">Без віку</option>
+                </select>
+
+                <select
+                  value={userGenderFilter}
+                  onChange={(e) => setUserGenderFilter(e.target.value as typeof userGenderFilter)}
+                  className="rounded-xl bg-[#262034] border border-white/10 px-2 py-1.5 text-[11px] font-bold text-white"
+                >
+                  <option value="all">Стать: усі</option>
+                  <option value="female">Жіноча</option>
+                  <option value="male">Чоловіча</option>
+                  <option value="nonbinary">Небінарна</option>
+                </select>
+              </div>
             </div>
-          ))
+
+            {(() => {
+              const q = userSearch.trim().toLowerCase();
+              const filteredUsers = data.users.filter((u) => {
+                if (q) {
+                  const hay = `${u.display_name} ${u.username}`.toLowerCase();
+                  if (!hay.includes(q)) return false;
+                }
+                const appsCount = u.apps_count ?? 0;
+                if (userAppFilter === 'with' && appsCount === 0) return false;
+                if (userAppFilter === 'without' && appsCount > 0) return false;
+                if (userAgeFilter === '18+' && (u.age === null || u.age < 18)) return false;
+                if (userAgeFilter === 'under18' && (u.age === null || u.age >= 18)) return false;
+                if (userAgeFilter === 'none' && u.age !== null) return false;
+                if (userGenderFilter !== 'all' && u.gender !== userGenderFilter) return false;
+                return true;
+              });
+
+              return (
+                <>
+                  <div className="text-[11px] font-bold text-white/55 px-1">
+                    Знайдено: {filteredUsers.length} з {data.users.length}
+                  </div>
+                  {filteredUsers.map((u) => (
+                    <div
+                      key={u.id}
+                      className="rounded-2xl bg-[#342C47] p-3 border border-white/10 space-y-2.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <button
+                          onClick={() => handleOpenUserProfile(u.id)}
+                          className="flex items-center gap-2.5 min-w-0 text-left flex-1 cursor-pointer"
+                        >
+                          <img
+                            src={u.avatar_url || '/artlink_logo.svg'}
+                            alt=""
+                            className="w-10 h-10 rounded-full object-cover shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="text-sm font-extrabold truncate">
+                                {u.display_name}
+                                {u.age ? `, ${u.age}` : ''}
+                              </span>
+                              {u.role === 'owner' && (
+                                <span className="px-1.5 py-0.5 rounded-md bg-amber-400/20 text-amber-300 text-[10px] font-extrabold">
+                                  👑 Власник
+                                </span>
+                              )}
+                              {u.role === 'moderator' && (
+                                <span className="px-1.5 py-0.5 rounded-md bg-[#8B6FC9]/30 text-[#D7BFE8] text-[10px] font-extrabold">
+                                  🛡️ Модер
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-xs text-white/60 flex items-center gap-2">
+                              <span>{currentUser.role === 'owner' ? `@${u.username || 'немає'}` : `ID ${u.id}`}</span>
+                              <span>· Анкет: {u.apps_count ?? 0}</span>
+                            </div>
+                          </div>
+                        </button>
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {/* Telegram link ONLY for owner */}
+                          {currentUser.role === 'owner' && u.username && (
+                            <button
+                              onClick={() => openTelegramChat(u.username)}
+                              className="p-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 cursor-pointer"
+                              title={`Відкрити @${u.username} у Telegram`}
+                            >
+                              <ExternalLink className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                          <button
+                            onClick={() => handleOpenUserProfile(u.id)}
+                            className="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-bold text-[#EDE6F7] flex items-center gap-1 cursor-pointer"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            Профіль
+                          </button>
+                        </div>
+                      </div>
+
+                      {u.role !== 'owner' && (
+                        <div className="flex gap-2">
+                          {currentUser.role === 'owner' && (
+                            <button
+                              onClick={() => handleToggleModerator(u)}
+                              className={`flex-1 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer ${
+                                u.role === 'moderator'
+                                  ? 'bg-white/10 text-white/80 hover:bg-white/15'
+                                  : 'bg-[#8B6FC9]/35 text-[#EDE6F7] hover:bg-[#8B6FC9]/50'
+                              }`}
+                            >
+                              {u.role === 'moderator' ? 'Зняти модера' : '+ Призначити модером'}
+                            </button>
+                          )}
+
+                          {(currentUser.role === 'owner' || u.role === 'user') && (
+                            <button
+                              onClick={() => handleToggleBan(u.id)}
+                              className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer ${
+                                u.is_banned ? 'bg-emerald-600 text-white' : 'bg-[#E47982]/25 text-[#F6A5AC]'
+                              }`}
+                            >
+                              {u.is_banned ? 'Розбан' : 'Бан'}
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </>
+              );
+            })()}
+          </div>
         ) : section === 'logs' ? (
           data.logs.map((log) => (
             <div key={log.id} className="rounded-2xl bg-[#342C47] p-3 border border-white/10 text-xs space-y-1">

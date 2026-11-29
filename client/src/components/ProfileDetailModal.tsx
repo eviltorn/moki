@@ -37,7 +37,7 @@ export function ProfileDetailModal({
       animate={{ y: 0 }}
       exit={{ y: '100%' }}
       transition={{ type: 'spring', damping: 28, stiffness: 300 }}
-      className="absolute inset-0 z-40 bg-[#FBF7F2] flex flex-col overflow-hidden"
+      className="absolute inset-0 z-[55] bg-[#FBF7F2] flex flex-col overflow-hidden"
     >
       {/* FIXED HEADER: Cover (recommended 3:1, e.g. 1200x400) + Avatar + Base Info + CTA */}
       <div className="shrink-0 bg-[#FBF7F2] border-b border-[#EAE1D7] shadow-[0_4px_14px_rgba(43,36,58,0.06)] z-20">

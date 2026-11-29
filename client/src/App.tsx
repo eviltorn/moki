@@ -235,10 +235,15 @@ export function App() {
   };
 
   const handleDecision = async (id: number, status: 'accepted' | 'rejected') => {
-    await api.updateResponse(id, status);
+    const res = await api.updateResponse(id, status);
     hapticSuccess();
-    showToast(status === 'accepted' ? '✨ Взаємний метч! Можете писати в Telegram' : 'Відгук відхилено');
-    refreshAll();
+    if (status === 'accepted') {
+      showToast('✨ Взаємний метч! Відкриваємо чат');
+      setActiveChat(res.response);
+    } else {
+      showToast('Відгук відхилено');
+    }
+    refreshNotifications();
   };
 
   const handleReport = async (app: Application, reason: string) => {
@@ -425,7 +430,7 @@ export function App() {
               {selectedApp && (
                 <ProfileDetailModal
                   application={selectedApp}
-                  isOwn={selectedApp.user_id === me.user.id}
+                  isOwn={selectedApp.user_id === me.user.id || Boolean(activeChat)}
                   onClose={() => setSelectedApp(null)}
                   onRespond={(app) => setRespondTarget(app)}
                   onToggleFavorite={handleToggleFavorite}
@@ -444,8 +449,14 @@ export function App() {
               {respondTarget && (
                 <RespondModal
                   application={respondTarget}
+                  hasOwnApp={myApps.length > 0}
                   onClose={() => setRespondTarget(null)}
                   onSubmit={handleSendResponse}
+                  onGoCreateApp={() => {
+                    setRespondTarget(null);
+                    setSelectedApp(null);
+                    setTab('create');
+                  }}
                 />
               )}
 

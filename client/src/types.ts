@@ -25,6 +25,7 @@ export interface User {
   role: UserRole;
   is_admin: boolean;
   is_banned: boolean;
+  apps_count?: number;
   created_at: string;
 }
 

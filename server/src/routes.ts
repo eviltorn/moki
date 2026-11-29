@@ -653,6 +653,21 @@ export function createApiRoutes(): Hono<Env> {
     const toUserId = Number(appRow.user_id);
     if (toUserId === user.id) return c.json({ error: 'Не можна відгукнутися на власну заявку' }, 400);
 
+    // Users without any application can only send a silent like (not a text response)
+    if (kind === 'response') {
+      const ownAppsCount = (
+        db
+          .prepare("SELECT COUNT(*) as c FROM applications WHERE user_id = ? AND status IN ('active', 'pending')")
+          .get(user.id) as { c: number }
+      ).c;
+      if (ownAppsCount === 0) {
+        return c.json(
+          { error: 'Щоб написати відгук, спочатку створіть власну анкету. Поки що можна поставити лайк!' },
+          400
+        );
+      }
+    }
+
     // If an accepted chat ALREADY exists between these two users (in either direction), reuse it instead of creating a duplicate!
     const existingMatch = db
       .prepare(
@@ -1157,7 +1172,13 @@ export function createApiRoutes(): Hono<Env> {
       .prepare("SELECT * FROM applications WHERE status = 'pending' ORDER BY id DESC")
       .all() as Record<string, unknown>[];
     const reports = getOpenReports();
-    const usersRows = db.prepare('SELECT * FROM users ORDER BY id DESC').all() as Record<string, unknown>[];
+    const usersRows = db
+      .prepare(
+        `SELECT u.*, (SELECT COUNT(*) FROM applications a WHERE a.user_id = u.id) AS apps_count
+         FROM users u
+         ORDER BY u.id DESC`
+      )
+      .all() as Record<string, unknown>[];
     const logs = getModerationLogs();
     const feedbackRows = db
       .prepare(
@@ -1203,7 +1224,7 @@ export function createApiRoutes(): Hono<Env> {
     return c.json({
       pending_applications: enrichApps(pendingRows, c.get('user').id),
       reports,
-      users: usersRows.map(mapUser),
+      users: usersRows.map((r) => ({ ...mapUser(r), apps_count: Number(r.apps_count ?? 0) })),
       logs,
       feedback,
       analytics: {

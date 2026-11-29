@@ -1,5 +1,18 @@
 import { useState } from 'react';
-import { ArrowLeft, Bot, Compass, ImagePlus, Megaphone, Palette, ShieldAlert, Sparkles, Trash2, Users } from 'lucide-react';
+import {
+  ArrowLeft,
+  Bot,
+  ChevronLeft,
+  ChevronRight,
+  Compass,
+  ImagePlus,
+  Megaphone,
+  Palette,
+  ShieldAlert,
+  Sparkles,
+  Trash2,
+  Users,
+} from 'lucide-react';
 import { api } from '../api';
 import { CATEGORY_META } from '../constants';
 import type { AppCategory, Application } from '../types';
@@ -32,6 +45,17 @@ export function CreateAppScreen({ editingApp, onCreated, onCancel }: Props) {
   const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [dragIdx, setDragIdx] = useState<number | null>(null);
+
+  const moveArtwork = (from: number, to: number) => {
+    if (to < 0 || to >= artworks.length || from === to) return;
+    setArtworks((prev) => {
+      const next = [...prev];
+      const [item] = next.splice(from, 1);
+      next.splice(to, 0, item);
+      return next;
+    });
+  };
 
   const has18PlusTag = tags.some((t) => /18\+|nsfw|гуро|хентай/i.test(t));
 
@@ -226,21 +250,62 @@ export function CreateAppScreen({ editingApp, onCreated, onCancel }: Props) {
           <TagSelector selected={tags} onChange={setTags} allowCustom maxTags={15} maxPerGroup={5} />
         </div>
 
-        {/* Artworks Upload */}
+        {/* Artworks Upload with Drag-and-Drop + 1-Tap Reorder */}
         <div>
           <label className="text-xs font-extrabold text-[#6F6680] block mb-1.5">
-            Приклади робіт ({artworks.length}/9)
+            Приклади робіт ({artworks.length}/9 · перший арт - головний)
           </label>
           <div className="grid grid-cols-3 gap-2">
             {artworks.map((url, idx) => (
-              <div key={idx} className="relative aspect-square rounded-2xl overflow-hidden border border-[#E4DAD0]">
-                <img src={url} alt="" className="w-full h-full object-cover" />
+              <div
+                key={`${url}-${idx}`}
+                draggable
+                onDragStart={() => setDragIdx(idx)}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={() => {
+                  if (dragIdx !== null) moveArtwork(dragIdx, idx);
+                  setDragIdx(null);
+                }}
+                onDragEnd={() => setDragIdx(null)}
+                className={`relative aspect-square rounded-2xl overflow-hidden border transition ${
+                  dragIdx === idx ? 'border-[#6C53A8] opacity-60 scale-95' : 'border-[#E4DAD0]'
+                }`}
+              >
+                <img src={url} alt="" className="w-full h-full object-cover" draggable={false} />
+                {idx === 0 && (
+                  <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded-md bg-[#6C53A8]/90 text-white text-[9px] font-extrabold">
+                    #1
+                  </span>
+                )}
                 <button
+                  type="button"
                   onClick={() => setArtworks((prev) => prev.filter((_, i) => i !== idx))}
                   className="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/65 text-white flex items-center justify-center cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
+                {artworks.length > 1 && (
+                  <div className="absolute inset-x-1 bottom-1 flex justify-between pointer-events-none">
+                    <button
+                      type="button"
+                      onClick={() => moveArtwork(idx, idx - 1)}
+                      disabled={idx === 0}
+                      className="pointer-events-auto w-6 h-6 rounded-full bg-black/65 text-white flex items-center justify-center disabled:opacity-30 cursor-pointer"
+                      title="Вліво"
+                    >
+                      <ChevronLeft className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => moveArtwork(idx, idx + 1)}
+                      disabled={idx === artworks.length - 1}
+                      className="pointer-events-auto w-6 h-6 rounded-full bg-black/65 text-white flex items-center justify-center disabled:opacity-30 cursor-pointer"
+                      title="Вправо"
+                    >
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
               </div>
             ))}
 
