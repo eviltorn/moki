@@ -266,11 +266,16 @@ export function createApiRoutes(): Hono<Env> {
            AND u.is_banned = 0
            AND a.user_id != ?
            AND a.user_id NOT IN (SELECT blocked_user_id FROM user_blocks WHERE user_id = ?)
+           AND a.user_id NOT IN (
+             SELECT CASE WHEN from_user_id = ? THEN to_user_id ELSE from_user_id END
+             FROM responses
+             WHERE status = 'accepted' AND (from_user_id = ? OR to_user_id = ?)
+           )
            AND a.id NOT IN (SELECT application_id FROM skips WHERE user_id = ?)
            AND a.id NOT IN (SELECT application_id FROM responses WHERE from_user_id = ?)
          ORDER BY a.id DESC`
       )
-      .all(user.id, user.id, user.id, user.id) as Record<string, unknown>[];
+      .all(user.id, user.id, user.id, user.id, user.id, user.id, user.id) as Record<string, unknown>[];
 
     let apps = enrichApps(rows, user.id);
 
@@ -565,6 +570,27 @@ export function createApiRoutes(): Hono<Env> {
     const toUserId = Number(appRow.user_id);
     if (toUserId === user.id) return c.json({ error: 'Не можна відгукнутися на власну заявку' }, 400);
 
+    // If an accepted chat ALREADY exists between these two users (in either direction), reuse it instead of creating a duplicate!
+    const existingMatch = db
+      .prepare(
+        `SELECT * FROM responses
+         WHERE status = 'accepted'
+           AND ((from_user_id = ? AND to_user_id = ?) OR (from_user_id = ? AND to_user_id = ?))
+         ORDER BY id ASC LIMIT 1`
+      )
+      .get(user.id, toUserId, toUserId, user.id) as Record<string, unknown> | undefined;
+
+    if (existingMatch) {
+      if (message) {
+        db.prepare('INSERT INTO chat_messages (response_id, sender_id, text) VALUES (?, ?, ?)').run(
+          Number(existingMatch.id),
+          user.id,
+          message
+        );
+      }
+      return c.json({ response: enrichResponse(existingMatch, user.id), already_matched: true }, 200);
+    }
+
     try {
       const storedMsg = kind === 'like' ? '' : message || 'Привіт! Мені дуже сподобалася твоя анкета ✨';
       const info = db
@@ -602,6 +628,34 @@ export function createApiRoutes(): Hono<Env> {
     const row = db.prepare('SELECT * FROM responses WHERE id = ?').get(id) as Record<string, unknown> | undefined;
     if (!row) return c.json({ error: 'Відгук не знайдено' }, 404);
     if (Number(row.to_user_id) !== user.id) return c.json({ error: 'Немає прав' }, 403);
+
+    if (status === 'accepted') {
+      const fromId = Number(row.from_user_id);
+      const toId = Number(row.to_user_id);
+
+      // Check if an accepted match already exists between these two users; if so, merge into it
+      const existingMatch = db
+        .prepare(
+          `SELECT * FROM responses
+           WHERE status = 'accepted' AND id != ?
+             AND ((from_user_id = ? AND to_user_id = ?) OR (from_user_id = ? AND to_user_id = ?))
+           ORDER BY id ASC LIMIT 1`
+        )
+        .get(id, fromId, toId, toId, fromId) as Record<string, unknown> | undefined;
+
+      if (existingMatch) {
+        const msg = String(row.message ?? '').trim();
+        if (msg) {
+          db.prepare('INSERT INTO chat_messages (response_id, sender_id, text) VALUES (?, ?, ?)').run(
+            Number(existingMatch.id),
+            fromId,
+            msg
+          );
+        }
+        db.prepare('DELETE FROM responses WHERE id = ?').run(id);
+        return c.json({ response: enrichResponse(existingMatch, user.id), merged: true });
+      }
+    }
 
     db.prepare('UPDATE responses SET status = ? WHERE id = ?').run(status, id);
 

@@ -11,10 +11,21 @@ interface Props {
 }
 
 export function ResponsesScreen({ incoming, outgoing, onDecision, onOpenUserProfile, onOpenChat }: Props) {
-  const chats = [
+  // Deduplicate active chats by peer user ID so the same person never appears twice
+  const rawChats = [
     ...incoming.filter((r) => r.status === 'accepted').map((r) => ({ resp: r, side: 'incoming' as const })),
     ...outgoing.filter((r) => r.status === 'accepted').map((r) => ({ resp: r, side: 'outgoing' as const })),
-  ].sort((a, b) => b.resp.id - a.resp.id);
+  ].sort((a, b) => a.resp.id - b.resp.id);
+
+  const seenPeers = new Set<number>();
+  const chats = rawChats
+    .filter(({ resp, side }) => {
+      const peerId = side === 'incoming' ? resp.from_user_id : resp.to_user_id;
+      if (seenPeers.has(peerId)) return false;
+      seenPeers.add(peerId);
+      return true;
+    })
+    .reverse();
 
   const pendingIncoming = incoming.filter((r) => r.status !== 'accepted');
   const pendingOutgoing = outgoing.filter((r) => r.status !== 'accepted');
