@@ -1,0 +1,148 @@
+import { getTelegramInitData } from './telegram';
+import type { AdminOverview, Application, AppResponse, ContactItem, FilterState, MePayload, User } from './types';
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const headers: Record<string, string> = {
+    'x-telegram-init-data': getTelegramInitData(),
+    ...(init?.headers as Record<string, string> | undefined),
+  };
+  if (!(init?.body instanceof FormData)) {
+    headers['Content-Type'] = 'application/json';
+  }
+
+  const res = await fetch(`/api${path}`, { ...init, headers });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.error || `Помилка запиту (${res.status})`);
+  }
+  return data as T;
+}
+
+export const api = {
+  getMe: () => request<MePayload>('/me'),
+  updateMe: (payload: Partial<User>) =>
+    request<{ user: User }>('/me', { method: 'PUT', body: JSON.stringify(payload) }),
+
+  getFeed: (filters: FilterState) => {
+    const params = new URLSearchParams();
+    if (filters.categories.length) params.set('categories', filters.categories.join(','));
+    if (filters.tags.length) params.set('tags', filters.tags.join(','));
+    if (filters.experience && filters.experience !== 'Будь-який') params.set('experience', filters.experience);
+    if (filters.timezone && filters.timezone !== 'Будь-який') params.set('timezone', filters.timezone);
+    if (filters.gender && filters.gender !== 'all') params.set('gender', filters.gender);
+    if (filters.activeOnly) params.set('active_only', 'true');
+    if (filters.hideAi) params.set('hide_ai', 'true');
+    if (filters.showNsfw) params.set('show_nsfw', 'true');
+    const qs = params.toString();
+    return request<{ applications: Application[] }>(`/feed${qs ? `?${qs}` : ''}`);
+  },
+  resetSkips: () => request<{ ok: boolean }>('/feed/reset-skips', { method: 'POST' }),
+  skipApp: (id: number) => request<{ ok: boolean }>(`/applications/${id}/skip`, { method: 'POST' }),
+
+  searchApps: (q: string, category: string, tag: string) => {
+    const params = new URLSearchParams();
+    if (q) params.set('q', q);
+    if (category && category !== 'all') params.set('category', category);
+    if (tag) params.set('tag', tag);
+    return request<{ applications: Application[]; total: number }>(`/search?${params.toString()}`);
+  },
+
+  getMyApps: () => request<{ applications: Application[] }>('/applications/mine'),
+  createApp: (payload: {
+    category: string;
+    title: string;
+    description: string;
+    tags: string[];
+    artworks: string[];
+    is_ai?: boolean;
+    ai_detected_reason?: string;
+    age_rating?: 'all' | '16+' | '18+';
+  }) =>
+    request<{ application: Application; sent_to_moderation?: boolean }>('/applications', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  deleteApp: (id: number) => request<{ ok: boolean }>(`/applications/${id}`, { method: 'DELETE' }),
+
+  getFavorites: () => request<{ applications: Application[] }>('/favorites'),
+  toggleFavorite: (appId: number) =>
+    request<{ is_favorited: boolean }>(`/favorites/${appId}/toggle`, { method: 'POST' }),
+
+  getResponses: () => request<{ incoming: AppResponse[]; outgoing: AppResponse[] }>('/responses'),
+  sendResponse: (application_id: number, message: string) =>
+    request<{ response: AppResponse }>('/responses', {
+      method: 'POST',
+      body: JSON.stringify({ application_id, message }),
+    }),
+  updateResponse: (id: number, status: 'accepted' | 'rejected') =>
+    request<{ response: AppResponse }>(`/responses/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    }),
+
+  reportApp: (application_id: number, reason: string) =>
+    request<{ ok: boolean }>('/reports', {
+      method: 'POST',
+      body: JSON.stringify({ application_id, reason }),
+    }),
+
+  sendFeedback: (payload: {
+    functionality: number;
+    usability: number;
+    usefulness: number;
+    performance: number;
+    mood: number;
+    reasons: string[];
+    comment: string;
+    screenshots: string[];
+  }) =>
+    request<{ ok: boolean }>('/feedback', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  getUserProfile: (id: number) => request<{ user: User; application: Application }>(`/users/${id}/profile`),
+
+  getContacts: () => request<{ contacts: ContactItem[] }>('/contacts'),
+  toggleFriend: (targetId: number) =>
+    request<{ is_friend: boolean }>(`/contacts/${targetId}/toggle-friend`, { method: 'POST' }),
+  toggleBlock: (targetId: number) =>
+    request<{ is_blocked: boolean }>(`/contacts/${targetId}/toggle-block`, { method: 'POST' }),
+
+  uploadImage: async (file: File): Promise<{ url: string; is_ai_suspected: boolean; ai_reason: string }> => {
+    const fd = new FormData();
+    fd.append('file', file);
+    return request<{ url: string; is_ai_suspected: boolean; ai_reason: string }>('/upload', {
+      method: 'POST',
+      body: fd,
+    });
+  },
+
+  // Admin
+  getAdminOverview: () => request<AdminOverview>('/admin/overview'),
+  moderateApp: (id: number, decision: 'approve' | 'reject') =>
+    request<{ ok: boolean }>(`/admin/applications/${id}/moderate`, {
+      method: 'POST',
+      body: JSON.stringify({ decision }),
+    }),
+  updateAppFlags: (id: number, flags: { is_ai?: boolean; age_rating?: 'all' | '16+' | '18+' }) =>
+    request<{ ok: boolean }>(`/admin/applications/${id}/flags`, {
+      method: 'POST',
+      body: JSON.stringify(flags),
+    }),
+  resolveReport: (id: number, action: 'remove_app' | 'dismiss') =>
+    request<{ ok: boolean }>(`/admin/reports/${id}/resolve`, {
+      method: 'POST',
+      body: JSON.stringify({ action }),
+    }),
+  toggleBanUser: (id: number) =>
+    request<{ is_banned: boolean }>(`/admin/users/${id}/toggle-ban`, { method: 'POST' }),
+  setUserRole: (id: number, role: 'moderator' | 'user') =>
+    request<{ role: 'moderator' | 'user' }>(`/admin/users/${id}/role`, {
+      method: 'POST',
+      body: JSON.stringify({ role }),
+    }),
+  updateAdminSettings: (payload: { rules?: string; premoderation?: boolean }) =>
+    request<{ ok: boolean }>('/admin/settings', { method: 'PUT', body: JSON.stringify(payload) }),
+  markFeedbackRead: () => request<{ ok: boolean }>('/admin/feedback/mark-read', { method: 'POST' }),
+};

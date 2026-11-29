@@ -1,0 +1,79 @@
+export type AppCategory = 'art_friend' | 'collab' | 'team' | 'join_project';
+export type AppStatus = 'pending' | 'active' | 'rejected' | 'archived';
+export type ResponseStatus = 'pending' | 'accepted' | 'rejected';
+export type GenderOption = 'unspecified' | 'female' | 'male' | 'nonbinary' | 'other';
+export type AgeRating = 'all' | '16+' | '18+';
+export type UserRole = 'user' | 'moderator' | 'owner';
+
+export interface User {
+  id: number;
+  telegram_id: string;
+  username: string;
+  display_name: string;
+  age: number | null;
+  gender: GenderOption;
+  show_nsfw: boolean;
+  bio: string;
+  avatar_url: string;
+  cover_url: string;
+  tags: string[];
+  experience: string;
+  timezone: string;
+  portfolio_url: string;
+  is_online: boolean;
+  role: UserRole;
+  is_admin: boolean;
+  is_banned: boolean;
+  created_at: string;
+}
+
+export interface Application {
+  id: number;
+  user_id: number;
+  category: AppCategory;
+  title: string;
+  description: string;
+  tags: string[];
+  artworks: string[];
+  is_ai: boolean;
+  ai_detected_reason: string;
+  age_rating: AgeRating;
+  status: AppStatus;
+  created_at: string;
+  author?: User;
+  is_favorited?: boolean;
+}
+
+export interface AppResponse {
+  id: number;
+  application_id: number;
+  from_user_id: number;
+  to_user_id: number;
+  message: string;
+  status: ResponseStatus;
+  created_at: string;
+  from_user?: User;
+  to_user?: User;
+  application?: Application;
+}
+
+export interface Report {
+  id: number;
+  reporter_id: number;
+  application_id: number;
+  reason: string;
+  status: 'open' | 'resolved' | 'dismissed';
+  created_at: string;
+  reporter_name?: string;
+  application_title?: string;
+  application_author?: string;
+}
+
+export interface ModerationLog {
+  id: number;
+  admin_id: number;
+  admin_name: string;
+  action: string;
+  target_info: string;
+  created_at: string;
+}

@@ -1,0 +1,474 @@
+import { useEffect, useState } from 'react';
+import {
+  AlertTriangle,
+  ArrowLeft,
+  Bell,
+  Bot,
+  Check,
+  ClipboardCheck,
+  Eye,
+  FileText,
+  MessageSquareHeart,
+  Settings,
+  Shield,
+  Users,
+  X,
+} from 'lucide-react';
+import { api } from '../api';
+import { CATEGORY_META } from '../constants';
+import type { AdminOverview, Application, User } from '../types';
+import { ProfileDetailModal } from './ProfileDetailModal';
+
+interface Props {
+  currentUser: User;
+  onClose: () => void;
+}
+
+type Section = 'menu' | 'premod' | 'reports' | 'feedback' | 'users' | 'logs' | 'rules';
+
+export function AdminPanelScreen({ currentUser, onClose }: Props) {
+  const [data, setData] = useState<AdminOverview | null>(null);
+  const [section, setSection] = useState<Section>('menu');
+  const [rulesDraft, setRulesDraft] = useState('');
+  const [premodEnabled, setPremodEnabled] = useState(false);
+  const [previewApp, setPreviewApp] = useState<Application | null>(null);
+
+  const load = async () => {
+    const res = await api.getAdminOverview();
+    setData(res);
+    setRulesDraft(res.rules);
+    setPremodEnabled(res.premoderation);
+  };
+
+  useEffect(() => {
+    load();
+  }, []);
+
+  const handleModerate = async (id: number, decision: 'approve' | 'reject') => {
+    await api.moderateApp(id, decision);
+    setPreviewApp(null);
+    load();
+  };
+
+  const handleResolveReport = async (id: number, action: 'remove_app' | 'dismiss') => {
+    await api.resolveReport(id, action);
+    load();
+  };
+
+  const handleToggleBan = async (id: number) => {
+    await api.toggleBanUser(id);
+    load();
+  };
+
+  const handleToggleModerator = async (u: User) => {
+    const nextRole = u.role === 'moderator' ? 'user' : 'moderator';
+    await api.setUserRole(u.id, nextRole);
+    load();
+  };
+
+  const handleOpenFeedbackSection = async () => {
+    setSection('feedback');
+    if (data?.feedback?.some((f) => !f.is_read)) {
+      await api.markFeedbackRead();
+      setData((prev) =>
+        prev ? { ...prev, feedback: prev.feedback.map((f) => ({ ...f, is_read: true })) } : prev
+      );
+    }
+  };
+
+  const handleOpenUserProfile = async (userId: number) => {
+    const res = await api.getUserProfile(userId);
+    setPreviewApp(res.application);
+  };
+
+  const handleSaveSettings = async () => {
+    await api.updateAdminSettings({ rules: rulesDraft, premoderation: premodEnabled });
+    setSection('menu');
+    load();
+  };
+
+  return (
+    <div className="absolute inset-0 z-50 bg-[#262034] text-[#FBF7F2] flex flex-col">
+      {/* Dark Plum Admin Header */}
+      <div className="px-4 py-4 border-b border-white/10 flex items-center justify-between">
+        <button
+          onClick={() => (section === 'menu' ? onClose() : setSection('menu'))}
+          className="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center cursor-pointer"
+        >
+          <ArrowLeft className="w-5 h-5" />
+        </button>
+        <div className="flex items-center gap-2 font-extrabold text-base">
+          <Shield className="w-5 h-5 text-[#D7BFE8]" />
+          <span>Адмін-панель</span>
+        </div>
+        <div className="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center">
+          <Bell className="w-4 h-4 text-[#F3B76B]" />
+        </div>
+      </div>
+
+      <div className="flex-1 overflow-y-auto p-4 space-y-3">
+        {!data ? (
+          <div className="text-center py-12 text-sm text-white/60">Завантаження...</div>
+        ) : section === 'menu' ? (
+          <>
+            <AdminMenuButton
+              icon={<ClipboardCheck className="w-5 h-5 text-[#D7BFE8]" />}
+              label="Премодерація анкет"
+              badge={data.pending_applications.length}
+              onClick={() => setSection('premod')}
+            />
+            <AdminMenuButton
+              icon={<AlertTriangle className="w-5 h-5 text-[#E47982]" />}
+              label="Скарги"
+              badge={data.reports.length}
+              onClick={() => setSection('reports')}
+            />
+            <AdminMenuButton
+              icon={<MessageSquareHeart className="w-5 h-5 text-[#FF859D]" />}
+              label="Зворотній зв'язок"
+              badge={data.feedback?.filter((f) => !f.is_read).length ?? 0}
+              onClick={handleOpenFeedbackSection}
+            />
+            <AdminMenuButton
+              icon={<Users className="w-5 h-5 text-[#D7BFE8]" />}
+              label={`Користувачі (${data.users.length})`}
+              onClick={() => setSection('users')}
+            />
+            <AdminMenuButton
+              icon={<FileText className="w-5 h-5 text-[#D7BFE8]" />}
+              label="Логи модерації"
+              onClick={() => setSection('logs')}
+            />
+            <AdminMenuButton
+              icon={<Settings className="w-5 h-5 text-[#D7BFE8]" />}
+              label="Налаштування правил"
+              onClick={() => setSection('rules')}
+            />
+          </>
+        ) : section === 'premod' ? (
+          data.pending_applications.length === 0 ? (
+            <p className="text-center py-10 text-sm text-white/60">Черга премодерації порожня ✅</p>
+          ) : (
+            data.pending_applications.map((app) => (
+              <div key={app.id} className="rounded-2xl bg-[#342C47] p-4 border border-white/10 space-y-3">
+                {/* Author + category + markers */}
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="text-xs text-[#D7BFE8] font-bold">
+                      {app.author?.display_name} {app.author?.username ? `(@${app.author.username})` : ''}
+                    </div>
+                    <h3 className="font-extrabold text-sm mt-0.5">{app.title}</h3>
+                  </div>
+                  <span className="px-2 py-0.5 rounded-lg bg-white/10 text-[10px] font-bold text-[#F7E3D4] shrink-0">
+                    {CATEGORY_META[app.category]?.short}
+                  </span>
+                </div>
+
+                {/* Markers */}
+                {(app.is_ai || app.age_rating !== 'all') && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {app.is_ai && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-400/20 text-amber-300 text-[10px] font-extrabold">
+                        <Bot className="w-3 h-3" /> ШІ-арт {app.ai_detected_reason ? `(${app.ai_detected_reason})` : ''}
+                      </span>
+                    )}
+                    {app.age_rating !== 'all' && (
+                      <span className="px-2 py-0.5 rounded-lg bg-rose-500/25 text-rose-300 text-[10px] font-extrabold">
+                        🔞 {app.age_rating}
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                {/* Full description (not truncated!) */}
+                <p className="text-xs text-white/85 whitespace-pre-line leading-relaxed">{app.description}</p>
+
+                {/* Tags */}
+                {app.tags.length > 0 && (
+                  <div className="flex flex-wrap gap-1">
+                    {app.tags.map((t) => (
+                      <span key={t} className="px-2 py-0.5 rounded-full bg-white/10 text-[10px] font-bold text-[#EDE6F7]">
+                        {t}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                {/* All artworks thumbnails */}
+                {app.artworks.length > 0 && (
+                  <div className="flex gap-2 overflow-x-auto pb-1">
+                    {app.artworks.map((img, idx) => (
+                      <button
+                        key={idx}
+                        onClick={() => setPreviewApp(app)}
+                        className="w-16 h-16 rounded-xl overflow-hidden border border-white/15 shrink-0 cursor-pointer"
+                      >
+                        <img src={img} alt="" className="w-full h-full object-cover" />
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {/* Preview full application button */}
+                <button
+                  onClick={() => setPreviewApp(app)}
+                  className="w-full py-2 rounded-xl bg-white/10 hover:bg-white/15 text-[#EDE6F7] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Eye className="w-3.5 h-3.5" />
+                  Відкрити анкету повністю
+                </button>
+
+                {/* Approve / Reject */}
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => handleModerate(app.id, 'approve')}
+                    className="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-extrabold flex items-center justify-center gap-1 cursor-pointer"
+                  >
+                    <Check className="w-4 h-4" /> Схвалити
+                  </button>
+                  <button
+                    onClick={() => handleModerate(app.id, 'reject')}
+                    className="flex-1 py-2 rounded-xl bg-[#E47982] hover:brightness-110 text-xs font-extrabold flex items-center justify-center gap-1 cursor-pointer"
+                  >
+                    <X className="w-4 h-4" /> Відхилити
+                  </button>
+                </div>
+              </div>
+            ))
+          )
+        ) : section === 'reports' ? (
+          data.reports.length === 0 ? (
+            <p className="text-center py-10 text-sm text-white/60">Активних скарг немає ✅</p>
+          ) : (
+            data.reports.map((r) => (
+              <div key={r.id} className="rounded-2xl bg-[#342C47] p-3.5 border border-white/10 space-y-2">
+                <div className="text-xs text-[#F3B76B] font-bold">
+                  Скарга від {r.reporter_name} на {r.application_author}
+                </div>
+                <div className="text-sm font-extrabold">{r.application_title}</div>
+                <p className="text-xs text-white/80">{r.reason}</p>
+                <div className="flex gap-2 pt-1">
+                  <button
+                    onClick={() => handleResolveReport(r.id, 'remove_app')}
+                    className="flex-1 py-2 rounded-xl bg-[#E47982] text-xs font-extrabold cursor-pointer"
+                  >
+                    Видалити анкету
+                  </button>
+                  <button
+                    onClick={() => handleResolveReport(r.id, 'dismiss')}
+                    className="flex-1 py-2 rounded-xl bg-white/10 text-xs font-extrabold cursor-pointer"
+                  >
+                    Відхилити скаргу
+                  </button>
+                </div>
+              </div>
+            ))
+          )
+        ) : section === 'feedback' ? (
+          !data.feedback || data.feedback.length === 0 ? (
+            <p className="text-center py-10 text-sm text-white/60">Відгуків про застосунок поки немає</p>
+          ) : (
+            data.feedback.map((f) => (
+              <div key={f.id} className="rounded-2xl bg-[#342C47] p-3.5 border border-white/10 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-extrabold text-[#FF859D]">
+                    {f.user_name} {f.user_username ? `(@${f.user_username})` : ''}
+                  </span>
+                  <span className="text-[10px] text-white/50">{f.created_at}</span>
+                </div>
+                <div className="grid grid-cols-2 gap-1 text-[11px] text-white/85">
+                  <div>Функціонал: {f.functionality}/5 ★</div>
+                  <div>Зручність: {f.usability}/5 ★</div>
+                  <div>Корисність: {f.usefulness}/5 ★</div>
+                  <div>Дієздатність: {f.performance}/5 ★</div>
+                  <div>Настрій: {f.mood}/5 ★</div>
+                </div>
+                {f.reasons.length > 0 && (
+                  <div className="flex flex-wrap gap-1">
+                    {f.reasons.map((r) => (
+                      <span key={r} className="px-2 py-0.5 rounded-full bg-[#FF4F79]/25 text-[#FF9CB2] text-[10px] font-bold">
+                        {r}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                {f.comment && <p className="text-xs text-white/90 whitespace-pre-line">{f.comment}</p>}
+                {f.screenshots.length > 0 && (
+                  <div className="flex gap-2 pt-1">
+                    {f.screenshots.map((url, idx) => (
+                      <a key={idx} href={url} target="_blank" rel="noreferrer" className="w-14 h-14 rounded-xl overflow-hidden border border-white/20">
+                        <img src={url} alt="" className="w-full h-full object-cover" />
+                      </a>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))
+          )
+        ) : section === 'users' ? (
+          data.users.map((u) => (
+            <div
+              key={u.id}
+              className="rounded-2xl bg-[#342C47] p-3 border border-white/10 space-y-2.5"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <button
+                  onClick={() => handleOpenUserProfile(u.id)}
+                  className="flex items-center gap-2.5 min-w-0 text-left flex-1 cursor-pointer"
+                >
+                  <img
+                    src={u.avatar_url || '/uploads/seed/artist_male.jpg'}
+                    alt=""
+                    className="w-10 h-10 rounded-full object-cover shrink-0"
+                  />
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="text-sm font-extrabold truncate">{u.display_name}</span>
+                      {u.role === 'owner' && (
+                        <span className="px-1.5 py-0.5 rounded-md bg-amber-400/20 text-amber-300 text-[10px] font-extrabold">
+                          👑 Власник
+                        </span>
+                      )}
+                      {u.role === 'moderator' && (
+                        <span className="px-1.5 py-0.5 rounded-md bg-[#8B6FC9]/30 text-[#D7BFE8] text-[10px] font-extrabold">
+                          🛡️ Модер
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-xs text-white/60">@{u.username || 'немає'}</div>
+                  </div>
+                </button>
+
+                <button
+                  onClick={() => handleOpenUserProfile(u.id)}
+                  className="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-bold text-[#EDE6F7] flex items-center gap-1 shrink-0 cursor-pointer"
+                >
+                  <Eye className="w-3.5 h-3.5" />
+                  Профіль
+                </button>
+              </div>
+
+              {u.role !== 'owner' && (
+                <div className="flex gap-2">
+                  {/* Only owner can promote/demote moderators */}
+                  {currentUser.role === 'owner' && (
+                    <button
+                      onClick={() => handleToggleModerator(u)}
+                      className={`flex-1 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer ${
+                        u.role === 'moderator'
+                          ? 'bg-white/10 text-white/80 hover:bg-white/15'
+                          : 'bg-[#8B6FC9]/35 text-[#EDE6F7] hover:bg-[#8B6FC9]/50'
+                      }`}
+                    >
+                      {u.role === 'moderator' ? 'Зняти модера' : '+ Призначити модером'}
+                    </button>
+                  )}
+
+                  {/* Owner can ban anyone except self; moderator can ban regular users only */}
+                  {(currentUser.role === 'owner' || u.role === 'user') && (
+                    <button
+                      onClick={() => handleToggleBan(u.id)}
+                      className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer ${
+                        u.is_banned ? 'bg-emerald-600 text-white' : 'bg-[#E47982]/25 text-[#F6A5AC]'
+                      }`}
+                    >
+                      {u.is_banned ? 'Розбан' : 'Бан'}
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          ))
+        ) : section === 'logs' ? (
+          data.logs.map((log) => (
+            <div key={log.id} className="rounded-2xl bg-[#342C47] p-3 border border-white/10 text-xs space-y-1">
+              <div className="font-extrabold text-[#D7BFE8]">{log.action}</div>
+              <div className="text-white/85">{log.target_info}</div>
+              <div className="text-[10px] text-white/50">
+                {log.admin_name} · {log.created_at}
+              </div>
+            </div>
+          ))
+        ) : (
+          <div className="space-y-4">
+            <div className="rounded-2xl bg-[#342C47] p-3.5 border border-white/10 flex items-center justify-between">
+              <div>
+                <div className="text-sm font-extrabold">Премодерація нових анкет</div>
+                <div className="text-xs text-white/60">Нові заявки потребуватимуть схвалення адміна</div>
+              </div>
+              <button
+                onClick={() => setPremodEnabled((v) => !v)}
+                className={`w-12 h-7 rounded-full p-1 transition cursor-pointer ${
+                  premodEnabled ? 'bg-[#8B6FC9]' : 'bg-white/20'
+                }`}
+              >
+                <div
+                  className={`w-5 h-5 rounded-full bg-white transition-transform ${
+                    premodEnabled ? 'translate-x-5' : 'translate-x-0'
+                  }`}
+                />
+              </button>
+            </div>
+
+            <div>
+              <label className="text-xs font-extrabold text-white/70">Текст правил спільноти</label>
+              <textarea
+                value={rulesDraft}
+                onChange={(e) => setRulesDraft(e.target.value)}
+                rows={7}
+                className="w-full mt-1.5 rounded-2xl bg-[#342C47] border border-white/15 p-3 text-xs text-white leading-relaxed focus:outline-none focus:border-[#D7BFE8]"
+              />
+            </div>
+
+            <button
+              onClick={handleSaveSettings}
+              className="w-full py-3 rounded-2xl bg-[#8B6FC9] hover:bg-[#7A5EB8] text-white font-extrabold text-sm cursor-pointer"
+            >
+              Зберегти налаштування
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Full Application Preview Modal inside Admin Panel */}
+      {previewApp && (
+        <div className="absolute inset-0 z-50">
+          <ProfileDetailModal
+            application={previewApp}
+            onClose={() => setPreviewApp(null)}
+            onRespond={() => handleModerate(previewApp.id, 'approve')}
+            onToggleFavorite={() => {}}
+            onReport={() => {}}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function AdminMenuButton({
+  icon,
+  label,
+  badge,
+  onClick,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  badge?: number;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      className="w-full px-4 py-4 rounded-2xl bg-[#342C47] hover:bg-[#3E3554] border border-white/10 flex items-center justify-between transition cursor-pointer"
+    >
+      <div className="flex items-center gap-3">
+        {icon}
+        <span className="font-bold text-sm">{label}</span>
+      </div>
+      {badge !== undefined && badge > 0 && (
+        <span className="px-2.5 py-0.5 rounded-full bg-[#E47982] text-white text-xs font-extrabold">{badge}</span>
+      )}
+    </button>
+  );
+}

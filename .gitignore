@@ -1,0 +1,11 @@
+node_modules/
+client/dist/
+server/dist/
+server/.env
+server/artlink.db*
+# Keep seed & covers tracked, ignore user-uploaded runtime files
+server/uploads/*
+!server/uploads/seed/
+!server/uploads/covers/
+Res/
+.DS_Store

@@ -1,0 +1,96 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: 'Nunito', system-ui, -apple-system, sans-serif;
+  --font-logo: 'Caveat', cursive;
+  --color-cream: #FBF7F2;
+  --color-cream-dark: #F3ECE3;
+  --color-plum: #2B243A;
+  --color-plum-light: #3B3250;
+  --color-lavender: #6C53A8;
+  --color-lavender-soft: #EDE6F7;
+  --color-peach: #F7E3D4;
+  --color-coral: #E47982;
+  --color-gold: #F3B76B;
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body, #root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  font-family: var(--font-sans);
+}
+
+.font-logo {
+  font-family: var(--font-logo);
+}
+
+/* Dark Studio Theme overrides */
+.theme-dark .bg-\[\#FBF7F2\] {
+  background-color: #1F1A2B !important;
+}
+.theme-dark .bg-white {
+  background-color: #2B243A !important;
+}
+.theme-dark .bg-\[\#EFE8F6\],
+.theme-dark .bg-\[\#EDE6F7\],
+.theme-dark .bg-\[\#EDE6F7\]\/80,
+.theme-dark .bg-\[\#F3ECE3\] {
+  background-color: #362E49 !important;
+}
+.theme-dark .bg-\[\#F8EAE0\],
+.theme-dark .bg-\[\#F3E7F7\],
+.theme-dark .bg-\[\#F7EBDC\],
+.theme-dark .bg-\[\#F8EAE4\] {
+  background-color: #2E2640 !important;
+}
+.theme-dark .text-\[\#2B243A\] {
+  color: #F6F1EB !important;
+}
+.theme-dark .text-\[\#3B3250\],
+.theme-dark .text-\[\#4A415D\],
+.theme-dark .text-\[\#514273\],
+.theme-dark .text-\[\#5E5470\] {
+  color: #D7CFE6 !important;
+}
+.theme-dark .text-\[\#6F6680\],
+.theme-dark .text-\[\#8C829E\] {
+  color: #A89DBE !important;
+}
+.theme-dark .text-\[\#5B4196\],
+.theme-dark .text-\[\#4E3B7D\] {
+  color: #D7BFE8 !important;
+}
+.theme-dark .border-\[\#EAE1D7\],
+.theme-dark .border-\[\#E8DFD3\],
+.theme-dark .border-\[\#E6DDD2\],
+.theme-dark .border-\[\#E4DAD0\],
+.theme-dark .border-\[\#F0E7DC\],
+.theme-dark .border-\[\#F3ECE3\] {
+  border-color: #3F3654 !important;
+}
+.theme-dark .border-\[\#FBF7F2\] {
+  border-color: #1F1A2B !important;
+}
+.theme-dark input,
+.theme-dark textarea,
+.theme-dark select {
+  color: #F6F1EB !important;
+}
+
+/* Subtle custom scrollbars for desktop preview */
+::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(108, 83, 168, 0.25);
+  border-radius: 9999px;
+}

@@ -1,0 +1,85 @@
+import 'dotenv/config';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { serve } from '@hono/node-server';
+import { serveStatic } from '@hono/node-server/serve-static';
+import { Hono } from 'hono';
+import { cors } from 'hono/cors';
+import { seedDatabase } from './db.js';
+import { createApiRoutes } from './routes.js';
+import { startBot } from './bot.js';
+import { COVERS_DIR, SEED_DIR, UPLOADS_DIR } from './storage.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const CLIENT_DIST = path.resolve(__dirname, '../../client/dist');
+
+// Initialize seed data on first launch
+seedDatabase();
+
+const app = new Hono();
+
+app.use('/api/*', cors());
+
+// Serve uploaded artworks (supports bundled seed/covers + persistent DATA_DIR uploads)
+app.get('/uploads/*', async (c) => {
+  const relPath = c.req.path.replace(/^\/uploads\//, '');
+  const safePath = path.normalize(relPath).replace(/^(\.\.(\/|\\|$))+/, '');
+
+  let fullPath = path.join(UPLOADS_DIR, safePath);
+  if (!fs.existsSync(fullPath)) {
+    const bundledSeed = path.join(SEED_DIR, safePath.replace(/^seed[\\/]/, ''));
+    const bundledCover = path.join(COVERS_DIR, safePath.replace(/^covers[\\/]/, ''));
+    if (safePath.startsWith('seed') && fs.existsSync(bundledSeed)) {
+      fullPath = bundledSeed;
+    } else if (safePath.startsWith('covers') && fs.existsSync(bundledCover)) {
+      fullPath = bundledCover;
+    }
+  }
+
+  if (!fs.existsSync(fullPath)) {
+    return c.notFound();
+  }
+
+  const ext = path.extname(fullPath).toLowerCase();
+  const mimeMap: Record<string, string> = {
+    '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+    '.png': 'image/png',
+    '.webp': 'image/webp',
+    '.gif': 'image/gif',
+  };
+
+  const data = await fs.promises.readFile(fullPath);
+  return new Response(data, {
+    headers: {
+      'Content-Type': mimeMap[ext] ?? 'application/octet-stream',
+      'Cache-Control': 'public, max-age=31536000, immutable',
+    },
+  });
+});
+
+// Mount API routes
+app.route('/api', createApiRoutes());
+
+// In production, serve built React Mini App
+if (fs.existsSync(CLIENT_DIST)) {
+  app.use('/*', serveStatic({ root: path.relative(process.cwd(), CLIENT_DIST) }));
+  app.get('*', async (c) => {
+    const html = await fs.promises.readFile(path.join(CLIENT_DIST, 'index.html'), 'utf-8');
+    return c.html(html);
+  });
+}
+
+const port = Number(process.env.PORT ?? 3001);
+serve({ fetch: app.fetch, port }, (info) => {
+  console.log(`[MOKI Server] API запущено на http://localhost:${info.port}`);
+});
+
+// Start Telegram bot if BOT_TOKEN is configured
+const botToken = process.env.BOT_TOKEN?.trim();
+if (botToken) {
+  startBot(botToken, process.env.WEBAPP_URL ?? '');
+} else {
+  console.log('[MOKI Bot] BOT_TOKEN не задано, працюємо в локальному веб-режимі (додайте BOT_TOKEN у .env для Telegram-бота)');
+}

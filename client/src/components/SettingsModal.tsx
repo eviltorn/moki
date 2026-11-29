@@ -1,0 +1,240 @@
+import { useState } from 'react';
+import { motion } from 'framer-motion';
+import { ImagePlus, MessageSquareHeart, Moon, Share2, Sparkles, Sun, X } from 'lucide-react';
+import { api } from '../api';
+import type { User } from '../types';
+
+interface Props {
+  user: User;
+  theme: 'light' | 'dark';
+  onChangeTheme: (next: 'light' | 'dark') => void;
+  onUpdateUser: (data: Partial<User>) => Promise<void>;
+  onShareInvite: () => void;
+  onOpenFeedback: () => void;
+  onClose: () => void;
+}
+
+const COVER_PRESETS = [
+  '/uploads/covers/cover_1.png',
+  '/uploads/covers/cover_2.png',
+  '/uploads/covers/cover_3.png',
+  '/uploads/covers/cover_4.png',
+  '/uploads/covers/cover_5.png',
+  '/uploads/covers/cover_6.png',
+];
+
+export function SettingsModal({
+  user,
+  theme,
+  onChangeTheme,
+  onUpdateUser,
+  onShareInvite,
+  onOpenFeedback,
+  onClose,
+}: Props) {
+  const [uploadingCover, setUploadingCover] = useState(false);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [showNsfw, setShowNsfw] = useState(user.show_nsfw);
+  const [isOnline, setIsOnline] = useState(user.is_online);
+
+  const handleUploadCover = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingCover(true);
+    try {
+      const res = await api.uploadImage(file);
+      await onUpdateUser({ cover_url: res.url });
+    } finally {
+      setUploadingCover(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleUploadAvatar = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingAvatar(true);
+    try {
+      const res = await api.uploadImage(file);
+      await onUpdateUser({ avatar_url: res.url });
+    } finally {
+      setUploadingAvatar(false);
+      e.target.value = '';
+    }
+  };
+
+  return (
+    <motion.div
+      initial={{ y: '100%' }}
+      animate={{ y: 0 }}
+      exit={{ y: '100%' }}
+      transition={{ type: 'spring', damping: 28, stiffness: 300 }}
+      className="absolute inset-0 z-50 bg-[#FBF7F2] flex flex-col"
+    >
+      {/* Header */}
+      <div className="px-4 py-3.5 border-b border-[#EAE1D7] flex items-center justify-between">
+        <div className="w-8" />
+        <h2 className="text-base font-extrabold text-[#2B243A]">Налаштування</h2>
+        <button
+          onClick={onClose}
+          className="w-8 h-8 rounded-full hover:bg-[#EDE6F7] flex items-center justify-center text-[#2B243A] cursor-pointer"
+        >
+          <X className="w-5 h-5" />
+        </button>
+      </div>
+
+      {/* Body */}
+      <div className="flex-1 overflow-y-auto p-4 space-y-5">
+        {/* Theme */}
+        <div>
+          <h3 className="text-xs font-extrabold text-[#6F6680] uppercase tracking-wider mb-2">
+            Оформлення
+          </h3>
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              onClick={() => onChangeTheme('light')}
+              className={`p-3 rounded-2xl border flex items-center justify-center gap-2 text-xs font-extrabold transition cursor-pointer ${
+                theme === 'light'
+                  ? 'bg-[#6C53A8] border-[#6C53A8] text-white shadow-sm'
+                  : 'bg-white border-[#E4DAD0] text-[#3B3250]'
+              }`}
+            >
+              <Sun className="w-4 h-4" /> Світла (Скетчбук)
+            </button>
+            <button
+              onClick={() => onChangeTheme('dark')}
+              className={`p-3 rounded-2xl border flex items-center justify-center gap-2 text-xs font-extrabold transition cursor-pointer ${
+                theme === 'dark'
+                  ? 'bg-[#6C53A8] border-[#6C53A8] text-white shadow-sm'
+                  : 'bg-white border-[#E4DAD0] text-[#3B3250]'
+              }`}
+            >
+              <Moon className="w-4 h-4" /> Темна (Студія)
+            </button>
+          </div>
+        </div>
+
+        {/* Profile Cover & Avatar */}
+        <div className="space-y-3">
+          <h3 className="text-xs font-extrabold text-[#6F6680] uppercase tracking-wider">
+            Вигляд профілю
+          </h3>
+
+          {/* Live mini preview of cover + avatar */}
+          <div className="rounded-2xl overflow-hidden border border-[#E4DAD0] bg-white">
+            <div className="relative h-24 bg-[#2B243A]">
+              <img
+                src={user.cover_url || '/uploads/covers/cover_3.png'}
+                alt="Cover"
+                className="w-full h-full object-cover"
+              />
+              <label className="absolute right-2.5 bottom-2.5 px-2.5 py-1 rounded-xl bg-[#2B243A]/75 backdrop-blur text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer">
+                <ImagePlus className="w-3.5 h-3.5" />
+                {uploadingCover ? 'Завантаження...' : 'Змінити шапку (3:1)'}
+                <input type="file" accept="image/*" onChange={handleUploadCover} className="hidden" />
+              </label>
+            </div>
+            <div className="px-3.5 py-2.5 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <img
+                  src={user.avatar_url || '/uploads/seed/artist_male.jpg'}
+                  alt=""
+                  className="w-11 h-11 rounded-full object-cover border-2 border-[#D7BFE8]"
+                />
+                <div className="text-xs">
+                  <div className="font-extrabold text-[#2B243A]">Аватар профілю</div>
+                  <div className="text-[10px] text-[#6F6680]">Підтягується з Telegram або свій арт</div>
+                </div>
+              </div>
+              <label className="px-2.5 py-1.5 rounded-xl bg-[#EDE6F7] text-[#5B4196] text-[11px] font-extrabold cursor-pointer">
+                {uploadingAvatar ? '...' : 'Змінити'}
+                <input type="file" accept="image/*" onChange={handleUploadAvatar} className="hidden" />
+              </label>
+            </div>
+          </div>
+
+          {/* Preset Covers (ProfileBacks) */}
+          <div>
+            <div className="text-[11px] font-bold text-[#6F6680] mb-1.5">Або оберіть готову шапку:</div>
+            <div className="grid grid-cols-3 gap-2">
+              {COVER_PRESETS.map((preset) => (
+                <button
+                  key={preset}
+                  onClick={() => onUpdateUser({ cover_url: preset })}
+                  className={`h-14 rounded-xl overflow-hidden border-2 cursor-pointer transition ${
+                    user.cover_url === preset ? 'border-[#6C53A8] scale-[1.02]' : 'border-transparent opacity-85 hover:opacity-100'
+                  }`}
+                >
+                  <img src={preset} alt="" className="w-full h-full object-cover" />
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Privacy & Content */}
+        <div className="space-y-2.5">
+          <h3 className="text-xs font-extrabold text-[#6F6680] uppercase tracking-wider">
+            Приватність і контент
+          </h3>
+          <label className="flex items-center justify-between p-3.5 rounded-2xl bg-white border border-[#E4DAD0] cursor-pointer">
+            <span className="text-xs font-extrabold text-[#2B243A]">Показувати статус "Онлайн"</span>
+            <input
+              type="checkbox"
+              checked={isOnline}
+              onChange={(e) => {
+                setIsOnline(e.target.checked);
+                onUpdateUser({ is_online: e.target.checked });
+              }}
+              className="w-4 h-4 accent-[#6C53A8]"
+            />
+          </label>
+          <label className="flex items-center justify-between p-3.5 rounded-2xl bg-white border border-[#E4DAD0] cursor-pointer">
+            <span className="text-xs font-extrabold text-[#2B243A]">Показувати 18+ NSFW анкети (мені є 18)</span>
+            <input
+              type="checkbox"
+              checked={showNsfw}
+              onChange={(e) => {
+                setShowNsfw(e.target.checked);
+                onUpdateUser({ show_nsfw: e.target.checked });
+              }}
+              className="w-4 h-4 accent-[#6C53A8]"
+            />
+          </label>
+        </div>
+
+        {/* Invite & Feedback */}
+        <div className="space-y-2.5">
+          <h3 className="text-xs font-extrabold text-[#6F6680] uppercase tracking-wider">
+            Спільнота та проєкти
+          </h3>
+          <button
+            onClick={onOpenFeedback}
+            className="w-full p-3.5 rounded-2xl bg-gradient-to-r from-[#FF3D77] to-[#FF6B4A] hover:brightness-105 text-white font-extrabold text-xs flex items-center justify-center gap-2 transition cursor-pointer shadow-sm"
+          >
+            <MessageSquareHeart className="w-4 h-4" />
+            Залишити відгук про MOKI
+          </button>
+
+          <button
+            onClick={onShareInvite}
+            className="w-full p-3.5 rounded-2xl bg-[#EDE6F7] hover:bg-[#DFD2F2] text-[#4E3B7D] font-extrabold text-xs flex items-center justify-center gap-2 transition cursor-pointer"
+          >
+            <Share2 className="w-4 h-4" />
+            Запросити друзів-художників у MOKI
+          </button>
+
+          <div className="p-3.5 rounded-2xl bg-white border border-[#E4DAD0] flex items-start gap-2.5">
+            <Sparkles className="w-4 h-4 text-[#F3B76B] shrink-0 mt-0.5" />
+            <div className="text-xs">
+              <div className="font-extrabold text-[#2B243A]">Інші творчі інструменти</div>
+              <p className="text-[#6F6680] mt-0.5 leading-snug">
+                Тут згодом з'являться корисні сервіси для пошуку ідей та натхнення.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </motion.div>
+  );
+}

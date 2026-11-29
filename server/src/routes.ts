@@ -1,0 +1,923 @@
+import { Hono } from 'hono';
+import type { Context, Next } from 'hono';
+import {
+  addModerationLog,
+  db,
+  enrichResponse,
+  getModerationLogs,
+  getOpenReports,
+  getSetting,
+  getUserById,
+  getUserByTelegramId,
+  mapApplication,
+  mapUser,
+  setSetting,
+} from './db.js';
+import { verifyTelegramInitData } from './auth.js';
+import { storage } from './storage.js';
+import { notifyUser } from './bot.js';
+import { detectAgeRatingFromTags, inspectImageBuffer, validateCustomTags } from './moderation.js';
+import type { Application, User } from './types.js';
+
+type Env = {
+  Variables: {
+    user: User;
+  };
+};
+
+export function createApiRoutes(): Hono<Env> {
+  const api = new Hono<Env>();
+
+  // Auth middleware
+  api.use('*', async (c: Context<Env>, next: Next) => {
+    const botToken = process.env.BOT_TOKEN ?? '';
+    const devMode = (process.env.DEV_MODE ?? 'true').toLowerCase() === 'true';
+    const adminIds = (process.env.ADMIN_TELEGRAM_IDS ?? '100001')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    const initData = c.req.header('x-telegram-init-data') ?? '';
+    let user: User | null = null;
+
+    if (initData && botToken) {
+      const tgUser = verifyTelegramInitData(initData, botToken);
+      if (tgUser) {
+        const tgId = String(tgUser.id);
+        user = getUserByTelegramId(tgId);
+        if (!user) {
+          const displayName = [tgUser.first_name, tgUser.last_name].filter(Boolean).join(' ') || 'Митець';
+          const isOwner = adminIds.includes(tgId);
+          const info = db
+            .prepare(
+              `INSERT INTO users (telegram_id, username, display_name, avatar_url, cover_url, is_admin, role)
+               VALUES (?, ?, ?, ?, ?, ?, ?)`
+            )
+            .run(
+              tgId,
+              tgUser.username ?? '',
+              displayName,
+              tgUser.photo_url ?? '/uploads/seed/artist_male.jpg',
+              '/uploads/covers/cover_3.png',
+              isOwner ? 1 : 0,
+              isOwner ? 'owner' : 'user'
+            );
+          user = getUserById(Number(info.lastInsertRowid));
+        } else if (adminIds.includes(tgId) && user.role !== 'owner') {
+          db.prepare("UPDATE users SET is_admin = 1, role = 'owner' WHERE id = ?").run(user.id);
+          user.is_admin = true;
+          user.role = 'owner';
+        }
+      }
+    }
+
+    if (!user && devMode) {
+      user = getUserByTelegramId('100001') ?? getUserById(1);
+    }
+
+    if (!user) {
+      return c.json({ error: 'Не вдалося авторизуватися через Telegram' }, 401);
+    }
+    if (user.is_banned) {
+      return c.json({ error: 'Ваш акаунт заблоковано модерацією' }, 403);
+    }
+
+    c.set('user', user);
+    await next();
+  });
+
+  // Helper to attach author and is_favorited
+  function enrichApps(rows: Record<string, unknown>[], currentUserId: number): Application[] {
+    const favRows = db
+      .prepare('SELECT application_id FROM favorites WHERE user_id = ?')
+      .all(currentUserId) as { application_id: number }[];
+    const favSet = new Set(favRows.map((f) => Number(f.application_id)));
+
+    return rows.map((r) => {
+      const app = mapApplication(r);
+      app.author = getUserById(app.user_id) ?? undefined;
+      app.is_favorited = favSet.has(app.id);
+      return app;
+    });
+  }
+
+  // --- Profile / Me ---
+  api.get('/me', (c) => {
+    const user = c.get('user');
+    const incomingCount = (
+      db
+        .prepare("SELECT COUNT(*) as c FROM responses WHERE to_user_id = ? AND status = 'pending'")
+        .get(user.id) as { c: number }
+    ).c;
+    const totalResponses = (
+      db.prepare('SELECT COUNT(*) as c FROM responses WHERE to_user_id = ?').get(user.id) as { c: number }
+    ).c;
+    const favCount = (
+      db.prepare('SELECT COUNT(*) as c FROM favorites WHERE user_id = ?').get(user.id) as { c: number }
+    ).c;
+    const matchesCount = (
+      db
+        .prepare(
+          "SELECT COUNT(*) as c FROM responses WHERE (from_user_id = ? OR to_user_id = ?) AND status = 'accepted'"
+        )
+        .get(user.id, user.id) as { c: number }
+    ).c;
+
+    return c.json({
+      user,
+      stats: {
+        incoming_pending: incomingCount,
+        responses: totalResponses,
+        favorites: favCount,
+        collaborations: matchesCount,
+      },
+      rules: getSetting('rules', ''),
+    });
+  });
+
+  api.put('/me', async (c) => {
+    const user = c.get('user');
+    const body = await c.req.json();
+
+    const displayName = typeof body.display_name === 'string' ? body.display_name.trim().slice(0, 60) : user.display_name;
+    const username = typeof body.username === 'string' ? body.username.replace(/^@/, '').trim().slice(0, 40) : user.username;
+    const age = body.age === null || body.age === '' ? null : Number(body.age) || user.age;
+    const gender = typeof body.gender === 'string' ? body.gender : user.gender;
+    const showNsfw = typeof body.show_nsfw === 'boolean' ? (body.show_nsfw ? 1 : 0) : user.show_nsfw ? 1 : 0;
+    const bio = typeof body.bio === 'string' ? body.bio.trim().slice(0, 500) : user.bio;
+    const tags = Array.isArray(body.tags)
+      ? body.tags.map((t: unknown) => String(t).trim().slice(0, 32)).filter(Boolean).slice(0, 9)
+      : user.tags;
+    const tagCheck = validateCustomTags(tags);
+    if (!tagCheck.ok) {
+      return c.json({ error: `Тег "${tagCheck.badTag}" містить неприпустиму лексику` }, 400);
+    }
+
+    const experience = typeof body.experience === 'string' ? body.experience : user.experience;
+    const timezone = typeof body.timezone === 'string' ? body.timezone : user.timezone;
+    const portfolioUrl = typeof body.portfolio_url === 'string' ? body.portfolio_url.trim().slice(0, 200) : user.portfolio_url;
+    const avatarUrl = typeof body.avatar_url === 'string' && body.avatar_url ? body.avatar_url : user.avatar_url;
+    const coverUrl = typeof body.cover_url === 'string' && body.cover_url ? body.cover_url : user.cover_url;
+    const isOnline = typeof body.is_online === 'boolean' ? (body.is_online ? 1 : 0) : user.is_online ? 1 : 0;
+
+    db.prepare(
+      `UPDATE users
+       SET display_name = ?, username = ?, age = ?, gender = ?, show_nsfw = ?, bio = ?, tags = ?, experience = ?, timezone = ?, portfolio_url = ?, avatar_url = ?, cover_url = ?, is_online = ?
+       WHERE id = ?`
+    ).run(
+      displayName || user.display_name,
+      username,
+      age,
+      gender,
+      showNsfw,
+      bio,
+      JSON.stringify(tags),
+      experience,
+      timezone,
+      portfolioUrl,
+      avatarUrl,
+      coverUrl,
+      isOnline,
+      user.id
+    );
+
+    return c.json({ user: getUserById(user.id) });
+  });
+
+  // --- Feed (Swipe Deck) ---
+  api.get('/feed', (c) => {
+    const user = c.get('user');
+    const categories = (c.req.query('categories') ?? '').split(',').filter(Boolean);
+    const tags = (c.req.query('tags') ?? '').split(',').filter(Boolean);
+    const experience = c.req.query('experience') ?? '';
+    const timezone = c.req.query('timezone') ?? '';
+    const gender = c.req.query('gender') ?? '';
+    const activeOnly = c.req.query('active_only') === 'true';
+    const hideAi = c.req.query('hide_ai') === 'true';
+    const showNsfw = c.req.query('show_nsfw') === 'true' || user.show_nsfw;
+
+    const rows = db
+      .prepare(
+        `SELECT a.* FROM applications a
+         JOIN users u ON u.id = a.user_id
+         WHERE a.status = 'active'
+           AND u.is_banned = 0
+           AND a.user_id != ?
+           AND a.user_id NOT IN (SELECT blocked_user_id FROM user_blocks WHERE user_id = ?)
+           AND a.id NOT IN (SELECT application_id FROM skips WHERE user_id = ?)
+           AND a.id NOT IN (SELECT application_id FROM responses WHERE from_user_id = ?)
+         ORDER BY a.id DESC`
+      )
+      .all(user.id, user.id, user.id, user.id) as Record<string, unknown>[];
+
+    let apps = enrichApps(rows, user.id);
+
+    if (!showNsfw) {
+      apps = apps.filter((a) => a.age_rating !== '18+');
+    }
+    if (hideAi) {
+      apps = apps.filter((a) => !a.is_ai);
+    }
+    if (gender && gender !== 'all') {
+      apps = apps.filter((a) => a.author?.gender === gender);
+    }
+    if (categories.length > 0) {
+      apps = apps.filter((a) => categories.includes(a.category));
+    }
+    if (tags.length > 0) {
+      apps = apps.filter((a) => tags.some((t) => a.tags.includes(t) || a.author?.tags.includes(t)));
+    }
+    if (experience && experience !== 'Будь-який') {
+      apps = apps.filter((a) => a.author?.experience === experience);
+    }
+    if (timezone && timezone !== 'Будь-який') {
+      apps = apps.filter((a) => a.author?.timezone === timezone);
+    }
+    if (activeOnly) {
+      apps = apps.filter((a) => a.author?.is_online);
+    }
+
+    return c.json({ applications: apps });
+  });
+
+  // Reset skips so user can browse again
+  api.post('/feed/reset-skips', (c) => {
+    const user = c.get('user');
+    db.prepare('DELETE FROM skips WHERE user_id = ?').run(user.id);
+    return c.json({ ok: true });
+  });
+
+  // Skip card
+  api.post('/applications/:id/skip', (c) => {
+    const user = c.get('user');
+    const appId = Number(c.req.param('id'));
+    db.prepare('INSERT OR IGNORE INTO skips (user_id, application_id) VALUES (?, ?)').run(user.id, appId);
+    return c.json({ ok: true });
+  });
+
+  // --- Search / Catalog ---
+  api.get('/search', (c) => {
+    const user = c.get('user');
+    const q = (c.req.query('q') ?? '').trim().toLowerCase();
+    const category = c.req.query('category') ?? '';
+    const tag = c.req.query('tag') ?? '';
+
+    const rows = db
+      .prepare(
+        `SELECT a.* FROM applications a
+         JOIN users u ON u.id = a.user_id
+         WHERE a.status = 'active'
+           AND u.is_banned = 0
+           AND a.user_id NOT IN (SELECT blocked_user_id FROM user_blocks WHERE user_id = ?)
+         ORDER BY a.id DESC`
+      )
+      .all(user.id) as Record<string, unknown>[];
+
+    let apps = enrichApps(rows, user.id);
+
+    if (!user.show_nsfw) {
+      apps = apps.filter((a) => a.age_rating !== '18+');
+    }
+
+    if (category && category !== 'all') {
+      apps = apps.filter((a) => a.category === category);
+    }
+    if (tag) {
+      apps = apps.filter((a) => a.tags.includes(tag) || a.author?.tags.includes(tag));
+    }
+    if (q) {
+      apps = apps.filter((a) => {
+        const hay = [
+          a.title,
+          a.description,
+          a.tags.join(' '),
+          a.author?.display_name ?? '',
+          a.author?.username ?? '',
+          a.author?.bio ?? '',
+        ]
+          .join(' ')
+          .toLowerCase();
+        return hay.includes(q);
+      });
+    }
+
+    return c.json({ applications: apps, total: apps.length });
+  });
+
+  // --- My Applications ---
+  api.get('/applications/mine', (c) => {
+    const user = c.get('user');
+    const rows = db
+      .prepare('SELECT * FROM applications WHERE user_id = ? ORDER BY id DESC')
+      .all(user.id) as Record<string, unknown>[];
+    return c.json({ applications: enrichApps(rows, user.id) });
+  });
+
+  api.post('/applications', async (c) => {
+    const user = c.get('user');
+    const body = await c.req.json();
+
+    const category = String(body.category ?? 'art_friend');
+    const title = String(body.title ?? '').trim().slice(0, 120);
+    const description = String(body.description ?? '').trim().slice(0, 1000);
+    const tags = Array.isArray(body.tags)
+      ? body.tags.map((t: unknown) => String(t).trim().slice(0, 32)).filter(Boolean).slice(0, 9)
+      : [];
+
+    const tagCheck = validateCustomTags(tags);
+    if (!tagCheck.ok) {
+      return c.json({ error: `Тег "${tagCheck.badTag}" містить неприпустиму лексику` }, 400);
+    }
+
+    const artworks =
+      Array.isArray(body.artworks) && body.artworks.length > 0
+        ? body.artworks.map(String).slice(0, 5)
+        : [user.avatar_url || '/uploads/seed/onboarding_hero.jpg'];
+
+    if (!title || !description) {
+      return c.json({ error: 'Заповніть заголовок і опис заявки' }, 400);
+    }
+
+    const isAi = Boolean(body.is_ai);
+    const aiDetectedReason = typeof body.ai_detected_reason === 'string' ? body.ai_detected_reason.slice(0, 120) : '';
+    const tagRating = detectAgeRatingFromTags(tags);
+    const ageRating =
+      body.age_rating === '18+' || tagRating === '18+'
+        ? '18+'
+        : body.age_rating === '16+' || tagRating === '16+'
+        ? '16+'
+        : 'all';
+
+    // Always route 18+ or AI-flagged submissions to pre-moderation (unless admin explicitly testing)
+    const premod = getSetting('premoderation', 'false') === 'true';
+    const needsModeration = premod || ageRating === '18+' || (isAi && Boolean(aiDetectedReason));
+    const status = needsModeration && !user.is_admin ? 'pending' : 'active';
+
+    const info = db
+      .prepare(
+        `INSERT INTO applications (user_id, category, title, description, tags, artworks, is_ai, ai_detected_reason, age_rating, status)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        user.id,
+        category,
+        title,
+        description,
+        JSON.stringify(tags),
+        JSON.stringify(artworks),
+        isAi ? 1 : 0,
+        aiDetectedReason,
+        ageRating,
+        status
+      );
+
+    const row = db.prepare('SELECT * FROM applications WHERE id = ?').get(Number(info.lastInsertRowid)) as Record<
+      string,
+      unknown
+    >;
+
+    return c.json({ application: enrichApps([row], user.id)[0], sent_to_moderation: status === 'pending' }, 201);
+  });
+
+  api.delete('/applications/:id', (c) => {
+    const user = c.get('user');
+    const id = Number(c.req.param('id'));
+    const app = db.prepare('SELECT * FROM applications WHERE id = ?').get(id) as Record<string, unknown> | undefined;
+    if (!app) return c.json({ error: 'Заявку не знайдено' }, 404);
+    if (Number(app.user_id) !== user.id && !user.is_admin) {
+      return c.json({ error: 'Немає прав' }, 403);
+    }
+    db.prepare('DELETE FROM applications WHERE id = ?').run(id);
+    return c.json({ ok: true });
+  });
+
+  // --- Favorites ---
+  api.get('/favorites', (c) => {
+    const user = c.get('user');
+    const rows = db
+      .prepare(
+        `SELECT a.* FROM applications a
+         JOIN favorites f ON f.application_id = a.id
+         WHERE f.user_id = ? AND a.status = 'active'
+         ORDER BY f.id DESC`
+      )
+      .all(user.id) as Record<string, unknown>[];
+    return c.json({ applications: enrichApps(rows, user.id) });
+  });
+
+  api.post('/favorites/:appId/toggle', (c) => {
+    const user = c.get('user');
+    const appId = Number(c.req.param('appId'));
+    const existing = db
+      .prepare('SELECT id FROM favorites WHERE user_id = ? AND application_id = ?')
+      .get(user.id, appId);
+
+    if (existing) {
+      db.prepare('DELETE FROM favorites WHERE user_id = ? AND application_id = ?').run(user.id, appId);
+      return c.json({ is_favorited: false });
+    }
+    db.prepare('INSERT INTO favorites (user_id, application_id) VALUES (?, ?)').run(user.id, appId);
+    return c.json({ is_favorited: true });
+  });
+
+  // --- Responses / Matches ---
+  api.get('/responses', (c) => {
+    const user = c.get('user');
+    const incomingRows = db
+      .prepare('SELECT * FROM responses WHERE to_user_id = ? ORDER BY id DESC')
+      .all(user.id) as Record<string, unknown>[];
+    const outgoingRows = db
+      .prepare('SELECT * FROM responses WHERE from_user_id = ? ORDER BY id DESC')
+      .all(user.id) as Record<string, unknown>[];
+
+    return c.json({
+      incoming: incomingRows.map(enrichResponse),
+      outgoing: outgoingRows.map(enrichResponse),
+    });
+  });
+
+  api.post('/responses', async (c) => {
+    const user = c.get('user');
+    const body = await c.req.json();
+    const appId = Number(body.application_id);
+    const message = String(body.message ?? '').trim().slice(0, 400);
+
+    const appRow = db.prepare('SELECT * FROM applications WHERE id = ?').get(appId) as Record<string, unknown> | undefined;
+    if (!appRow) return c.json({ error: 'Заявку не знайдено' }, 404);
+    const toUserId = Number(appRow.user_id);
+    if (toUserId === user.id) return c.json({ error: 'Не можна відгукнутися на власну заявку' }, 400);
+
+    try {
+      const info = db
+        .prepare(
+          `INSERT INTO responses (application_id, from_user_id, to_user_id, message, status)
+           VALUES (?, ?, ?, ?, 'pending')`
+        )
+        .run(appId, user.id, toUserId, message || 'Привіт! Мені дуже сподобалася твоя анкета ✨');
+
+      const targetUser = getUserById(toUserId);
+      if (targetUser) {
+        await notifyUser(
+          targetUser.telegram_id,
+          `💜 <b>Новий відгук у MOKI!</b>\n\n<b>${user.display_name}</b> відгукнувся(-лась) на твою заявку:\n"${String(appRow.title)}"`,
+          process.env.WEBAPP_URL
+        );
+      }
+
+      const respRow = db.prepare('SELECT * FROM responses WHERE id = ?').get(Number(info.lastInsertRowid)) as Record<
+        string,
+        unknown
+      >;
+      return c.json({ response: enrichResponse(respRow) }, 201);
+    } catch {
+      return c.json({ error: 'Ви вже відгукнулися на цю заявку' }, 409);
+    }
+  });
+
+  api.patch('/responses/:id', async (c) => {
+    const user = c.get('user');
+    const id = Number(c.req.param('id'));
+    const body = await c.req.json();
+    const status = body.status === 'accepted' ? 'accepted' : 'rejected';
+
+    const row = db.prepare('SELECT * FROM responses WHERE id = ?').get(id) as Record<string, unknown> | undefined;
+    if (!row) return c.json({ error: 'Відгук не знайдено' }, 404);
+    if (Number(row.to_user_id) !== user.id) return c.json({ error: 'Немає прав' }, 403);
+
+    db.prepare('UPDATE responses SET status = ? WHERE id = ?').run(status, id);
+
+    if (status === 'accepted') {
+      const fromUser = getUserById(Number(row.from_user_id));
+      if (fromUser) {
+        await notifyUser(
+          fromUser.telegram_id,
+          `✨ <b>Взаємний метч у MOKI!</b>\n\n<b>${user.display_name}</b> прийняв(-ла) твій відгук! Відкрий додаток, щоб перейти в чат.`,
+          process.env.WEBAPP_URL
+        );
+      }
+    }
+
+    const updated = db.prepare('SELECT * FROM responses WHERE id = ?').get(id) as Record<string, unknown>;
+    return c.json({ response: enrichResponse(updated) });
+  });
+
+  // --- User Profile Preview (for Responses / Contacts) ---
+  api.get('/users/:id/profile', (c) => {
+    const me = c.get('user');
+    const targetId = Number(c.req.param('id'));
+    const targetUser = getUserById(targetId);
+    if (!targetUser) return c.json({ error: 'Користувача не знайдено' }, 404);
+
+    const appRow = db
+      .prepare("SELECT * FROM applications WHERE user_id = ? AND status = 'active' ORDER BY id DESC LIMIT 1")
+      .get(targetId) as Record<string, unknown> | undefined;
+
+    let application: Application;
+    if (appRow) {
+      application = enrichApps([appRow], me.id)[0];
+    } else {
+      application = {
+        id: 0,
+        user_id: targetUser.id,
+        category: 'art_friend',
+        title: `Профіль ${targetUser.display_name}`,
+        description: targetUser.bio || 'Користувач ще не додав активної заявки.',
+        tags: targetUser.tags,
+        artworks: targetUser.avatar_url ? [targetUser.avatar_url] : [],
+        is_ai: false,
+        ai_detected_reason: '',
+        age_rating: 'all',
+        status: 'active',
+        created_at: targetUser.created_at,
+        author: targetUser,
+        is_favorited: false,
+      };
+    }
+
+    return c.json({ user: targetUser, application });
+  });
+
+  // --- Contacts (Friends / Liked / Skipped / Blocked) ---
+  api.get('/contacts', (c) => {
+    const me = c.get('user');
+
+    const friendRows = db
+      .prepare('SELECT friend_user_id FROM user_friends WHERE user_id = ?')
+      .all(me.id) as { friend_user_id: number }[];
+    const friendSet = new Set(friendRows.map((r) => Number(r.friend_user_id)));
+
+    const blockRows = db
+      .prepare('SELECT blocked_user_id FROM user_blocks WHERE user_id = ?')
+      .all(me.id) as { blocked_user_id: number }[];
+    const blockSet = new Set(blockRows.map((r) => Number(r.blocked_user_id)));
+
+    const favUserRows = db
+      .prepare(
+        `SELECT DISTINCT a.user_id FROM favorites f
+         JOIN applications a ON a.id = f.application_id
+         WHERE f.user_id = ?`
+      )
+      .all(me.id) as { user_id: number }[];
+    const favUserSet = new Set(favUserRows.map((r) => Number(r.user_id)));
+
+    const skippedRows = db
+      .prepare(
+        `SELECT DISTINCT a.user_id FROM skips s
+         JOIN applications a ON a.id = s.application_id
+         WHERE s.user_id = ?`
+      )
+      .all(me.id) as { user_id: number }[];
+    const skippedSet = new Set(skippedRows.map((r) => Number(r.user_id)));
+
+    const respRows = db
+      .prepare('SELECT from_user_id, to_user_id, status FROM responses WHERE from_user_id = ? OR to_user_id = ?')
+      .all(me.id, me.id) as { from_user_id: number; to_user_id: number; status: string }[];
+    const likedSet = new Set<number>();
+    const matchedSet = new Set<number>();
+    for (const r of respRows) {
+      const other = Number(r.from_user_id) === me.id ? Number(r.to_user_id) : Number(r.from_user_id);
+      if (r.status === 'accepted') matchedSet.add(other);
+      else likedSet.add(other);
+    }
+
+    const allIds = new Set<number>([
+      ...friendSet,
+      ...blockSet,
+      ...favUserSet,
+      ...skippedSet,
+      ...likedSet,
+      ...matchedSet,
+    ]);
+    allIds.delete(me.id);
+
+    const contacts = Array.from(allIds)
+      .map((uid) => {
+        const u = getUserById(uid);
+        if (!u) return null;
+        const latestAppRow = db
+          .prepare("SELECT * FROM applications WHERE user_id = ? AND status = 'active' ORDER BY id DESC LIMIT 1")
+          .get(uid) as Record<string, unknown> | undefined;
+        return {
+          user: u,
+          application: latestAppRow ? enrichApps([latestAppRow], me.id)[0] : null,
+          is_friend: friendSet.has(uid),
+          is_blocked: blockSet.has(uid),
+          is_matched: matchedSet.has(uid),
+          is_liked: likedSet.has(uid) || favUserSet.has(uid),
+          is_skipped: skippedSet.has(uid),
+        };
+      })
+      .filter((x): x is NonNullable<typeof x> => x !== null)
+      .sort((a, b) => {
+        // Pinned friends always on top, blocked at bottom
+        if (a.is_friend !== b.is_friend) return a.is_friend ? -1 : 1;
+        if (a.is_blocked !== b.is_blocked) return a.is_blocked ? 1 : -1;
+        if (a.is_matched !== b.is_matched) return a.is_matched ? -1 : 1;
+        return b.user.id - a.user.id;
+      });
+
+    return c.json({ contacts });
+  });
+
+  api.post('/contacts/:targetId/toggle-friend', (c) => {
+    const me = c.get('user');
+    const targetId = Number(c.req.param('targetId'));
+    if (targetId === me.id) return c.json({ error: 'Некоректний користувач' }, 400);
+
+    const exists = db
+      .prepare('SELECT id FROM user_friends WHERE user_id = ? AND friend_user_id = ?')
+      .get(me.id, targetId);
+    if (exists) {
+      db.prepare('DELETE FROM user_friends WHERE user_id = ? AND friend_user_id = ?').run(me.id, targetId);
+      return c.json({ is_friend: false });
+    }
+    db.prepare('INSERT INTO user_friends (user_id, friend_user_id) VALUES (?, ?)').run(me.id, targetId);
+    return c.json({ is_friend: true });
+  });
+
+  api.post('/contacts/:targetId/toggle-block', (c) => {
+    const me = c.get('user');
+    const targetId = Number(c.req.param('targetId'));
+    if (targetId === me.id) return c.json({ error: 'Не можна заблокувати себе' }, 400);
+
+    const exists = db
+      .prepare('SELECT id FROM user_blocks WHERE user_id = ? AND blocked_user_id = ?')
+      .get(me.id, targetId);
+    if (exists) {
+      db.prepare('DELETE FROM user_blocks WHERE user_id = ? AND blocked_user_id = ?').run(me.id, targetId);
+      return c.json({ is_blocked: false });
+    }
+    // When blocking personally, also remove from friends
+    db.prepare('DELETE FROM user_friends WHERE user_id = ? AND friend_user_id = ?').run(me.id, targetId);
+    db.prepare('INSERT INTO user_blocks (user_id, blocked_user_id) VALUES (?, ?)').run(me.id, targetId);
+    return c.json({ is_blocked: true });
+  });
+
+  // --- App Feedback (Artotron-style) ---
+  api.post('/feedback', async (c) => {
+    const user = c.get('user');
+    const body = await c.req.json();
+
+    const clamp = (v: unknown) => Math.max(1, Math.min(5, Math.round(Number(v) || 5)));
+    const functionality = clamp(body.functionality);
+    const usability = clamp(body.usability);
+    const usefulness = clamp(body.usefulness);
+    const performance = clamp(body.performance);
+    const mood = clamp(body.mood);
+    const reasons = Array.isArray(body.reasons) ? body.reasons.map(String).slice(0, 6) : [];
+    const comment = String(body.comment ?? '').trim().slice(0, 1000);
+    const screenshots = Array.isArray(body.screenshots) ? body.screenshots.map(String).slice(0, 3) : [];
+
+    const hasLowRating = [functionality, usability, usefulness, performance, mood].some((r) => r <= 3);
+    if (hasLowRating && comment.length < 8) {
+      return c.json({ error: 'Для оцінки 1-3 зірки опишіть причину (мінімум 8 символів)' }, 400);
+    }
+
+    db.prepare(
+      `INSERT INTO feedback (user_id, functionality, usability, usefulness, performance, mood, reasons, comment, screenshots)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(
+      user.id,
+      functionality,
+      usability,
+      usefulness,
+      performance,
+      mood,
+      JSON.stringify(reasons),
+      comment,
+      JSON.stringify(screenshots)
+    );
+
+    const avg = ((functionality + usability + usefulness + performance + mood) / 5).toFixed(1);
+    const ownerIds = (process.env.ADMIN_TELEGRAM_IDS ?? '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    for (const ownerTgId of ownerIds) {
+      await notifyUser(
+        ownerTgId,
+        `⭐ <b>Новий відгук про MOKI!</b>\nВід: <b>${user.display_name}</b>\nСередня оцінка: <b>${avg}/5</b>\n${comment ? `\n${comment}` : ''}`,
+        process.env.WEBAPP_URL
+      );
+    }
+
+    return c.json({ ok: true }, 201);
+  });
+
+  // --- Reports ---
+  api.post('/reports', async (c) => {
+    const user = c.get('user');
+    const body = await c.req.json();
+    const appId = Number(body.application_id);
+    const reason = String(body.reason ?? '').trim().slice(0, 300);
+    if (!appId || !reason) return c.json({ error: 'Вкажіть причину скарги' }, 400);
+
+    db.prepare('INSERT INTO reports (reporter_id, application_id, reason) VALUES (?, ?, ?)').run(user.id, appId, reason);
+    return c.json({ ok: true }, 201);
+  });
+
+  // --- File Upload (with AI metadata inspection) ---
+  api.post('/upload', async (c) => {
+    const formData = await c.req.formData();
+    const file = formData.get('file');
+    if (!(file instanceof File)) {
+      return c.json({ error: 'Файл не передано' }, 400);
+    }
+    try {
+      const buf = Buffer.from(await file.arrayBuffer());
+      const inspection = inspectImageBuffer(buf);
+      const url = await storage.saveFile(buf, file.name, file.type);
+      return c.json(
+        {
+          url,
+          is_ai_suspected: inspection.is_ai_suspected,
+          ai_reason: inspection.ai_reason,
+        },
+        201
+      );
+    } catch (err) {
+      return c.json({ error: err instanceof Error ? err.message : 'Помилка завантаження' }, 400);
+    }
+  });
+
+  // --- Admin Panel ---
+  api.use('/admin/*', async (c, next) => {
+    const user = c.get('user');
+    if (!user.is_admin) return c.json({ error: 'Доступ лише для адміністраторів' }, 403);
+    await next();
+  });
+
+  api.get('/admin/overview', (c) => {
+    const pendingRows = db
+      .prepare("SELECT * FROM applications WHERE status = 'pending' ORDER BY id DESC")
+      .all() as Record<string, unknown>[];
+    const reports = getOpenReports();
+    const usersRows = db.prepare('SELECT * FROM users ORDER BY id DESC').all() as Record<string, unknown>[];
+    const logs = getModerationLogs();
+    const feedbackRows = db
+      .prepare(
+        `SELECT f.*, u.display_name AS user_name, u.username AS user_username
+         FROM feedback f
+         JOIN users u ON u.id = f.user_id
+         ORDER BY f.id DESC LIMIT 50`
+      )
+      .all() as Record<string, unknown>[];
+
+    const feedback = feedbackRows.map((r) => ({
+      id: Number(r.id),
+      user_name: String(r.user_name ?? ''),
+      user_username: String(r.user_username ?? ''),
+      functionality: Number(r.functionality),
+      usability: Number(r.usability),
+      usefulness: Number(r.usefulness),
+      performance: Number(r.performance),
+      mood: Number(r.mood),
+      reasons: JSON.parse(String(r.reasons || '[]')) as string[],
+      comment: String(r.comment ?? ''),
+      screenshots: JSON.parse(String(r.screenshots || '[]')) as string[],
+      is_read: Boolean(r.is_read),
+      created_at: String(r.created_at ?? ''),
+    }));
+
+    return c.json({
+      pending_applications: enrichApps(pendingRows, c.get('user').id),
+      reports,
+      users: usersRows.map(mapUser),
+      logs,
+      feedback,
+      rules: getSetting('rules', ''),
+      premoderation: getSetting('premoderation', 'false') === 'true',
+    });
+  });
+
+  api.post('/admin/applications/:id/moderate', async (c) => {
+    const admin = c.get('user');
+    const id = Number(c.req.param('id'));
+    const body = await c.req.json();
+    const decision = body.decision === 'approve' ? 'active' : 'rejected';
+
+    const row = db.prepare('SELECT * FROM applications WHERE id = ?').get(id) as Record<string, unknown> | undefined;
+    if (!row) return c.json({ error: 'Заявку не знайдено' }, 404);
+
+    db.prepare('UPDATE applications SET status = ? WHERE id = ?').run(decision, id);
+    const author = getUserById(Number(row.user_id));
+    addModerationLog(
+      admin.id,
+      admin.display_name,
+      decision === 'active' ? 'Схвалено анкету' : 'Відхилено анкету',
+      `${author?.display_name ?? 'Юзер'} - "${String(row.title)}"`
+    );
+
+    return c.json({ ok: true });
+  });
+
+  api.post('/admin/applications/:id/flags', async (c) => {
+    const admin = c.get('user');
+    const id = Number(c.req.param('id'));
+    const body = await c.req.json();
+    const row = db.prepare('SELECT * FROM applications WHERE id = ?').get(id) as Record<string, unknown> | undefined;
+    if (!row) return c.json({ error: 'Заявку не знайдено' }, 404);
+
+    if (typeof body.is_ai === 'boolean') {
+      db.prepare('UPDATE applications SET is_ai = ? WHERE id = ?').run(body.is_ai ? 1 : 0, id);
+    }
+    if (typeof body.age_rating === 'string' && ['all', '16+', '18+'].includes(body.age_rating)) {
+      db.prepare('UPDATE applications SET age_rating = ? WHERE id = ?').run(body.age_rating, id);
+    }
+    addModerationLog(admin.id, admin.display_name, 'Оновлено маркери анкети', `Заявка #${id}`);
+    return c.json({ ok: true });
+  });
+
+  api.post('/admin/reports/:id/resolve', async (c) => {
+    const admin = c.get('user');
+    const id = Number(c.req.param('id'));
+    const body = await c.req.json();
+    const action = body.action === 'remove_app' ? 'remove_app' : 'dismiss';
+
+    const report = db.prepare('SELECT * FROM reports WHERE id = ?').get(id) as Record<string, unknown> | undefined;
+    if (!report) return c.json({ error: 'Скаргу не знайдено' }, 404);
+
+    if (action === 'remove_app') {
+      db.prepare("UPDATE applications SET status = 'archived' WHERE id = ?").run(Number(report.application_id));
+      db.prepare("UPDATE reports SET status = 'resolved' WHERE id = ?").run(id);
+      addModerationLog(admin.id, admin.display_name, 'Видалено анкету за скаргою', `Заявка #${report.application_id}`);
+    } else {
+      db.prepare("UPDATE reports SET status = 'dismissed' WHERE id = ?").run(id);
+      addModerationLog(admin.id, admin.display_name, 'Відхилено скаргу', `Скарга #${id}`);
+    }
+
+    return c.json({ ok: true });
+  });
+
+  api.post('/admin/users/:id/toggle-ban', (c) => {
+    const admin = c.get('user');
+    const id = Number(c.req.param('id'));
+    const target = getUserById(id);
+    if (!target) return c.json({ error: 'Користувача не знайдено' }, 404);
+    if (target.id === admin.id) return c.json({ error: 'Не можна заблокувати себе' }, 400);
+    if (target.role === 'owner') return c.json({ error: 'Не можна заблокувати власника' }, 403);
+    if (target.role === 'moderator' && admin.role !== 'owner') {
+      return c.json({ error: 'Лише головний адмін може блокувати модераторів' }, 403);
+    }
+
+    const nextBan = target.is_banned ? 0 : 1;
+    db.prepare('UPDATE users SET is_banned = ? WHERE id = ?').run(nextBan, id);
+    addModerationLog(
+      admin.id,
+      admin.display_name,
+      nextBan ? 'Заблоковано користувача' : 'Розблоковано користувача',
+      target.display_name
+    );
+
+    return c.json({ is_banned: Boolean(nextBan) });
+  });
+
+  // Owner-only: assign or revoke moderator role
+  api.post('/admin/users/:id/role', async (c) => {
+    const admin = c.get('user');
+    if (admin.role !== 'owner') {
+      return c.json({ error: 'Лише головний адмін може призначати або знімати модераторів' }, 403);
+    }
+    const id = Number(c.req.param('id'));
+    const body = await c.req.json();
+    const nextRole = body.role === 'moderator' ? 'moderator' : 'user';
+
+    const target = getUserById(id);
+    if (!target) return c.json({ error: 'Користувача не знайдено' }, 404);
+    if (target.role === 'owner') return c.json({ error: 'Не можна змінити роль власника' }, 400);
+
+    db.prepare('UPDATE users SET role = ?, is_admin = ? WHERE id = ?').run(
+      nextRole,
+      nextRole === 'moderator' ? 1 : 0,
+      id
+    );
+    addModerationLog(
+      admin.id,
+      admin.display_name,
+      nextRole === 'moderator' ? 'Призначено модератора' : 'Знято модератора',
+      target.display_name
+    );
+
+    return c.json({ role: nextRole });
+  });
+
+  api.put('/admin/settings', async (c) => {
+    const admin = c.get('user');
+    const body = await c.req.json();
+    if (typeof body.rules === 'string') {
+      setSetting('rules', body.rules);
+    }
+    if (typeof body.premoderation === 'boolean') {
+      setSetting('premoderation', String(body.premoderation));
+    }
+    addModerationLog(admin.id, admin.display_name, 'Оновлено налаштування', 'Правила / Премодерація');
+    return c.json({ ok: true });
+  });
+
+  api.post('/admin/feedback/mark-read', (c) => {
+    db.prepare('UPDATE feedback SET is_read = 1 WHERE is_read = 0').run();
+    return c.json({ ok: true });
+  });
+
+  return api;
+}

@@ -1,0 +1,134 @@
+import type { AppCategory, GenderOption } from './types';
+
+export const CATEGORY_META: Record<
+  AppCategory,
+  { label: string; short: string; description: string; badgeBg: string; cardBg: string }
+> = {
+  art_friend: {
+    label: 'Пошук арт-друга',
+    short: 'Арт-друг',
+    description: 'Для спілкування, підтримки та обміну досвідом',
+    badgeBg: 'bg-[#EDE6F7] text-[#5B4196]',
+    cardBg: 'bg-[#F8EAE0]',
+  },
+  collab: {
+    label: 'Колаборація / арт-трейд',
+    short: 'Колаборація',
+    description: 'Створюйте арт разом або обмінюйтеся роботами',
+    badgeBg: 'bg-[#E9DDF8] text-[#5F43A3]',
+    cardBg: 'bg-[#F3E7F7]',
+  },
+  team: {
+    label: 'Пошук команди для проєкту',
+    short: 'Команда',
+    description: 'Зберіть команду для свого творчого проєкту',
+    badgeBg: 'bg-[#FBEAD6] text-[#8E5520]',
+    cardBg: 'bg-[#F7EBDC]',
+  },
+  join_project: {
+    label: 'Участь у чужому проєкті',
+    short: 'У проєкт',
+    description: 'Приєднуйтесь до чужих креативних проєктів',
+    badgeBg: 'bg-[#E3EFF5] text-[#2F5B73]',
+    cardBg: 'bg-[#F8EAE4]',
+  },
+};
+
+export interface TagGroup {
+  id: string;
+  title: string;
+  defaultOpen?: boolean;
+  isAdult?: boolean;
+  tags: string[];
+}
+
+export const TAG_GROUPS: TagGroup[] = [
+  {
+    id: 'formats',
+    title: '🎨 Формати та техніка',
+    defaultOpen: true,
+    tags: [
+      '2D',
+      '3D',
+      'Digital Art',
+      'Традиційний арт',
+      'Скетчі',
+      'Акварель',
+      'Олія / Акрил',
+      'Графіка / Туш',
+      'Піксель-арт',
+      'Вектор',
+      'Скульпт / Глина',
+    ],
+  },
+  {
+    id: 'styles',
+    title: '✨ Стилі та жанри',
+    defaultOpen: false,
+    tags: [
+      'Аніме / Манга',
+      'Напівреалізм',
+      'Реалізм',
+      'Стилізація',
+      'Фентезі',
+      'Темне фентезі',
+      'Sci-Fi / Кіберпанк',
+      'Хоррор / Готика',
+      'Фуррі / Антро',
+      'Чібі',
+      'Мультяшний',
+    ],
+  },
+  {
+    id: 'industry',
+    title: '🚀 Напрямки та індустрія',
+    defaultOpen: false,
+    tags: [
+      'Дизайн персонажів',
+      'Ілюстрація',
+      'Комікси / Вебтуни',
+      'Концепт-арт',
+      'Анімація',
+      'Motion Design',
+      'Геймдев / UI',
+      'Фони / Енвайронмент',
+      'Портрети',
+      'Фанарт',
+      'ОС (власні персонажі)',
+    ],
+  },
+  {
+    id: 'adult',
+    title: '🔞 Вікові теги (16+ / 18+)',
+    defaultOpen: false,
+    isAdult: true,
+    tags: ['16+ Легка еротика', '16+ Гор / Кров', '18+ NSFW', '18+ Еротика / Хентай', '18+ Гуро', '18+ Фуррі NSFW'],
+  },
+];
+
+export const ALL_TAGS = TAG_GROUPS.flatMap((g) => g.tags);
+
+export const GENDER_OPTIONS: { value: GenderOption; label: string; short: string }[] = [
+  { value: 'unspecified', label: 'Не вказувати', short: '' },
+  { value: 'female', label: 'Жіноча (вона/її)', short: 'вона/її' },
+  { value: 'male', label: 'Чоловіча (він/його)', short: 'він/його' },
+  { value: 'nonbinary', label: 'Небінарна (вони/їх)', short: 'вони/їх' },
+  { value: 'other', label: 'Інше', short: 'інше' },
+];
+
+export const EXPERIENCE_LEVELS = ['Будь-який', 'Початківець', 'Середній', 'Просунутий', 'Профі'];
+
+export const TIMEZONES = ['Будь-який', 'Київ (UTC+2)', 'Львів (UTC+2)', 'Одеса (UTC+2)', 'Європа (UTC+1)', 'Інший'];
+
+const CLIENT_BAD_WORDS = /хуй|хуя|хує|хуе|пизд|пізд|єбат|ебат|їбат|йоб|бляд|блять|сука|пидар|підар|пидор|підор|гандон|мудак|шлюх|fuck|shit|bitch|cunt|nigg|faggot/i;
+
+export function hasProfanity(text: string): boolean {
+  const norm = text
+    .toLowerCase()
+    .replace(/0/g, 'о')
+    .replace(/3/g, 'з')
+    .replace(/1/g, 'і')
+    .replace(/@/g, 'а')
+    .replace(/[\s_.*\-/\\]+/g, '');
+  return CLIENT_BAD_WORDS.test(text) || CLIENT_BAD_WORDS.test(norm);
+}

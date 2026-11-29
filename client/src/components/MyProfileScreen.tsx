@@ -1,0 +1,535 @@
+import { useState } from 'react';
+import { Ban, BookOpen, MessageSquarePlus, Pencil, Settings, Shield, Star, Trash2, X } from 'lucide-react';
+import { CATEGORY_META, EXPERIENCE_LEVELS, GENDER_OPTIONS } from '../constants';
+import type { Application, ContactItem, GenderOption, MePayload, User } from '../types';
+import { TagSelector } from './TagSelector';
+
+interface Props {
+  me: MePayload;
+  myApps: Application[];
+  contacts: ContactItem[];
+  onUpdateProfile: (data: Partial<User>) => Promise<void>;
+  onDeleteApp: (id: number) => Promise<void>;
+  onOpenMyApp: (app: Application) => void;
+  onOpenUserProfile: (userId: number) => void;
+  onToggleFriend: (userId: number) => void;
+  onToggleBlock: (userId: number) => void;
+  onOpenAdmin: () => void;
+  onOpenSettings: () => void;
+  onOpenFeedback: () => void;
+}
+
+export function MyProfileScreen({
+  me,
+  myApps,
+  contacts,
+  onUpdateProfile,
+  onDeleteApp,
+  onOpenMyApp,
+  onOpenUserProfile,
+  onToggleFriend,
+  onToggleBlock,
+  onOpenAdmin,
+  onOpenSettings,
+  onOpenFeedback,
+}: Props) {
+  const [subTab, setSubTab] = useState<'apps' | 'contacts' | 'stats'>('apps');
+  const [contactFilter, setContactFilter] = useState<'all' | 'friends' | 'liked' | 'skipped' | 'blocked'>('all');
+  const [editing, setEditing] = useState(false);
+  const [showRules, setShowRules] = useState(false);
+
+  const [displayName, setDisplayName] = useState(me.user.display_name);
+  const [username, setUsername] = useState(me.user.username);
+  const [age, setAge] = useState(me.user.age ? String(me.user.age) : '');
+  const [gender, setGender] = useState<GenderOption>(me.user.gender || 'unspecified');
+  const [showNsfw, setShowNsfw] = useState(me.user.show_nsfw);
+  const [bio, setBio] = useState(me.user.bio);
+  const [experience, setExperience] = useState(me.user.experience);
+  const [tags, setTags] = useState<string[]>(me.user.tags);
+  const [saving, setSaving] = useState(false);
+
+  const genderLabel = GENDER_OPTIONS.find((g) => g.value === me.user.gender)?.label ?? 'Не вказано';
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      await onUpdateProfile({
+        display_name: displayName,
+        username,
+        age: age ? Number(age) : null,
+        gender,
+        show_nsfw: showNsfw,
+        bio,
+        experience,
+        tags,
+      });
+      setEditing(false);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-col h-full bg-[#FBF7F2] relative">
+      {/* Header */}
+      <div className="px-4 pt-4 pb-2 flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setShowRules(true)}
+            className="w-9 h-9 rounded-full bg-[#EDE6F7] text-[#5B4196] flex items-center justify-center cursor-pointer"
+            title="Правила спільноти"
+          >
+            <BookOpen className="w-4 h-4" />
+          </button>
+          <button
+            onClick={onOpenSettings}
+            className="w-9 h-9 rounded-full bg-[#EDE6F7] text-[#5B4196] flex items-center justify-center cursor-pointer"
+            title="Налаштування"
+          >
+            <Settings className="w-4 h-4" />
+          </button>
+        </div>
+        <h1 className="text-lg font-extrabold text-[#2B243A]">Мій профіль</h1>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={onOpenFeedback}
+            className="w-9 h-9 rounded-full bg-[#FF4F79]/15 text-[#FF4F79] flex items-center justify-center cursor-pointer"
+            title="Зворотній зв'язок"
+          >
+            <MessageSquarePlus className="w-4 h-4" />
+          </button>
+          {me.user.is_admin && (
+            <button
+              onClick={onOpenAdmin}
+              className="w-9 h-9 rounded-full bg-[#2B243A] text-[#F3B76B] flex items-center justify-center cursor-pointer shadow-sm"
+              title="Адмін-панель"
+            >
+              <Shield className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Scrollable Body */}
+      <div className="flex-1 overflow-y-auto px-4 pb-6">
+        {/* User Summary */}
+        <div className="flex items-center gap-3.5 mt-2">
+          <img
+            src={me.user.avatar_url || '/uploads/seed/artist_male.jpg'}
+            alt={me.user.display_name}
+            className="w-20 h-20 rounded-full object-cover border-3 border-[#D7BFE8] shadow-sm shrink-0"
+          />
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-lg font-extrabold text-[#2B243A] truncate">{me.user.display_name}</h2>
+              <button
+                onClick={() => setEditing(true)}
+                className="p-1.5 rounded-lg text-[#6C53A8] hover:bg-[#EDE6F7] cursor-pointer"
+              >
+                <Pencil className="w-4 h-4" />
+              </button>
+            </div>
+            {me.user.username && <p className="text-xs font-bold text-[#8C829E]">@{me.user.username}</p>}
+            <div className="flex flex-wrap gap-1 mt-1.5">
+              {me.user.tags.slice(0, 3).map((tag) => (
+                <span key={tag} className="px-2 py-0.5 rounded-full bg-[#EDE6F7] text-[#5B4196] text-[10px] font-bold">
+                  {tag}
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Stats Row */}
+        <div className="grid grid-cols-3 gap-2 mt-4 bg-white rounded-2xl p-3 border border-[#EAE1D7] text-center">
+          <div>
+            <div className="text-lg font-extrabold text-[#2B243A]">{me.stats.responses}</div>
+            <div className="text-[11px] font-semibold text-[#6F6680]">Відгуки</div>
+          </div>
+          <div className="border-x border-[#F0E7DC]">
+            <div className="text-lg font-extrabold text-[#2B243A]">{me.stats.favorites}</div>
+            <div className="text-[11px] font-semibold text-[#6F6680]">В обраному</div>
+          </div>
+          <div>
+            <div className="text-lg font-extrabold text-[#2B243A]">{me.stats.collaborations}</div>
+            <div className="text-[11px] font-semibold text-[#6F6680]">Колаборації</div>
+          </div>
+        </div>
+
+        {/* Edit Profile Button */}
+        <button
+          onClick={() => setEditing(true)}
+          className="w-full mt-3 py-2.5 rounded-2xl bg-[#D7BFE8] hover:bg-[#CBB0E0] text-[#2B243A] font-extrabold text-sm transition cursor-pointer"
+        >
+          Редагувати профіль
+        </button>
+
+        {/* Sub-tabs */}
+        <div className="grid grid-cols-3 gap-1.5 mt-4 p-1 rounded-2xl bg-[#EFE8F6]">
+          {[
+            { id: 'apps', label: 'Мої заявки' },
+            { id: 'contacts', label: `Контакти (${contacts.length})` },
+            { id: 'stats', label: 'Про себе' },
+          ].map((t) => (
+            <button
+              key={t.id}
+              onClick={() => setSubTab(t.id as 'apps' | 'contacts' | 'stats')}
+              className={`py-2 rounded-xl text-xs font-extrabold transition cursor-pointer ${
+                subTab === t.id ? 'bg-[#6C53A8] text-white' : 'text-[#5B4196]'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Sub-tab content */}
+        <div className="mt-3 space-y-2.5">
+          {subTab === 'apps' &&
+            (myApps.length === 0 ? (
+              <div className="text-center py-8 text-sm text-[#6F6680]">
+                У вас ще немає заявок. Натисніть "+" внизу, щоб створити першу!
+              </div>
+            ) : (
+              myApps.map((app) => (
+                <div
+                  key={app.id}
+                  onClick={() => onOpenMyApp(app)}
+                  className="bg-white rounded-2xl p-3 border border-[#EAE1D7] hover:border-[#6C53A8]/50 flex gap-3 items-center cursor-pointer transition"
+                >
+                  <img
+                    src={app.artworks[0] || '/uploads/seed/onboarding_hero.jpg'}
+                    alt={app.title}
+                    className="w-16 h-16 rounded-xl object-cover shrink-0"
+                  />
+                  <div className="flex-1 min-w-0">
+                    <h3 className="font-extrabold text-sm text-[#2B243A] truncate">{app.title}</h3>
+                    <p className="text-[11px] text-[#6F6680] line-clamp-1 mt-0.5">{app.description}</p>
+                    <div className="flex flex-wrap gap-1 mt-1">
+                      <span className="px-2 py-0.5 rounded-full bg-[#EDE6F7] text-[#5B4196] text-[10px] font-bold">
+                        {CATEGORY_META[app.category]?.short}
+                      </span>
+                      {app.is_ai && (
+                        <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">
+                          🤖 ШІ
+                        </span>
+                      )}
+                      {app.age_rating !== 'all' && (
+                        <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-bold">
+                          {app.age_rating}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center justify-between mt-1.5">
+                      <span className="text-[11px] font-bold flex items-center gap-1 text-emerald-600">
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full ${
+                            app.status === 'active'
+                              ? 'bg-emerald-500'
+                              : app.status === 'pending'
+                              ? 'bg-amber-500'
+                              : 'bg-stone-400'
+                          }`}
+                        />
+                        {app.status === 'active'
+                          ? 'Активна'
+                          : app.status === 'pending'
+                          ? 'На модерації'
+                          : app.status}
+                      </span>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onDeleteApp(app.id);
+                        }}
+                        className="text-[#E47982] hover:bg-red-50 p-1 rounded-lg cursor-pointer"
+                        title="Видалити заявку"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))
+            ))}
+
+          {subTab === 'contacts' && (
+            <div className="space-y-3">
+              {/* Contact sub-filters */}
+              <div className="flex gap-1.5 overflow-x-auto pb-1">
+                {[
+                  { id: 'all', label: 'Усі' },
+                  { id: 'friends', label: '⭐ Друзі' },
+                  { id: 'liked', label: '💜 Лайки' },
+                  { id: 'skipped', label: '⏭️ Відсіяні' },
+                  { id: 'blocked', label: '🚫 Блок' },
+                ].map((f) => (
+                  <button
+                    key={f.id}
+                    onClick={() => setContactFilter(f.id as typeof contactFilter)}
+                    className={`px-3 py-1 rounded-full text-[11px] font-extrabold whitespace-nowrap cursor-pointer transition ${
+                      contactFilter === f.id
+                        ? 'bg-[#2B243A] text-white'
+                        : 'bg-white border border-[#E4DAD0] text-[#4A415D]'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+
+              {(() => {
+                const filtered = contacts.filter((c) => {
+                  if (contactFilter === 'friends') return c.is_friend && !c.is_blocked;
+                  if (contactFilter === 'liked') return (c.is_liked || c.is_matched) && !c.is_blocked;
+                  if (contactFilter === 'skipped') return c.is_skipped && !c.is_blocked;
+                  if (contactFilter === 'blocked') return c.is_blocked;
+                  return !c.is_blocked;
+                });
+
+                if (filtered.length === 0) {
+                  return (
+                    <div className="text-center py-8 text-xs text-[#6F6680]">
+                      У цій вкладці контактів поки немає.
+                    </div>
+                  );
+                }
+
+                return filtered.map((c) => (
+                  <div
+                    key={c.user.id}
+                    className={`bg-white rounded-2xl p-3 border flex items-center gap-3 ${
+                      c.is_friend ? 'border-[#F3B76B]' : 'border-[#EAE1D7]'
+                    }`}
+                  >
+                    <button
+                      onClick={() => onOpenUserProfile(c.user.id)}
+                      className="flex items-center gap-3 flex-1 min-w-0 text-left cursor-pointer"
+                    >
+                      <img
+                        src={c.user.avatar_url || '/uploads/seed/artist_mira.jpg'}
+                        alt={c.user.display_name}
+                        className="w-12 h-12 rounded-full object-cover shrink-0 border border-[#E6DDD2]"
+                      />
+                      <div className="min-w-0">
+                        <div className="font-extrabold text-sm text-[#2B243A] truncate">
+                          {c.user.display_name}
+                          {c.user.age ? `, ${c.user.age}` : ''}
+                        </div>
+                        <div className="flex flex-wrap gap-1 mt-0.5">
+                          {c.is_friend && (
+                            <span className="px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-800 text-[9px] font-extrabold">
+                              ⭐ Друг
+                            </span>
+                          )}
+                          {c.is_matched && (
+                            <span className="px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-700 text-[9px] font-extrabold">
+                              Метч
+                            </span>
+                          )}
+                          {!c.is_matched && c.is_liked && (
+                            <span className="px-1.5 py-0.5 rounded-md bg-[#EDE6F7] text-[#5B4196] text-[9px] font-extrabold">
+                              Лайк / Обране
+                            </span>
+                          )}
+                          {c.is_skipped && !c.is_liked && !c.is_matched && (
+                            <span className="px-1.5 py-0.5 rounded-md bg-stone-100 text-stone-600 text-[9px] font-extrabold">
+                              Відсіяно
+                            </span>
+                          )}
+                          {c.is_blocked && (
+                            <span className="px-1.5 py-0.5 rounded-md bg-rose-100 text-rose-700 text-[9px] font-extrabold">
+                              Заблоковано
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </button>
+
+                    {/* Friend Star & Personal Block buttons */}
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {!c.is_blocked && (
+                        <button
+                          onClick={() => onToggleFriend(c.user.id)}
+                          className={`w-8 h-8 rounded-xl flex items-center justify-center transition cursor-pointer ${
+                            c.is_friend
+                              ? 'bg-[#F3B76B] text-white'
+                              : 'bg-[#F3ECE3] text-[#8C829E] hover:text-[#D28A2E]'
+                          }`}
+                          title={c.is_friend ? 'Прибрати з друзів' : 'Позначити як друга (закріпити зверху)'}
+                        >
+                          <Star className={`w-4 h-4 ${c.is_friend ? 'fill-current' : ''}`} />
+                        </button>
+                      )}
+                      <button
+                        onClick={() => onToggleBlock(c.user.id)}
+                        className={`w-8 h-8 rounded-xl flex items-center justify-center transition cursor-pointer ${
+                          c.is_blocked
+                            ? 'bg-emerald-600 text-white'
+                            : 'bg-[#F3ECE3] text-[#8C829E] hover:text-[#E47982]'
+                        }`}
+                        title={c.is_blocked ? 'Розблокувати' : 'Заблокувати (прибрати зі стрічки назавжди)'}
+                      >
+                        <Ban className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                ));
+              })()}
+            </div>
+          )}
+
+          {subTab === 'stats' && (
+            <div className="bg-white rounded-2xl p-4 border border-[#EAE1D7] space-y-2.5 text-sm">
+              <div>
+                <span className="text-xs font-extrabold text-[#8C829E] uppercase">Біо</span>
+                <p className="text-[#3B3250] mt-0.5">{me.user.bio || 'Поки що не заповнено'}</p>
+              </div>
+              <div className="flex justify-between pt-1 border-t border-[#F3ECE3]">
+                <span className="text-[#6F6680] font-semibold">Стать / займенники</span>
+                <span className="font-extrabold text-[#2B243A]">{genderLabel}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-[#6F6680] font-semibold">Рівень досвіду</span>
+                <span className="font-extrabold text-[#2B243A]">{me.user.experience}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-[#6F6680] font-semibold">Часовий пояс</span>
+                <span className="font-extrabold text-[#2B243A]">{me.user.timezone}</span>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Edit Profile Modal */}
+      {editing && (
+        <div className="absolute inset-0 z-50 bg-[#FBF7F2] flex flex-col">
+          <div className="px-4 py-3.5 border-b border-[#EAE1D7] flex items-center justify-between">
+            <h2 className="text-base font-extrabold text-[#2B243A]">Редагувати профіль</h2>
+            <button onClick={() => setEditing(false)} className="p-1.5 rounded-full hover:bg-[#EDE6F7] cursor-pointer">
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+          <div className="flex-1 overflow-y-auto p-4 space-y-3.5">
+            <div>
+              <label className="text-xs font-extrabold text-[#6F6680]">Ім'я / псевдонім</label>
+              <input
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)}
+                className="w-full mt-1 px-3.5 py-2.5 rounded-xl bg-white border border-[#E4DAD0] text-sm font-semibold"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label className="text-xs font-extrabold text-[#6F6680]">Telegram @username</label>
+                <input
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  placeholder="username"
+                  className="w-full mt-1 px-3.5 py-2.5 rounded-xl bg-white border border-[#E4DAD0] text-sm font-semibold"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-extrabold text-[#6F6680]">Вік</label>
+                <input
+                  type="number"
+                  value={age}
+                  onChange={(e) => setAge(e.target.value)}
+                  placeholder="22"
+                  className="w-full mt-1 px-3.5 py-2.5 rounded-xl bg-white border border-[#E4DAD0] text-sm font-semibold"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label className="text-xs font-extrabold text-[#6F6680]">Стать / займенники</label>
+                <select
+                  value={gender}
+                  onChange={(e) => setGender(e.target.value as GenderOption)}
+                  className="w-full mt-1 px-3 py-2.5 rounded-xl bg-white border border-[#E4DAD0] text-xs font-semibold"
+                >
+                  {GENDER_OPTIONS.map((g) => (
+                    <option key={g.value} value={g.value}>
+                      {g.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="text-xs font-extrabold text-[#6F6680]">Рівень досвіду</label>
+                <select
+                  value={experience}
+                  onChange={(e) => setExperience(e.target.value)}
+                  className="w-full mt-1 px-3 py-2.5 rounded-xl bg-white border border-[#E4DAD0] text-xs font-semibold"
+                >
+                  {EXPERIENCE_LEVELS.filter((l) => l !== 'Будь-який').map((l) => (
+                    <option key={l} value={l}>
+                      {l}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label className="text-xs font-extrabold text-[#6F6680]">Про себе</label>
+              <textarea
+                value={bio}
+                onChange={(e) => setBio(e.target.value)}
+                rows={3}
+                className="w-full mt-1 px-3.5 py-2.5 rounded-xl bg-white border border-[#E4DAD0] text-sm"
+              />
+            </div>
+
+            <label className="flex items-center justify-between p-3 rounded-xl bg-white border border-[#E4DAD0] cursor-pointer">
+              <span className="text-xs font-extrabold text-[#2B243A]">Показувати 18+ NSFW анкети (мені є 18)</span>
+              <input
+                type="checkbox"
+                checked={showNsfw}
+                onChange={(e) => setShowNsfw(e.target.checked)}
+                className="w-4 h-4 accent-[#6C53A8]"
+              />
+            </label>
+
+            <div>
+              <label className="text-xs font-extrabold text-[#6F6680] block mb-1.5">Ваші напрямки та теги</label>
+              <TagSelector selected={tags} onChange={setTags} allowCustom maxTags={9} maxPerGroup={3} />
+            </div>
+          </div>
+          <div className="p-4 border-t border-[#EAE1D7]">
+            <button
+              onClick={handleSave}
+              disabled={saving}
+              className="w-full py-3 rounded-2xl bg-[#6C53A8] text-white font-extrabold text-sm cursor-pointer disabled:opacity-50"
+            >
+              {saving ? 'Збереження...' : 'Зберегти зміни'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Rules Modal */}
+      {showRules && (
+        <div className="absolute inset-0 z-50 bg-[#2B243A]/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-sm bg-[#FBF7F2] rounded-3xl p-5 shadow-xl space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-extrabold text-[#2B243A]">Правила MOKI</h3>
+              <button onClick={() => setShowRules(false)} className="p-1 rounded-full hover:bg-[#EDE6F7] cursor-pointer">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <p className="text-xs text-[#4A415D] whitespace-pre-line leading-relaxed">{me.rules}</p>
+            <button
+              onClick={() => setShowRules(false)}
+              className="w-full py-2.5 rounded-xl bg-[#6C53A8] text-white font-bold text-sm cursor-pointer"
+            >
+              Зрозуміло
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

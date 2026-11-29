@@ -1,0 +1,434 @@
+import { useState } from 'react';
+import {
+  AnimatePresence,
+  motion,
+  useMotionValue,
+  useTransform,
+  type PanInfo,
+} from 'framer-motion';
+import {
+  Bookmark,
+  Bot,
+  ChevronLeft,
+  ChevronRight,
+  Eye,
+  Heart,
+  RotateCcw,
+  SlidersHorizontal,
+  Star,
+  X,
+} from 'lucide-react';
+import { CATEGORY_META, GENDER_OPTIONS } from '../constants';
+import { haptic } from '../telegram';
+import type { Application, User } from '../types';
+
+interface Props {
+  user: User;
+  applications: Application[];
+  activeFiltersCount: number;
+  onOpenFilters: () => void;
+  onOpenProfile: (app: Application) => void;
+  onSkip: (app: Application) => void;
+  onToggleFavorite: (app: Application) => void;
+  onRespond: (app: Application) => void;
+  onResetSkips: () => void;
+  onGoMyProfile: () => void;
+}
+
+export function FeedScreen({
+  user,
+  applications,
+  activeFiltersCount,
+  onOpenFilters,
+  onOpenProfile,
+  onSkip,
+  onToggleFavorite,
+  onRespond,
+  onResetSkips,
+  onGoMyProfile,
+}: Props) {
+  const [flyDirection, setFlyDirection] = useState<'left' | 'right' | null>(null);
+  const current = applications[0];
+  const nextCard = applications[1];
+
+  const triggerSkip = () => {
+    if (!current) return;
+    haptic('light');
+    setFlyDirection('left');
+    onSkip(current);
+  };
+
+  const triggerRespond = () => {
+    if (!current) return;
+    haptic('medium');
+    setFlyDirection('right');
+    onRespond(current);
+  };
+
+  return (
+    <div className="flex flex-col h-full bg-[#FBF7F2]">
+      {/* Dark plum header */}
+      <header className="bg-[#2B243A] text-[#FBF7F2] px-4 py-3 flex items-center justify-between shrink-0">
+        <button
+          onClick={onGoMyProfile}
+          className="w-9 h-9 rounded-full overflow-hidden border-2 border-[#D7BFE8]/60 shrink-0 cursor-pointer"
+          title="Мій профіль"
+        >
+          <img
+            src={user.avatar_url || '/uploads/seed/artist_male.jpg'}
+            alt={user.display_name}
+            className="w-full h-full object-cover"
+          />
+        </button>
+
+        <button
+          onClick={onOpenFilters}
+          className="flex items-center gap-1.5 font-bold text-base tracking-wide cursor-pointer hover:opacity-90"
+        >
+          <span>Пошук митців</span>
+          <span className="text-xs opacity-75">▾</span>
+        </button>
+
+        <button
+          onClick={onOpenFilters}
+          className="relative w-9 h-9 rounded-full bg-white/10 hover:bg-white/15 flex items-center justify-center transition cursor-pointer"
+          title="Фільтри"
+        >
+          <SlidersHorizontal className="w-4 h-4 text-[#F7E3D4]" />
+          {activeFiltersCount > 0 && (
+            <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#E47982] text-[10px] font-extrabold text-white flex items-center justify-center">
+              {activeFiltersCount}
+            </span>
+          )}
+        </button>
+      </header>
+
+      {/* Main Card Deck Area */}
+      <div className="flex-1 flex flex-col justify-between px-4 pt-3 pb-3 overflow-hidden">
+        <div className="relative flex-1 min-h-0 flex items-center justify-center">
+          {/* Background peeking next card (Tinder stack depth effect) */}
+          {nextCard && (
+            <div
+              key={`bg-${nextCard.id}`}
+              className="absolute inset-0 max-h-[540px] my-auto bg-white rounded-[26px] border border-[#E8DFD3] shadow-sm overflow-hidden scale-[0.94] translate-y-3 opacity-80 pointer-events-none"
+            >
+              <img
+                src={nextCard.artworks[0] || '/uploads/seed/onboarding_hero.jpg'}
+                alt=""
+                className="w-full h-2/3 object-cover"
+              />
+              <div className="p-4 bg-[#FBF7F2]">
+                <div className="h-5 w-32 bg-[#EAE1D7] rounded-lg" />
+                <div className="h-3 w-48 bg-[#EFE7DC] rounded-lg mt-2" />
+              </div>
+            </div>
+          )}
+
+          {/* Active Top Swipeable Leaf Card */}
+          <AnimatePresence custom={flyDirection}>
+            {current ? (
+              <SwipeableLeafCard
+                key={current.id}
+                application={current}
+                flyDirection={flyDirection}
+                onOpenProfile={() => onOpenProfile(current)}
+                onToggleFavorite={() => onToggleFavorite(current)}
+                onSwipeLeft={() => {
+                  setFlyDirection('left');
+                  onSkip(current);
+                }}
+                onSwipeRight={() => {
+                  setFlyDirection('right');
+                  onRespond(current);
+                }}
+              />
+            ) : (
+              <motion.div
+                key="empty"
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                className="text-center px-6 py-10 bg-white rounded-3xl border border-[#E8DFD3] shadow-sm max-w-xs z-10"
+              >
+                <div className="text-4xl mb-3">🎨</div>
+                <h3 className="text-lg font-extrabold text-[#2B243A]">Анкет поки більше немає</h3>
+                <p className="text-sm text-[#6F6680] mt-1">
+                  Ви переглянули всі доступні заявки за поточними фільтрами.
+                </p>
+                <button
+                  onClick={onResetSkips}
+                  className="mt-4 inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#6C53A8] text-white font-bold text-sm hover:bg-[#5B4394] active:scale-95 transition cursor-pointer"
+                >
+                  <RotateCcw className="w-4 h-4" />
+                  Переглянути знову
+                </button>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+
+        {/* Action Buttons Row (X / Star / Heart) */}
+        <div className="flex items-center justify-center gap-5 pt-3 shrink-0">
+          <button
+            onClick={triggerSkip}
+            disabled={!current}
+            className="w-14 h-14 rounded-full bg-[#E47982] text-white shadow-[0_6px_16px_rgba(228,121,130,0.4)] flex items-center justify-center hover:brightness-105 active:scale-90 disabled:opacity-40 transition cursor-pointer"
+            title="Далі"
+          >
+            <X className="w-7 h-7 stroke-[2.8]" />
+          </button>
+
+          <button
+            onClick={() => {
+              if (!current) return;
+              haptic('light');
+              onToggleFavorite(current);
+            }}
+            disabled={!current}
+            className={`w-12 h-12 rounded-full shadow-[0_6px_16px_rgba(243,183,107,0.4)] flex items-center justify-center hover:brightness-105 active:scale-90 disabled:opacity-40 transition cursor-pointer ${
+              current?.is_favorited ? 'bg-[#F3B76B] text-white' : 'bg-[#F8E7CE] text-[#D28A2E]'
+            }`}
+            title="В обране"
+          >
+            <Star className={`w-6 h-6 ${current?.is_favorited ? 'fill-current' : ''}`} />
+          </button>
+
+          <button
+            onClick={triggerRespond}
+            disabled={!current}
+            className="w-14 h-14 rounded-full bg-[#7A5EB8] text-white shadow-[0_6px_16px_rgba(122,94,184,0.45)] flex items-center justify-center hover:brightness-105 active:scale-90 disabled:opacity-40 transition cursor-pointer"
+            title="Відгукнутися"
+          >
+            <Heart className="w-7 h-7 fill-current" />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SwipeableLeafCard({
+  application,
+  flyDirection,
+  onOpenProfile,
+  onToggleFavorite,
+  onSwipeLeft,
+  onSwipeRight,
+}: {
+  application: Application;
+  flyDirection: 'left' | 'right' | null;
+  onOpenProfile: () => void;
+  onToggleFavorite: () => void;
+  onSwipeLeft: () => void;
+  onSwipeRight: () => void;
+}) {
+  const [photoIndex, setPhotoIndex] = useState(0);
+  const [revealedNsfw, setRevealedNsfw] = useState(false);
+
+  // Real Tinder leaf physics: x drives tilt rotation & LIKE/NOPE stamp opacity
+  const x = useMotionValue(0);
+  const rotate = useTransform(x, [-220, 0, 220], [-18, 0, 18]);
+  const likeOpacity = useTransform(x, [25, 110], [0, 1]);
+  const nopeOpacity = useTransform(x, [-110, -25], [1, 0]);
+
+  const artworks = application.artworks?.length ? application.artworks : ['/uploads/seed/onboarding_hero.jpg'];
+  const safePhotoIndex = Math.min(photoIndex, artworks.length - 1);
+  const genderShort = GENDER_OPTIONS.find((g) => g.value === application.author?.gender)?.short ?? '';
+  const isBlurred = application.age_rating === '18+' && !revealedNsfw;
+
+  const handleDragEnd = (_: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
+    const swipeThreshold = 95;
+    const velocityThreshold = 450;
+    if (info.offset.x < -swipeThreshold || info.velocity.x < -velocityThreshold) {
+      haptic('light');
+      onSwipeLeft();
+    } else if (info.offset.x > swipeThreshold || info.velocity.x > velocityThreshold) {
+      haptic('medium');
+      onSwipeRight();
+    }
+  };
+
+  return (
+    <motion.div
+      style={{ x, rotate, transformOrigin: '50% 90%' }}
+      drag="x"
+      dragConstraints={{ left: 0, right: 0 }}
+      dragElastic={0.92}
+      onDragEnd={handleDragEnd}
+      initial={{ scale: 0.94, y: 12, opacity: 0.85 }}
+      animate={{ scale: 1, y: 0, opacity: 1 }}
+      exit={{
+        x: flyDirection === 'right' ? 460 : -460,
+        y: 40,
+        rotate: flyDirection === 'right' ? 24 : -24,
+        opacity: 0,
+        transition: { duration: 0.34, ease: [0.22, 1, 0.36, 1] },
+      }}
+      transition={{ type: 'spring', stiffness: 300, damping: 24 }}
+      className="absolute inset-0 m-auto w-full h-full max-h-[540px] bg-white rounded-[26px] shadow-[0_12px_32px_rgba(43,36,58,0.14)] border border-[#E8DFD3] overflow-hidden flex flex-col cursor-grab active:cursor-grabbing z-10"
+    >
+      {/* Dynamic Tinder Stamps while dragging */}
+      <motion.div
+        style={{ opacity: likeOpacity }}
+        className="pointer-events-none absolute top-8 left-5 z-30 -rotate-12 border-4 border-emerald-400 bg-emerald-500/20 backdrop-blur-xs text-emerald-300 px-3.5 py-1 rounded-xl font-black text-xl tracking-wider shadow-lg"
+      >
+        💜 ВІДГУК
+      </motion.div>
+      <motion.div
+        style={{ opacity: nopeOpacity }}
+        className="pointer-events-none absolute top-8 right-5 z-30 rotate-12 border-4 border-rose-400 bg-rose-500/20 backdrop-blur-xs text-rose-300 px-3.5 py-1 rounded-xl font-black text-xl tracking-wider shadow-lg"
+      >
+        ✕ ДАЛІ
+      </motion.div>
+
+      {/* Artwork Carousel */}
+      <div
+        onClick={() => (isBlurred ? setRevealedNsfw(true) : onOpenProfile())}
+        className="relative flex-1 min-h-[240px] bg-[#2B243A] overflow-hidden select-none cursor-pointer"
+      >
+        <img
+          src={artworks[safePhotoIndex]}
+          alt={application.title}
+          className={`w-full h-full object-cover transition ${isBlurred ? 'blur-2xl scale-110 opacity-70' : ''}`}
+          draggable={false}
+        />
+        <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#2B243A]/75 to-transparent pointer-events-none" />
+
+        {/* Story indicator bars */}
+        {artworks.length > 1 && (
+          <div className="absolute top-2.5 inset-x-3 flex gap-1.5 z-10">
+            {artworks.map((_, idx) => (
+              <div
+                key={idx}
+                className={`h-1 flex-1 rounded-full transition-all ${
+                  idx === safePhotoIndex ? 'bg-white' : 'bg-white/35'
+                }`}
+              />
+            ))}
+          </div>
+        )}
+
+        {/* AI & Age Rating Markers */}
+        <div className="absolute top-5 left-3 flex gap-1.5 z-10">
+          {application.is_ai && (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-400/90 text-[#2B243A] text-[10px] font-extrabold shadow">
+              <Bot className="w-3 h-3" /> ШІ-арт
+            </span>
+          )}
+          {application.age_rating !== 'all' && (
+            <span className="px-2 py-0.5 rounded-full bg-rose-500/90 text-white text-[10px] font-extrabold shadow">
+              🔞 {application.age_rating}
+            </span>
+          )}
+        </div>
+
+        {/* 18+ Blur Overlay */}
+        {isBlurred && (
+          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center text-white bg-[#2B243A]/40 px-6 text-center">
+            <div className="text-2xl mb-1">🔞</div>
+            <div className="font-extrabold text-sm">Контент 18+</div>
+            <div className="mt-2 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/20 backdrop-blur text-xs font-bold">
+              <Eye className="w-3.5 h-3.5" /> Натисніть, щоб переглянути
+            </div>
+          </div>
+        )}
+
+        {/* Carousel controls */}
+        {artworks.length > 1 && !isBlurred && (
+          <>
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                haptic('light');
+                setPhotoIndex((i) => (i - 1 + artworks.length) % artworks.length);
+              }}
+              className="absolute left-2.5 bottom-3 w-8 h-8 rounded-full bg-[#2B243A]/65 backdrop-blur text-white flex items-center justify-center hover:bg-[#2B243A]/85 cursor-pointer"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <div className="absolute bottom-3.5 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full bg-[#2B243A]/65 backdrop-blur text-white text-xs font-bold">
+              {safePhotoIndex + 1} / {artworks.length}
+            </div>
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                haptic('light');
+                setPhotoIndex((i) => (i + 1) % artworks.length);
+              }}
+              className="absolute right-2.5 bottom-3 w-8 h-8 rounded-full bg-[#2B243A]/65 backdrop-blur text-white flex items-center justify-center hover:bg-[#2B243A]/85 cursor-pointer"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </>
+        )}
+      </div>
+
+      {/* Card Info */}
+      <div onClick={onOpenProfile} className="p-4 bg-[#FBF7F2] shrink-0 cursor-pointer space-y-2">
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <h2 className="text-xl font-extrabold text-[#2B243A] leading-tight">
+                {application.author?.display_name ?? 'Митець'}
+                {application.author?.age ? `, ${application.author.age}` : ''}
+              </h2>
+              {genderShort && (
+                <span className="px-2 py-0.5 rounded-full bg-[#EDE6F7] text-[#5B4196] text-[10px] font-bold">
+                  {genderShort}
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-1.5 mt-0.5">
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  application.author?.is_online ? 'bg-emerald-500' : 'bg-stone-400'
+                }`}
+              />
+              <span className="text-xs font-semibold text-[#6F6680]">
+                {application.author?.is_online ? 'Онлайн' : 'Нещодавно в мережі'}
+              </span>
+            </div>
+          </div>
+
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              haptic('light');
+              onToggleFavorite();
+            }}
+            className={`p-1.5 rounded-xl transition cursor-pointer ${
+              application.is_favorited
+                ? 'bg-[#EDE6F7] text-[#6C53A8]'
+                : 'text-[#8C829E] hover:bg-[#EDE6F7]/50'
+            }`}
+            title="В обране"
+          >
+            <Bookmark className={`w-5 h-5 ${application.is_favorited ? 'fill-current' : ''}`} />
+          </button>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <span
+            className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold ${
+              CATEGORY_META[application.category]?.badgeBg ?? 'bg-[#EDE6F7] text-[#5B4196]'
+            }`}
+          >
+            {CATEGORY_META[application.category]?.short ?? application.category}
+          </span>
+        </div>
+
+        <p className="text-sm text-[#3B3250] font-semibold line-clamp-2 leading-snug">{application.title}</p>
+
+        <div className="flex flex-wrap gap-1.5 pt-0.5">
+          {application.tags.slice(0, 4).map((tag) => (
+            <span
+              key={tag}
+              className="px-2.5 py-0.5 rounded-full bg-[#EDE6F7]/80 text-[#514273] text-[11px] font-bold"
+            >
+              {tag}
+            </span>
+          ))}
+        </div>
+      </div>
+    </motion.div>
+  );
+}

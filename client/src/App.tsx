@@ -1,0 +1,479 @@
+import { useCallback, useEffect, useState } from 'react';
+import { AnimatePresence } from 'framer-motion';
+import { Home, MessageSquareHeart, PlusSquare, Search, User as UserIcon } from 'lucide-react';
+import { api } from './api';
+import { haptic, hapticSuccess, initTelegramApp, shareAppInvite } from './telegram';
+import type { Application, AppResponse, ContactItem, FilterState, MePayload, User } from './types';
+import { OnboardingScreen } from './components/OnboardingScreen';
+import { FeedScreen } from './components/FeedScreen';
+import { SearchScreen } from './components/SearchScreen';
+import { CreateAppScreen } from './components/CreateAppScreen';
+import { ResponsesScreen } from './components/ResponsesScreen';
+import { MyProfileScreen } from './components/MyProfileScreen';
+import { ProfileDetailModal } from './components/ProfileDetailModal';
+import { FiltersModal } from './components/FiltersModal';
+import { RespondModal } from './components/RespondModal';
+import { AdminPanelScreen } from './components/AdminPanelScreen';
+import { SettingsModal } from './components/SettingsModal';
+import { InviteFriendsModal } from './components/InviteFriendsModal';
+import { FeedbackModal } from './components/FeedbackModal';
+
+type Tab = 'feed' | 'search' | 'create' | 'responses' | 'profile';
+
+const DEFAULT_FILTERS: FilterState = {
+  categories: [],
+  tags: [],
+  experience: 'Будь-який',
+  timezone: 'Будь-який',
+  gender: 'all',
+  activeOnly: false,
+  hideAi: false,
+  showNsfw: false,
+};
+
+export function App() {
+  const [showOnboarding, setShowOnboarding] = useState(() => !localStorage.getItem('artlink_onboarded'));
+  const [tab, setTab] = useState<Tab>('feed');
+
+  const [me, setMe] = useState<MePayload | null>(null);
+  const [feed, setFeed] = useState<Application[]>([]);
+  const [myApps, setMyApps] = useState<Application[]>([]);
+  const [contacts, setContacts] = useState<ContactItem[]>([]);
+  const [responses, setResponses] = useState<{ incoming: AppResponse[]; outgoing: AppResponse[] }>({
+    incoming: [],
+    outgoing: [],
+  });
+  const [filters, setFilters] = useState<FilterState>(DEFAULT_FILTERS);
+
+  const [selectedApp, setSelectedApp] = useState<Application | null>(null);
+  const [respondTarget, setRespondTarget] = useState<Application | null>(null);
+  const [showFilters, setShowFilters] = useState(false);
+  const [showAdmin, setShowAdmin] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const [showInvite, setShowInvite] = useState(false);
+  const [showFeedback, setShowFeedback] = useState(false);
+  const [swipeCount, setSwipeCount] = useState(0);
+  const [theme, setTheme] = useState<'light' | 'dark'>(() =>
+    localStorage.getItem('artlink_theme') === 'dark' ? 'dark' : 'light'
+  );
+  const [toast, setToast] = useState<string | null>(null);
+  const [blockedError, setBlockedError] = useState<string | null>(null);
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast((cur) => (cur === msg ? null : cur)), 2600);
+  }, []);
+
+  const refreshAll = useCallback(
+    async (activeFilters: FilterState = filters) => {
+      try {
+        const [meData, feedData, myAppsData, contactsData, respData] = await Promise.all([
+          api.getMe(),
+          api.getFeed(activeFilters),
+          api.getMyApps(),
+          api.getContacts(),
+          api.getResponses(),
+        ]);
+        setBlockedError(null);
+        setMe(meData);
+        setFeed(feedData.applications);
+        setMyApps(myAppsData.applications);
+        setContacts(contactsData.contacts);
+        setResponses(respData);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Помилка підключення до сервера';
+        if (msg.includes('заблоковано')) {
+          setBlockedError(msg);
+        } else {
+          showToast(msg);
+        }
+      }
+    },
+    [filters, showToast]
+  );
+
+  useEffect(() => {
+    initTelegramApp();
+    refreshAll(DEFAULT_FILTERS);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const activeFiltersCount =
+    filters.categories.length +
+    filters.tags.length +
+    (filters.experience !== 'Будь-який' ? 1 : 0) +
+    (filters.timezone !== 'Будь-який' ? 1 : 0) +
+    (filters.gender !== 'all' ? 1 : 0) +
+    (filters.activeOnly ? 1 : 0) +
+    (filters.hideAi ? 1 : 0) +
+    (filters.showNsfw ? 1 : 0);
+
+  const registerSwipe = () => {
+    setSwipeCount((prev) => {
+      const next = prev + 1;
+      if (next > 0 && next % 10 === 0) {
+        setShowInvite(true);
+      }
+      return next;
+    });
+  };
+
+  const handleShareInvite = () => {
+    const copied = shareAppInvite();
+    if (copied) {
+      showToast('🔗 Запрошення скопійовано в буфер обміну!');
+    }
+  };
+
+  const handleChangeTheme = (next: 'light' | 'dark') => {
+    setTheme(next);
+    localStorage.setItem('artlink_theme', next);
+  };
+
+  const handleSkip = async (app: Application) => {
+    setFeed((prev) => prev.filter((a) => a.id !== app.id));
+    registerSwipe();
+    await api.skipApp(app.id);
+    const contactsData = await api.getContacts();
+    setContacts(contactsData.contacts);
+  };
+
+  const handleToggleFavorite = async (app: Application) => {
+    const res = await api.toggleFavorite(app.id);
+    setFeed((prev) => prev.map((a) => (a.id === app.id ? { ...a, is_favorited: res.is_favorited } : a)));
+    if (selectedApp?.id === app.id) {
+      setSelectedApp({ ...selectedApp, is_favorited: res.is_favorited });
+    }
+    showToast(res.is_favorited ? '⭐ Додано в обране' : 'Видалено з обраного');
+    const [contactsData, meData] = await Promise.all([api.getContacts(), api.getMe()]);
+    setContacts(contactsData.contacts);
+    setMe(meData);
+  };
+
+  const handleOpenUserProfile = async (userId: number) => {
+    try {
+      const res = await api.getUserProfile(userId);
+      setSelectedApp(res.application);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Не вдалося відкрити профіль');
+    }
+  };
+
+  const handleToggleFriend = async (userId: number) => {
+    const res = await api.toggleFriend(userId);
+    haptic('light');
+    showToast(res.is_friend ? '⭐ Позначено як друга (закріплено зверху)' : 'Прибрано з друзів');
+    const contactsData = await api.getContacts();
+    setContacts(contactsData.contacts);
+  };
+
+  const handleToggleBlock = async (userId: number) => {
+    const res = await api.toggleBlock(userId);
+    haptic('medium');
+    showToast(res.is_blocked ? '🚫 Заблоковано (більше не з\'явиться у стрічці)' : 'Користувача розблоковано');
+    refreshAll();
+  };
+
+  const handleSendResponse = async (message: string) => {
+    if (!respondTarget) return;
+    try {
+      await api.sendResponse(respondTarget.id, message);
+      hapticSuccess();
+      setFeed((prev) => prev.filter((a) => a.id !== respondTarget.id));
+      setRespondTarget(null);
+      setSelectedApp(null);
+      registerSwipe();
+      showToast('💜 Відгук надіслано! Повідомимо про метч.');
+      refreshAll();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Помилка відгуку');
+      setRespondTarget(null);
+    }
+  };
+
+  const handleDecision = async (id: number, status: 'accepted' | 'rejected') => {
+    await api.updateResponse(id, status);
+    hapticSuccess();
+    showToast(status === 'accepted' ? '✨ Взаємний метч! Можете писати в Telegram' : 'Відгук відхилено');
+    refreshAll();
+  };
+
+  const handleReport = async (app: Application, reason: string) => {
+    await api.reportApp(app.id, reason);
+    showToast('Скаргу надіслано модераторам');
+  };
+
+  const handleApplyFilters = (next: FilterState) => {
+    setFilters(next);
+    setShowFilters(false);
+    refreshAll(next);
+  };
+
+  const handleResetSkips = async () => {
+    await api.resetSkips();
+    refreshAll();
+  };
+
+  const handleUpdateProfile = async (data: Partial<User>) => {
+    await api.updateMe(data);
+    showToast('Профіль оновлено ✨');
+    refreshAll();
+  };
+
+  const handleDeleteApp = async (id: number) => {
+    await api.deleteApp(id);
+    showToast('Заявку видалено');
+    refreshAll();
+  };
+
+  return (
+    <div className={`min-h-full w-full bg-[#1F1A2B] flex items-center justify-center sm:p-4 ${theme === 'dark' ? 'theme-dark' : ''}`}>
+      {/* Mobile-frame container (full screen on mobile / Telegram Mini App, sleek phone frame on desktop) */}
+      <div className="relative w-full h-dvh sm:h-[820px] sm:max-w-[410px] sm:rounded-[36px] sm:border-[6px] sm:border-[#342C47] sm:shadow-[0_24px_70px_rgba(0,0,0,0.55)] bg-[#FBF7F2] overflow-hidden flex flex-col">
+        {blockedError ? (
+          <div className="flex-1 flex flex-col items-center justify-center bg-[#2B243A] text-[#FBF7F2] px-6 text-center gap-3">
+            <div className="text-4xl">🚫</div>
+            <h2 className="text-lg font-extrabold">Доступ обмежено</h2>
+            <p className="text-sm text-white/75">{blockedError}</p>
+          </div>
+        ) : showOnboarding ? (
+          <OnboardingScreen
+            onStart={() => {
+              localStorage.setItem('artlink_onboarded', '1');
+              setShowOnboarding(false);
+            }}
+          />
+        ) : !me ? (
+          <div className="flex-1 flex flex-col items-center justify-center bg-[#2B243A] text-[#FBF7F2] gap-3">
+            <img src="/moki_logo_big.svg" alt="MOKI" className="h-14 object-contain" />
+            <div className="text-xs text-white/60">Завантаження спільноти...</div>
+          </div>
+        ) : (
+          <>
+            {/* Active Tab Screen */}
+            <div className="flex-1 min-h-0 overflow-hidden">
+              {tab === 'feed' && (
+                <FeedScreen
+                  user={me.user}
+                  applications={feed}
+                  activeFiltersCount={activeFiltersCount}
+                  onOpenFilters={() => setShowFilters(true)}
+                  onOpenProfile={(app) => setSelectedApp(app)}
+                  onSkip={handleSkip}
+                  onToggleFavorite={handleToggleFavorite}
+                  onRespond={(app) => setRespondTarget(app)}
+                  onResetSkips={handleResetSkips}
+                  onGoMyProfile={() => setTab('profile')}
+                />
+              )}
+
+              {tab === 'search' && (
+                <SearchScreen
+                  onSelectApp={(app) => setSelectedApp(app)}
+                  onOpenFilters={() => setShowFilters(true)}
+                />
+              )}
+
+              {tab === 'create' && (
+                <CreateAppScreen
+                  onCancel={() => setTab('feed')}
+                  onCreated={(sentToMod) => {
+                    hapticSuccess();
+                    showToast(sentToMod ? '⏳ Надіслано на премодерацію' : '🎨 Заявку опубліковано!');
+                    setTab('profile');
+                    refreshAll();
+                  }}
+                />
+              )}
+
+              {tab === 'responses' && (
+                <ResponsesScreen
+                  incoming={responses.incoming}
+                  outgoing={responses.outgoing}
+                  onDecision={handleDecision}
+                  onOpenUserProfile={handleOpenUserProfile}
+                />
+              )}
+
+              {tab === 'profile' && (
+                <MyProfileScreen
+                  me={me}
+                  myApps={myApps}
+                  contacts={contacts}
+                  onUpdateProfile={handleUpdateProfile}
+                  onDeleteApp={handleDeleteApp}
+                  onOpenMyApp={(app) => setSelectedApp(app)}
+                  onOpenUserProfile={handleOpenUserProfile}
+                  onToggleFriend={handleToggleFriend}
+                  onToggleBlock={handleToggleBlock}
+                  onOpenAdmin={() => setShowAdmin(true)}
+                  onOpenSettings={() => setShowSettings(true)}
+                  onOpenFeedback={() => setShowFeedback(true)}
+                />
+              )}
+            </div>
+
+            {/* Bottom Navigation Bar matching mockup */}
+            <nav className="bg-white border-t border-[#EAE1D7] px-2 py-2 flex items-center justify-around shrink-0">
+              <NavButton
+                active={tab === 'feed'}
+                icon={<Home className="w-5 h-5" />}
+                label="Стрічка"
+                onClick={() => {
+                  haptic('light');
+                  setTab('feed');
+                }}
+              />
+              <NavButton
+                active={tab === 'search'}
+                icon={<Search className="w-5 h-5" />}
+                label="Пошук"
+                onClick={() => {
+                  haptic('light');
+                  setTab('search');
+                }}
+              />
+              <NavButton
+                active={tab === 'create'}
+                icon={<PlusSquare className="w-6 h-6" />}
+                label="Створити"
+                onClick={() => {
+                  haptic('light');
+                  setTab('create');
+                }}
+              />
+              <NavButton
+                active={tab === 'responses'}
+                icon={<MessageSquareHeart className="w-5 h-5" />}
+                label="Відгуки"
+                badge={me.stats.incoming_pending}
+                onClick={() => {
+                  haptic('light');
+                  setTab('responses');
+                }}
+              />
+              <NavButton
+                active={tab === 'profile'}
+                icon={<UserIcon className="w-5 h-5" />}
+                label="Профіль"
+                onClick={() => {
+                  haptic('light');
+                  setTab('profile');
+                }}
+              />
+            </nav>
+
+            {/* Overlays & Modals */}
+            <AnimatePresence>
+              {selectedApp && (
+                <ProfileDetailModal
+                  application={selectedApp}
+                  isOwn={selectedApp.user_id === me.user.id}
+                  onClose={() => setSelectedApp(null)}
+                  onRespond={(app) => setRespondTarget(app)}
+                  onToggleFavorite={handleToggleFavorite}
+                  onReport={handleReport}
+                />
+              )}
+
+              {showFilters && (
+                <FiltersModal
+                  initial={filters}
+                  onClose={() => setShowFilters(false)}
+                  onApply={handleApplyFilters}
+                />
+              )}
+
+              {respondTarget && (
+                <RespondModal
+                  application={respondTarget}
+                  onClose={() => setRespondTarget(null)}
+                  onSubmit={handleSendResponse}
+                />
+              )}
+
+              {showAdmin && (
+                <AdminPanelScreen
+                  currentUser={me.user}
+                  onClose={() => {
+                    setShowAdmin(false);
+                    refreshAll();
+                  }}
+                />
+              )}
+
+              {showSettings && (
+                <SettingsModal
+                  user={me.user}
+                  theme={theme}
+                  onChangeTheme={handleChangeTheme}
+                  onUpdateUser={handleUpdateProfile}
+                  onShareInvite={handleShareInvite}
+                  onOpenFeedback={() => setShowFeedback(true)}
+                  onClose={() => setShowSettings(false)}
+                />
+              )}
+
+              {showFeedback && (
+                <FeedbackModal
+                  onClose={() => setShowFeedback(false)}
+                  onSubmitted={() => {
+                    setShowFeedback(false);
+                    showToast('💖 Дякуємо за відгук!');
+                  }}
+                />
+              )}
+
+              {showInvite && (
+                <InviteFriendsModal
+                  onShare={handleShareInvite}
+                  onClose={() => setShowInvite(false)}
+                />
+              )}
+            </AnimatePresence>
+          </>
+        )}
+
+        {/* Toast Notification */}
+        {toast && (
+          <div className="absolute top-14 left-1/2 -translate-x-1/2 z-[60] px-4 py-2 rounded-full bg-[#2B243A] text-[#FBF7F2] text-xs font-bold shadow-lg whitespace-nowrap">
+            {toast}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function NavButton({
+  active,
+  icon,
+  label,
+  badge,
+  onClick,
+}: {
+  active: boolean;
+  icon: React.ReactNode;
+  label: string;
+  badge?: number;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      className={`relative flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl transition cursor-pointer ${
+        active ? 'text-[#6C53A8]' : 'text-[#9B91AD] hover:text-[#5E5470]'
+      }`}
+    >
+      {icon}
+      <span className="text-[10px] font-bold">{label}</span>
+      {badge !== undefined && badge > 0 && (
+        <span className="absolute top-0 right-1.5 min-w-4 h-4 px-1 rounded-full bg-[#E47982] text-white text-[9px] font-extrabold flex items-center justify-center">
+          {badge}
+        </span>
+      )}
+    </button>
+  );
+}
+
+export default App;

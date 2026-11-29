@@ -1,0 +1,10 @@
+node_modules
+**/node_modules
+client/dist
+server/dist
+server/artlink.db*
+server/.env
+Res
+UI
+ProfileBacks
+.git

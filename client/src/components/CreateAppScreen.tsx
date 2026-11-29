@@ -1,0 +1,235 @@
+import { useState } from 'react';
+import { ArrowLeft, Bot, Compass, ImagePlus, Palette, ShieldAlert, Sparkles, Trash2, Users } from 'lucide-react';
+import { api } from '../api';
+import { CATEGORY_META } from '../constants';
+import type { AppCategory } from '../types';
+import { TagSelector } from './TagSelector';
+
+interface Props {
+  onCreated: (sentToModeration: boolean) => void;
+  onCancel: () => void;
+}
+
+const CATEGORY_ICONS: Record<AppCategory, React.ReactNode> = {
+  art_friend: <Sparkles className="w-7 h-7 text-[#6C53A8]" />,
+  collab: <Palette className="w-7 h-7 text-[#7A5EB8]" />,
+  team: <Users className="w-7 h-7 text-[#9C632B]" />,
+  join_project: <Compass className="w-7 h-7 text-[#3B6D88]" />,
+};
+
+export function CreateAppScreen({ onCreated, onCancel }: Props) {
+  const [category, setCategory] = useState<AppCategory | null>(null);
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [tags, setTags] = useState<string[]>(['2D', 'Digital Art']);
+  const [artworks, setArtworks] = useState<string[]>([]);
+  const [isAi, setIsAi] = useState(false);
+  const [aiDetectedReason, setAiDetectedReason] = useState('');
+  const [uploading, setUploading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+
+  const has18PlusTag = tags.some((t) => /18\+|nsfw|гуро|хентай/i.test(t));
+
+  const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+    setUploading(true);
+    setError('');
+    try {
+      const uploaded: string[] = [];
+      for (const file of Array.from(files).slice(0, 5 - artworks.length)) {
+        const res = await api.uploadImage(file);
+        uploaded.push(res.url);
+        if (res.is_ai_suspected) {
+          setIsAi(true);
+          setAiDetectedReason(res.ai_reason);
+        }
+      }
+      setArtworks((prev) => [...prev, ...uploaded].slice(0, 5));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Помилка завантаження фото');
+    } finally {
+      setUploading(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleSubmit = async () => {
+    if (!category || !title.trim() || !description.trim()) {
+      setError('Заповніть заголовок та опис заявки');
+      return;
+    }
+    setSubmitting(true);
+    setError('');
+    try {
+      const res = await api.createApp({
+        category,
+        title: title.trim(),
+        description: description.trim(),
+        tags,
+        artworks,
+        is_ai: isAi,
+        ai_detected_reason: aiDetectedReason,
+      });
+      onCreated(Boolean(res.sent_to_moderation));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Не вдалося створити заявку');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (!category) {
+    return (
+      <div className="flex flex-col h-full bg-[#FBF7F2]">
+        <div className="px-4 py-4 flex items-center gap-3">
+          <button onClick={onCancel} className="p-1.5 rounded-full hover:bg-[#EDE6F7] cursor-pointer">
+            <ArrowLeft className="w-5 h-5 text-[#2B243A]" />
+          </button>
+          <h1 className="text-lg font-extrabold text-[#2B243A]">Категорії заявок</h1>
+        </div>
+
+        <div className="flex-1 overflow-y-auto px-4 pb-6 space-y-3">
+          {(Object.keys(CATEGORY_META) as AppCategory[]).map((cat) => {
+            const meta = CATEGORY_META[cat];
+            return (
+              <button
+                key={cat}
+                onClick={() => setCategory(cat)}
+                className={`w-full text-left p-4 rounded-3xl ${meta.cardBg} border border-[#E8DFD3] flex items-center justify-between gap-4 hover:brightness-[0.98] active:scale-[0.99] transition cursor-pointer shadow-sm`}
+              >
+                <div className="space-y-1">
+                  <h2 className="text-base font-extrabold text-[#2B243A]">{meta.label}</h2>
+                  <p className="text-xs font-semibold text-[#5E5470] leading-snug">{meta.description}</p>
+                </div>
+                <div className="w-14 h-14 rounded-2xl bg-white/75 flex items-center justify-center shrink-0 shadow-sm">
+                  {CATEGORY_ICONS[cat]}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col h-full bg-[#FBF7F2]">
+      <div className="px-4 py-3.5 border-b border-[#EAE1D7] flex items-center gap-3">
+        <button onClick={() => setCategory(null)} className="p-1.5 rounded-full hover:bg-[#EDE6F7] cursor-pointer">
+          <ArrowLeft className="w-5 h-5 text-[#2B243A]" />
+        </button>
+        <div>
+          <h1 className="text-base font-extrabold text-[#2B243A]">Нова заявка</h1>
+          <p className="text-xs font-bold text-[#6C53A8]">{CATEGORY_META[category].label}</p>
+        </div>
+      </div>
+
+      <div className="flex-1 overflow-y-auto p-4 space-y-4">
+        {error && (
+          <div className="p-3 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs font-bold">{error}</div>
+        )}
+
+        <div>
+          <label className="text-xs font-extrabold text-[#6F6680]">Короткий заголовок *</label>
+          <input
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="Напр.: Шукаю художника для спільного коміксу"
+            maxLength={120}
+            className="w-full mt-1 px-3.5 py-2.5 rounded-2xl bg-white border border-[#E4DAD0] text-sm font-semibold focus:outline-none focus:border-[#6C53A8]"
+          />
+        </div>
+
+        <div>
+          <label className="text-xs font-extrabold text-[#6F6680]">Опис заявки *</label>
+          <textarea
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="Розкажіть детальніше про ідею, формат співпраці або кого саме шукаєте..."
+            rows={3}
+            maxLength={1000}
+            className="w-full mt-1 px-3.5 py-2.5 rounded-2xl bg-white border border-[#E4DAD0] text-sm focus:outline-none focus:border-[#6C53A8]"
+          />
+        </div>
+
+        {/* Grouped Tags with Custom Tags & Profanity Filter */}
+        <div>
+          <label className="text-xs font-extrabold text-[#6F6680] block mb-1.5">
+            Теги напрямків (до 9 · можна додати свої)
+          </label>
+          <TagSelector selected={tags} onChange={setTags} allowCustom maxTags={9} maxPerGroup={3} />
+        </div>
+
+        {/* Artworks Upload */}
+        <div>
+          <label className="text-xs font-extrabold text-[#6F6680] block mb-1.5">
+            Приклади робіт ({artworks.length}/5)
+          </label>
+          <div className="grid grid-cols-3 gap-2">
+            {artworks.map((url, idx) => (
+              <div key={idx} className="relative aspect-square rounded-2xl overflow-hidden border border-[#E4DAD0]">
+                <img src={url} alt="" className="w-full h-full object-cover" />
+                <button
+                  onClick={() => setArtworks((prev) => prev.filter((_, i) => i !== idx))}
+                  className="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/65 text-white flex items-center justify-center cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ))}
+
+            {artworks.length < 5 && (
+              <label className="aspect-square rounded-2xl border-2 border-dashed border-[#CFC4B8] bg-white hover:border-[#6C53A8] flex flex-col items-center justify-center gap-1 text-[#6F6680] cursor-pointer">
+                <ImagePlus className="w-6 h-6 text-[#6C53A8]" />
+                <span className="text-[10px] font-bold">{uploading ? 'Перевірка...' : 'Додати арт'}</span>
+                <input type="file" accept="image/*" multiple onChange={handleUpload} className="hidden" />
+              </label>
+            )}
+          </div>
+        </div>
+
+        {/* AI Art Detection & Manual Toggle */}
+        <div className="rounded-2xl bg-white border border-[#E4DAD0] p-3.5 space-y-2">
+          <label className="flex items-center justify-between gap-3 cursor-pointer">
+            <div className="flex items-center gap-2">
+              <Bot className="w-4 h-4 text-amber-600 shrink-0" />
+              <span className="text-xs font-extrabold text-[#2B243A]">Роботи створені / містять ШІ-арт</span>
+            </div>
+            <input
+              type="checkbox"
+              checked={isAi}
+              onChange={(e) => setIsAi(e.target.checked)}
+              className="w-4 h-4 accent-[#6C53A8]"
+            />
+          </label>
+          {aiDetectedReason && (
+            <div className="text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-2.5 py-1.5">
+              🤖 Автодетектор виявив: {aiDetectedReason}. На анкету буде додано маркер "ШІ-арт".
+            </div>
+          )}
+        </div>
+
+        {has18PlusTag && (
+          <div className="rounded-2xl bg-rose-50 border border-rose-200 p-3 flex gap-2 text-xs text-rose-800 font-bold">
+            <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>
+              Обрано тег 18+ NSFW. Заявка отримає маркер "🔞 18+" та буде відправлена на премодерацію перед публікацією.
+            </span>
+          </div>
+        )}
+      </div>
+
+      <div className="p-4 border-t border-[#EAE1D7]">
+        <button
+          onClick={handleSubmit}
+          disabled={submitting || uploading}
+          className="w-full py-3.5 rounded-2xl bg-[#6C53A8] hover:bg-[#5B4394] text-white font-extrabold text-sm shadow-md active:scale-[0.98] transition cursor-pointer disabled:opacity-50"
+        >
+          {submitting ? 'Публікація...' : 'Опублікувати заявку'}
+        </button>
+      </div>
+    </div>
+  );
+}

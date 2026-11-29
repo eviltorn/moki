@@ -1,0 +1,131 @@
+export type AppCategory = 'art_friend' | 'collab' | 'team' | 'join_project';
+export type AppStatus = 'pending' | 'active' | 'rejected' | 'archived';
+export type ResponseStatus = 'pending' | 'accepted' | 'rejected';
+export type GenderOption = 'unspecified' | 'female' | 'male' | 'nonbinary' | 'other';
+export type AgeRating = 'all' | '16+' | '18+';
+export type UserRole = 'user' | 'moderator' | 'owner';
+
+export interface User {
+  id: number;
+  telegram_id: string;
+  username: string;
+  display_name: string;
+  age: number | null;
+  gender: GenderOption;
+  show_nsfw: boolean;
+  bio: string;
+  avatar_url: string;
+  cover_url: string;
+  tags: string[];
+  experience: string;
+  timezone: string;
+  portfolio_url: string;
+  is_online: boolean;
+  role: UserRole;
+  is_admin: boolean;
+  is_banned: boolean;
+  created_at: string;
+}
+
+export interface ContactItem {
+  user: User;
+  application: Application | null;
+  is_friend: boolean;
+  is_blocked: boolean;
+  is_matched: boolean;
+  is_liked: boolean;
+  is_skipped: boolean;
+}
+
+export interface Application {
+  id: number;
+  user_id: number;
+  category: AppCategory;
+  title: string;
+  description: string;
+  tags: string[];
+  artworks: string[];
+  is_ai: boolean;
+  ai_detected_reason: string;
+  age_rating: AgeRating;
+  status: AppStatus;
+  created_at: string;
+  author?: User;
+  is_favorited?: boolean;
+}
+
+export interface AppResponse {
+  id: number;
+  application_id: number;
+  from_user_id: number;
+  to_user_id: number;
+  message: string;
+  status: ResponseStatus;
+  created_at: string;
+  from_user?: User;
+  to_user?: User;
+  application?: Application;
+}
+
+export interface MePayload {
+  user: User;
+  stats: {
+    incoming_pending: number;
+    responses: number;
+    favorites: number;
+    collaborations: number;
+  };
+  rules: string;
+}
+
+export interface FilterState {
+  categories: AppCategory[];
+  tags: string[];
+  experience: string;
+  timezone: string;
+  gender: 'all' | GenderOption;
+  activeOnly: boolean;
+  hideAi: boolean;
+  showNsfw: boolean;
+}
+
+export interface AdminOverview {
+  pending_applications: Application[];
+  reports: {
+    id: number;
+    reporter_id: number;
+    application_id: number;
+    reason: string;
+    status: string;
+    created_at: string;
+    reporter_name: string;
+    application_title: string;
+    application_author: string;
+  }[];
+  users: User[];
+  logs: {
+    id: number;
+    admin_id: number;
+    admin_name: string;
+    action: string;
+    target_info: string;
+    created_at: string;
+  }[];
+  feedback: {
+    id: number;
+    user_name: string;
+    user_username: string;
+    functionality: number;
+    usability: number;
+    usefulness: number;
+    performance: number;
+    mood: number;
+    reasons: string[];
+    comment: string;
+    screenshots: string[];
+    is_read: boolean;
+    created_at: string;
+  }[];
+  rules: string;
+  premoderation: boolean;
+}
