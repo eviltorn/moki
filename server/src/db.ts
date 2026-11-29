@@ -177,6 +177,11 @@ ensureColumn('users', 'gender', "TEXT NOT NULL DEFAULT 'unspecified'");
 ensureColumn('users', 'show_nsfw', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('users', 'notifications_enabled', 'INTEGER NOT NULL DEFAULT 1');
 ensureColumn('users', 'role', "TEXT NOT NULL DEFAULT 'user'");
+ensureColumn('users', 'last_visit_date', "TEXT NOT NULL DEFAULT ''");
+ensureColumn('users', 'visit_streak', 'INTEGER NOT NULL DEFAULT 0');
+ensureColumn('users', 'max_streak', 'INTEGER NOT NULL DEFAULT 0');
+ensureColumn('users', 'is_patron', 'INTEGER NOT NULL DEFAULT 0');
+ensureColumn('users', 'pinned_badges', "TEXT NOT NULL DEFAULT '[]'");
 ensureColumn('applications', 'is_ai', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('applications', 'ai_detected_reason', "TEXT NOT NULL DEFAULT ''");
 ensureColumn('applications', 'age_rating', "TEXT NOT NULL DEFAULT 'all'");
@@ -215,8 +220,54 @@ export function mapUser(row: Record<string, unknown>): User {
     role,
     is_admin: role === 'owner' || role === 'moderator',
     is_banned: Boolean(row.is_banned),
+    visit_streak: Number(row.visit_streak ?? 0),
+    max_streak: Number(row.max_streak ?? 0),
+    is_patron: Boolean(row.is_patron),
+    pinned_badges: safeJsonArray(row.pinned_badges),
     created_at: String(row.created_at ?? ''),
   };
+}
+
+export function recordDailyVisit(userId: number): { visit_streak: number; max_streak: number } {
+  const now = new Date();
+  const fmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Kyiv' });
+  const today = fmt.format(now);
+  const yesterday = fmt.format(new Date(now.getTime() - 86_400_000));
+
+  const row = db
+    .prepare('SELECT last_visit_date, visit_streak, max_streak FROM users WHERE id = ?')
+    .get(userId) as { last_visit_date?: string; visit_streak?: number; max_streak?: number } | undefined;
+
+  if (!row) return { visit_streak: 1, max_streak: 1 };
+
+  const lastDate = String(row.last_visit_date ?? '');
+  let streak = Number(row.visit_streak ?? 0);
+  let maxStreak = Number(row.max_streak ?? 0);
+
+  if (lastDate === today) {
+    if (streak < 1) {
+      streak = 1;
+      maxStreak = Math.max(maxStreak, 1);
+      db.prepare('UPDATE users SET visit_streak = ?, max_streak = ? WHERE id = ?').run(streak, maxStreak, userId);
+    }
+    return { visit_streak: streak, max_streak: maxStreak };
+  }
+
+  if (lastDate === yesterday) {
+    streak += 1;
+  } else {
+    streak = 1;
+  }
+  maxStreak = Math.max(maxStreak, streak);
+
+  db.prepare('UPDATE users SET last_visit_date = ?, visit_streak = ?, max_streak = ? WHERE id = ?').run(
+    today,
+    streak,
+    maxStreak,
+    userId
+  );
+
+  return { visit_streak: streak, max_streak: maxStreak };
 }
 
 export function mapApplication(row: Record<string, unknown>): Application {

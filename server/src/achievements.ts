@@ -1,0 +1,290 @@
+import { db } from './db.js';
+import type { AchievementItem, User } from './types.js';
+
+export function computeUserAchievements(user: User): AchievementItem[] {
+  const isFemale = user.gender === 'female';
+  const pinnedSet = new Set(user.pinned_badges ?? []);
+
+  // 1. Profile completeness (avatar, age, bio, >= 2 tags)
+  let profileFields = 0;
+  if (user.avatar_url && !user.avatar_url.includes('artlink_logo')) profileFields += 1;
+  if (user.age !== null && user.age >= 12) profileFields += 1;
+  if (user.bio.trim().length >= 5) profileFields += 1;
+  if (user.tags.length >= 2) profileFields += 1;
+
+  // 2. Applications & artworks count
+  const appRows = db
+    .prepare("SELECT artworks FROM applications WHERE user_id = ? AND status != 'archived'")
+    .all(user.id) as { artworks?: string }[];
+  const appsCount = appRows.length;
+  let artworksCount = 0;
+  for (const r of appRows) {
+    try {
+      const parsed = JSON.parse(String(r.artworks || '[]'));
+      if (Array.isArray(parsed)) artworksCount += parsed.length;
+    } catch {
+      // Ignore
+    }
+  }
+
+  // 3. Outgoing likes/responses, accepted matches, chat messages, friends
+  const likesSent = (
+    db.prepare('SELECT COUNT(*) as c FROM responses WHERE from_user_id = ?').get(user.id) as { c: number }
+  ).c;
+  const matchesCount = (
+    db
+      .prepare("SELECT COUNT(*) as c FROM responses WHERE (from_user_id = ? OR to_user_id = ?) AND status = 'accepted'")
+      .get(user.id, user.id) as { c: number }
+  ).c;
+  const messagesSent = (
+    db.prepare('SELECT COUNT(*) as c FROM chat_messages WHERE sender_id = ?').get(user.id) as { c: number }
+  ).c;
+  const friendsCount = (
+    db.prepare('SELECT COUNT(*) as c FROM friends WHERE user_id = ?').get(user.id) as { c: number }
+  ).c;
+
+  // 4. Art challenges (entries, votes, top-3 finished wins)
+  const challengeEntries = (
+    db.prepare('SELECT COUNT(*) as c FROM challenge_entries WHERE user_id = ?').get(user.id) as { c: number }
+  ).c;
+  const challengeVotes = (
+    db.prepare('SELECT COUNT(*) as c FROM challenge_votes WHERE user_id = ?').get(user.id) as { c: number }
+  ).c;
+
+  const finishedChallenges = db
+    .prepare("SELECT id FROM challenges WHERE status = 'finished'")
+    .all() as { id: number }[];
+  let challengeWins = 0;
+  for (const ch of finishedChallenges) {
+    const top3 = db
+      .prepare(
+        `SELECT e.user_id, COUNT(v.id) as vc
+         FROM challenge_entries e
+         LEFT JOIN challenge_votes v ON v.entry_id = e.id
+         WHERE e.challenge_id = ?
+         GROUP BY e.id
+         ORDER BY vc DESC, e.id ASC
+         LIMIT 3`
+      )
+      .all(ch.id) as { user_id: number }[];
+    if (top3.some((row) => Number(row.user_id) === user.id)) {
+      challengeWins += 1;
+    }
+  }
+
+  // 5. Feedback & resolved reports
+  const feedbackCount = (
+    db.prepare('SELECT COUNT(*) as c FROM feedback WHERE user_id = ?').get(user.id) as { c: number }
+  ).c;
+  const resolvedReports = (
+    db
+      .prepare("SELECT COUNT(*) as c FROM reports WHERE reporter_id = ? AND status = 'resolved'")
+      .get(user.id) as { c: number }
+  ).c;
+
+  const maxStreak = Math.max(user.max_streak ?? 0, user.visit_streak ?? 0, 1);
+  const isPioneer = user.id <= 300 ? 1 : 0;
+  const isPatron = user.is_patron ? 1 : 0;
+  const guardianCurrent = user.is_admin ? 3 : Math.min(3, resolvedReports);
+
+  const items: Omit<AchievementItem, 'unlocked' | 'pinned'>[] = [
+    // Start
+    {
+      id: 'first_stroke',
+      title: 'Перший штрих',
+      description: 'Заповни профіль: аватар, вік, "Про себе" та теги',
+      category: 'start',
+      icon: '/achieves/first_stroke.svg',
+      badge_icon: '/badges/star.png',
+      current: profileFields,
+      target: 4,
+    },
+    {
+      id: 'debut',
+      title: 'Дебют',
+      description: 'Створи свою першу анкету у MOKI',
+      category: 'start',
+      icon: '/achieves/debut.svg',
+      badge_icon: '/badges/star.png',
+      current: Math.min(1, appsCount),
+      target: 1,
+    },
+    {
+      id: 'portfolio',
+      title: 'Портфель',
+      description: 'Додай 5 або більше робіт у свої анкети',
+      category: 'start',
+      icon: '/achieves/portfolio.svg',
+      badge_icon: '/badges/star.png',
+      current: Math.min(5, artworksCount),
+      target: 5,
+    },
+
+    // Streak ranks (gender-specific icons; female -> girl, male/nonbinary/unspecified -> boy)
+    {
+      id: 'streak_junior',
+      title: 'Джун',
+      description: 'Заходь у MOKI 2 дні підряд',
+      category: 'streak',
+      icon: isFemale ? '/achieves/junior_girl.svg' : '/achieves/junior_boy.svg',
+      badge_icon: '/badges/star.png',
+      current: Math.min(2, maxStreak),
+      target: 2,
+    },
+    {
+      id: 'streak_middle',
+      title: 'Міддл',
+      description: 'Заходь у MOKI 7 днів підряд',
+      category: 'streak',
+      icon: isFemale ? '/achieves/middle_girl.svg' : '/achieves/middle_boy.svg',
+      badge_icon: '/badges/star.png',
+      current: Math.min(7, maxStreak),
+      target: 7,
+    },
+    {
+      id: 'streak_senior',
+      title: 'Сіньор',
+      description: 'Заходь у MOKI 14 днів підряд',
+      category: 'streak',
+      icon: isFemale ? '/achieves/senior_girl.svg' : '/achieves/senior_boy.svg',
+      badge_icon: '/badges/crown.png',
+      current: Math.min(14, maxStreak),
+      target: 14,
+    },
+    {
+      id: 'streak_artdir',
+      title: 'Артдір',
+      description: 'Заходь у MOKI 30 днів підряд',
+      category: 'streak',
+      icon: isFemale ? '/achieves/artdir_girl.svg' : '/achieves/artdir_boy.svg',
+      badge_icon: '/badges/crown.png',
+      current: Math.min(30, maxStreak),
+      target: 30,
+    },
+
+    // Social
+    {
+      id: 'appreciator',
+      title: 'Поціновувач',
+      description: 'Постав 10 лайків або відгуків іншим митцям',
+      category: 'social',
+      icon: '/achieves/appreciator.svg',
+      badge_icon: '/badges/heart.png',
+      current: Math.min(10, likesSent),
+      target: 10,
+    },
+    {
+      id: 'mutual_vibe',
+      title: 'Взаємний вайб',
+      description: 'Отримай 3 взаємні метчі',
+      category: 'social',
+      icon: '/achieves/mutual_vibe.svg',
+      badge_icon: '/badges/heart.png',
+      current: Math.min(3, matchesCount),
+      target: 3,
+    },
+    {
+      id: 'soul_of_company',
+      title: 'Душа компанії',
+      description: 'Напиши 25 повідомлень у внутрішніх чатах',
+      category: 'social',
+      icon: '/achieves/soul_of_company.svg',
+      badge_icon: '/badges/heart.png',
+      current: Math.min(25, messagesSent),
+      target: 25,
+    },
+    {
+      id: 'friends_circle',
+      title: 'Коло друзів',
+      description: 'Додай 3 митців у друзі в контактах',
+      category: 'social',
+      icon: '/achieves/friends_circle.svg',
+      badge_icon: '/badges/star.png',
+      current: Math.min(3, friendsCount),
+      target: 3,
+    },
+
+    // Challenges
+    {
+      id: 'bold_brush',
+      title: 'Сміливий пензель',
+      description: 'Вистав свою роботу в арт-челенджі',
+      category: 'challenges',
+      icon: '/achieves/bold_brush.svg',
+      badge_icon: '/badges/star.png',
+      current: Math.min(1, challengeEntries),
+      target: 1,
+    },
+    {
+      id: 'jury',
+      title: 'Журі',
+      description: 'Проголосуй за 10 робіт у челенджах',
+      category: 'challenges',
+      icon: '/achieves/jury.svg',
+      badge_icon: '/badges/star.png',
+      current: Math.min(10, challengeVotes),
+      target: 10,
+    },
+    {
+      id: 'winner',
+      title: 'Переможець',
+      description: 'Увійди в Топ-3 таблиці лідерів завершеного челенджу',
+      category: 'challenges',
+      icon: '/achieves/winner.svg',
+      badge_icon: '/badges/trophy.png',
+      current: Math.min(1, challengeWins),
+      target: 1,
+    },
+
+    // Special
+    {
+      id: 'pioneer',
+      title: 'Піонер МОКІ',
+      description: 'Серед перших 300 учасників спільноти MOKI',
+      category: 'special',
+      icon: '/achieves/pioneer.svg',
+      badge_icon: '/badges/rocket.png',
+      current: isPioneer,
+      target: 1,
+    },
+    {
+      id: 'community_voice',
+      title: 'Голос спільноти',
+      description: 'Залиш відгук про застосунок MOKI',
+      category: 'special',
+      icon: '/achieves/community_voice.svg',
+      badge_icon: '/badges/heart.png',
+      current: Math.min(1, feedbackCount),
+      target: 1,
+    },
+    {
+      id: 'patron',
+      title: 'Меценат',
+      description: 'Підтримка розвитку проєкту MOKI',
+      category: 'special',
+      icon: '/achieves/patron.svg',
+      badge_icon: '/badges/crown.png',
+      current: isPatron,
+      target: 1,
+    },
+    {
+      id: 'guardian',
+      title: 'Вартовий',
+      description: 'Модератор спільноти або 3 підтверджені скарги на порушення',
+      category: 'special',
+      icon: '/achieves/guardian.svg',
+      badge_icon: '/badges/layer1.png',
+      current: guardianCurrent,
+      target: 3,
+    },
+  ];
+
+  return items.map((item) => {
+    const unlocked = item.current >= item.target;
+    return {
+      ...item,
+      unlocked,
+      pinned: unlocked && pinnedSet.has(item.id),
+    };
+  });
+}

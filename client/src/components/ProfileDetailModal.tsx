@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import { ArrowLeft, Bot, Eye, Flag, ShieldAlert, Star, Trash2 } from 'lucide-react';
 import { api } from '../api';
 import { CATEGORY_META, GENDER_OPTIONS } from '../constants';
-import type { Application } from '../types';
+import type { AchievementItem, Application } from '../types';
 import { ZoomableLightbox } from './ZoomableLightbox';
 
 interface Props {
@@ -29,6 +29,7 @@ export function ProfileDetailModal({
 }: Props) {
   const [appState, setAppState] = useState<Application>(application);
   const [authorApps, setAuthorApps] = useState<Application[]>(application.id > 0 ? [application] : []);
+  const [authorBadges, setAuthorBadges] = useState<AchievementItem[]>([]);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [showReport, setShowReport] = useState(false);
   const [reportReason, setReportReason] = useState('');
@@ -55,6 +56,13 @@ export function ProfileDetailModal({
         if (list.length > 0) {
           setAuthorApps(list);
         }
+      })
+      .catch(() => {});
+    api
+      .getUserAchievements(application.user_id)
+      .then((res) => {
+        if (cancelled) return;
+        setAuthorBadges(res.pinned.length > 0 ? res.pinned : res.unlocked.slice(0, 3));
       })
       .catch(() => {});
     return () => {
@@ -161,6 +169,20 @@ export function ProfileDetailModal({
                 <span>{author?.is_online ? 'Онлайн' : 'Офлайн'}</span>
                 {author?.experience && <span>· {author.experience}</span>}
               </div>
+              {authorBadges.length > 0 && (
+                <div className="flex flex-wrap gap-1 mt-1.5">
+                  {authorBadges.map((b) => (
+                    <span
+                      key={b.id}
+                      title={b.description}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#EDE6F7] text-[#4E3B7D] text-[10px] font-extrabold"
+                    >
+                      <img src={b.badge_icon} alt="" className="w-3.5 h-3.5 object-contain" />
+                      {b.title}
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
 

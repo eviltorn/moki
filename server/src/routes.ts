@@ -11,8 +11,10 @@ import {
   getUserByTelegramId,
   mapApplication,
   mapUser,
+  recordDailyVisit,
   setSetting,
 } from './db.js';
+import { computeUserAchievements } from './achievements.js';
 import { verifyTelegramInitData } from './auth.js';
 import { storage } from './storage.js';
 import { notifyUser } from './bot.js';
@@ -170,6 +172,9 @@ export function createApiRoutes(): Hono<Env> {
   // --- Profile / Me ---
   api.get('/me', (c) => {
     const user = c.get('user');
+    const streakInfo = recordDailyVisit(user.id);
+    user.visit_streak = streakInfo.visit_streak;
+    user.max_streak = streakInfo.max_streak;
     const incomingCount = (
       db
         .prepare("SELECT COUNT(*) as c FROM responses WHERE to_user_id = ? AND status = 'pending'")
@@ -1475,6 +1480,63 @@ export function createApiRoutes(): Hono<Env> {
   api.post('/admin/feedback/mark-read', (c) => {
     db.prepare('UPDATE feedback SET is_read = 1 WHERE is_read = 0').run();
     return c.json({ ok: true });
+  });
+
+  api.post('/admin/users/:id/toggle-patron', (c) => {
+    const admin = c.get('user');
+    if (admin.role !== 'owner') {
+      return c.json({ error: 'Лише головний адмін може видавати бейдж Мецената' }, 403);
+    }
+    const id = Number(c.req.param('id'));
+    const target = getUserById(id);
+    if (!target) return c.json({ error: 'Користувача не знайдено' }, 404);
+    const nextVal = target.is_patron ? 0 : 1;
+    db.prepare('UPDATE users SET is_patron = ? WHERE id = ?').run(nextVal, id);
+    addModerationLog(
+      admin.id,
+      admin.display_name,
+      nextVal ? 'Видано ачівку Меценат' : 'Знято ачівку Меценат',
+      target.display_name
+    );
+    return c.json({ is_patron: Boolean(nextVal) });
+  });
+
+  // --- Achievements & Pinned Badges ---
+  api.get('/achievements', (c) => {
+    const user = c.get('user');
+    const streakInfo = recordDailyVisit(user.id);
+    user.visit_streak = streakInfo.visit_streak;
+    user.max_streak = streakInfo.max_streak;
+    const achievements = computeUserAchievements(user);
+    return c.json({
+      achievements,
+      visit_streak: streakInfo.visit_streak,
+      max_streak: streakInfo.max_streak,
+      unlocked_count: achievements.filter((a) => a.unlocked).length,
+      total_count: achievements.length,
+    });
+  });
+
+  api.get('/users/:id/achievements', (c) => {
+    const targetId = Number(c.req.param('id'));
+    const target = getUserById(targetId);
+    if (!target) return c.json({ error: 'Користувача не знайдено' }, 404);
+    const all = computeUserAchievements(target);
+    return c.json({
+      unlocked: all.filter((a) => a.unlocked),
+      pinned: all.filter((a) => a.pinned),
+    });
+  });
+
+  api.put('/me/pinned-badges', async (c) => {
+    const user = c.get('user');
+    const body = await c.req.json();
+    const raw = Array.isArray(body.badges) ? body.badges.map(String) : [];
+    const all = computeUserAchievements(user);
+    const unlockedIds = new Set(all.filter((a) => a.unlocked).map((a) => a.id));
+    const valid = Array.from(new Set(raw.filter((id: string) => unlockedIds.has(id)))).slice(0, 3);
+    db.prepare('UPDATE users SET pinned_badges = ? WHERE id = ?').run(JSON.stringify(valid), user.id);
+    return c.json({ pinned_badges: valid });
   });
 
   // --- Art Challenges & Leaderboard ---

@@ -478,24 +478,40 @@ export function AdminPanelScreen({ currentUser, onClose }: Props) {
                       </div>
 
                       {u.role !== 'owner' && (
-                        <div className="flex gap-2">
+                        <div className="flex gap-1.5">
                           {currentUser.role === 'owner' && (
-                            <button
-                              onClick={() => handleToggleModerator(u)}
-                              className={`flex-1 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer ${
-                                u.role === 'moderator'
-                                  ? 'bg-white/10 text-white/80 hover:bg-white/15'
-                                  : 'bg-[#8B6FC9]/35 text-[#EDE6F7] hover:bg-[#8B6FC9]/50'
-                              }`}
-                            >
-                              {u.role === 'moderator' ? 'Зняти модера' : '+ Призначити модером'}
-                            </button>
+                            <>
+                              <button
+                                onClick={() => handleToggleModerator(u)}
+                                className={`flex-1 py-1.5 rounded-xl text-[11px] font-extrabold cursor-pointer ${
+                                  u.role === 'moderator'
+                                    ? 'bg-white/10 text-white/80 hover:bg-white/15'
+                                    : 'bg-[#8B6FC9]/35 text-[#EDE6F7] hover:bg-[#8B6FC9]/50'
+                                }`}
+                              >
+                                {u.role === 'moderator' ? 'Зняти модера' : '+ Модер'}
+                              </button>
+                              <button
+                                onClick={async () => {
+                                  await api.togglePatronUser(u.id);
+                                  load();
+                                }}
+                                className={`px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold cursor-pointer ${
+                                  u.is_patron
+                                    ? 'bg-amber-400/25 text-amber-200 border border-amber-400/40'
+                                    : 'bg-white/10 text-white/75 hover:bg-white/15'
+                                }`}
+                                title="Видати/зняти ачівку Меценат"
+                              >
+                                💖 {u.is_patron ? 'Меценат ✓' : 'Меценат'}
+                              </button>
+                            </>
                           )}
 
                           {(currentUser.role === 'owner' || u.role === 'user') && (
                             <button
                               onClick={() => handleToggleBan(u.id)}
-                              className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer ${
+                              className={`px-3 py-1.5 rounded-xl text-[11px] font-extrabold cursor-pointer ${
                                 u.is_banned ? 'bg-emerald-600 text-white' : 'bg-[#E47982]/25 text-[#F6A5AC]'
                               }`}
                             >

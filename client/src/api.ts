@@ -235,4 +235,26 @@ export const api = {
     request<{ is_voted: boolean; votes_count: number }>(`/challenges/entries/${entryId}/vote`, {
       method: 'POST',
     }),
+
+  // Achievements & Badges
+  getAchievements: () =>
+    request<{
+      achievements: import('./types').AchievementItem[];
+      visit_streak: number;
+      max_streak: number;
+      unlocked_count: number;
+      total_count: number;
+    }>('/achievements'),
+  getUserAchievements: (userId: number) =>
+    request<{
+      unlocked: import('./types').AchievementItem[];
+      pinned: import('./types').AchievementItem[];
+    }>(`/users/${userId}/achievements`),
+  updatePinnedBadges: (badges: string[]) =>
+    request<{ pinned_badges: string[] }>('/me/pinned-badges', {
+      method: 'PUT',
+      body: JSON.stringify({ badges }),
+    }),
+  togglePatronUser: (id: number) =>
+    request<{ is_patron: boolean }>(`/admin/users/${id}/toggle-patron`, { method: 'POST' }),
 };

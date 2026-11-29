@@ -25,7 +25,24 @@ export interface User {
   role: UserRole;
   is_admin: boolean;
   is_banned: boolean;
+  visit_streak?: number;
+  max_streak?: number;
+  is_patron?: boolean;
+  pinned_badges?: string[];
   created_at: string;
+}
+
+export interface AchievementItem {
+  id: string;
+  title: string;
+  description: string;
+  category: 'start' | 'social' | 'challenges' | 'streak' | 'special';
+  icon: string;
+  badge_icon: string;
+  current: number;
+  target: number;
+  unlocked: boolean;
+  pinned: boolean;
 }
 
 export interface Application {
