@@ -9,6 +9,7 @@ interface Props {
   myApps: Application[];
   contacts: ContactItem[];
   onUpdateProfile: (data: Partial<User>) => Promise<void>;
+  onEditApp: (app: Application) => void;
   onDeleteApp: (id: number) => Promise<void>;
   onOpenMyApp: (app: Application) => void;
   onOpenUserProfile: (userId: number) => void;
@@ -24,6 +25,7 @@ export function MyProfileScreen({
   myApps,
   contacts,
   onUpdateProfile,
+  onEditApp,
   onDeleteApp,
   onOpenMyApp,
   onOpenUserProfile,
@@ -237,16 +239,28 @@ export function MyProfileScreen({
                           ? 'На модерації'
                           : app.status}
                       </span>
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onDeleteApp(app.id);
-                        }}
-                        className="text-[#E47982] hover:bg-red-50 p-1 rounded-lg cursor-pointer"
-                        title="Видалити заявку"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                      <div className="flex items-center gap-1">
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onEditApp(app);
+                          }}
+                          className="text-[#6C53A8] hover:bg-[#EDE6F7] p-1 rounded-lg cursor-pointer"
+                          title="Редагувати заявку"
+                        >
+                          <Pencil className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onDeleteApp(app.id);
+                          }}
+                          className="text-[#E47982] hover:bg-red-50 p-1 rounded-lg cursor-pointer"
+                          title="Видалити заявку"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>

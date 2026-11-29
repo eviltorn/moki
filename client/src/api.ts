@@ -82,6 +82,22 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+  updateApp: (
+    id: number,
+    payload: {
+      title: string;
+      description: string;
+      tags: string[];
+      artworks: string[];
+      is_ai?: boolean;
+      rate_amount?: string;
+      rate_currency?: 'UAH' | 'USD' | 'EUR';
+    }
+  ) =>
+    request<{ application: Application }>(`/applications/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
   deleteApp: (id: number) => request<{ ok: boolean }>(`/applications/${id}`, { method: 'DELETE' }),
 
   getFavorites: () => request<{ applications: Application[] }>('/favorites'),

@@ -511,6 +511,67 @@ export function createApiRoutes(): Hono<Env> {
     return c.json({ application: enrichApps([row], user.id)[0], sent_to_moderation: status === 'pending' }, 201);
   });
 
+  api.put('/applications/:id', async (c) => {
+    const user = c.get('user');
+    const id = Number(c.req.param('id'));
+    const existing = db.prepare('SELECT * FROM applications WHERE id = ?').get(id) as
+      | Record<string, unknown>
+      | undefined;
+    if (!existing) return c.json({ error: 'Заявку не знайдено' }, 404);
+    if (Number(existing.user_id) !== user.id && !user.is_admin) {
+      return c.json({ error: 'Немає прав' }, 403);
+    }
+
+    const body = await c.req.json();
+    const title = String(body.title ?? existing.title).trim().slice(0, 120);
+    const description = String(body.description ?? existing.description).trim().slice(0, 1000);
+    if (!title || !description) {
+      return c.json({ error: 'Заповніть заголовок і опис заявки' }, 400);
+    }
+    if (containsLinksOrMentions(title) || containsLinksOrMentions(description)) {
+      return c.json(
+        { error: 'Посилання та @згадки заборонені в анкетах. Обмінятися Telegram можна в чаті після метчу.' },
+        400
+      );
+    }
+
+    const tags = Array.isArray(body.tags)
+      ? body.tags.map((t: unknown) => String(t).trim().slice(0, 32)).filter(Boolean).slice(0, 15)
+      : JSON.parse(String(existing.tags || '[]'));
+    const tagCheck = validateCustomTags(tags);
+    if (!tagCheck.ok) {
+      return c.json({ error: `Тег "${tagCheck.badTag}" містить неприпустиму лексику` }, 400);
+    }
+
+    const artworks =
+      Array.isArray(body.artworks) && body.artworks.length > 0
+        ? body.artworks.map(String).slice(0, 9)
+        : [user.cover_url || '/uploads/covers/cover_3.png'];
+
+    const isAi = typeof body.is_ai === 'boolean' ? (body.is_ai ? 1 : 0) : Number(existing.is_ai ?? 0);
+    const rateAmount =
+      typeof body.rate_amount === 'string' ? body.rate_amount.trim().slice(0, 40) : String(existing.rate_amount ?? '');
+    const rateCurrency = ['UAH', 'USD', 'EUR'].includes(String(body.rate_currency))
+      ? String(body.rate_currency)
+      : String(existing.rate_currency ?? 'UAH');
+    const tagRating = detectAgeRatingFromTags(tags);
+    const ageRating =
+      body.age_rating === '18+' || tagRating === '18+'
+        ? '18+'
+        : body.age_rating === '16+' || tagRating === '16+'
+        ? '16+'
+        : 'all';
+
+    db.prepare(
+      `UPDATE applications
+       SET title = ?, description = ?, tags = ?, artworks = ?, is_ai = ?, age_rating = ?, rate_amount = ?, rate_currency = ?
+       WHERE id = ?`
+    ).run(title, description, JSON.stringify(tags), JSON.stringify(artworks), isAi, ageRating, rateAmount, rateCurrency, id);
+
+    const updated = db.prepare('SELECT * FROM applications WHERE id = ?').get(id) as Record<string, unknown>;
+    return c.json({ application: enrichApps([updated], user.id)[0] });
+  });
+
   api.delete('/applications/:id', (c) => {
     const user = c.get('user');
     const id = Number(c.req.param('id'));

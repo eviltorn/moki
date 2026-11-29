@@ -2,10 +2,11 @@ import { useState } from 'react';
 import { ArrowLeft, Bot, Compass, ImagePlus, Megaphone, Palette, ShieldAlert, Sparkles, Trash2, Users } from 'lucide-react';
 import { api } from '../api';
 import { CATEGORY_META } from '../constants';
-import type { AppCategory } from '../types';
+import type { AppCategory, Application } from '../types';
 import { TagSelector } from './TagSelector';
 
 interface Props {
+  editingApp?: Application;
   onCreated: (sentToModeration: boolean) => void;
   onCancel: () => void;
 }
@@ -18,16 +19,16 @@ const CATEGORY_ICONS: Record<AppCategory, React.ReactNode> = {
   showcase: <Megaphone className="w-7 h-7 text-[#E83A65]" />,
 };
 
-export function CreateAppScreen({ onCreated, onCancel }: Props) {
-  const [category, setCategory] = useState<AppCategory | null>(null);
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [tags, setTags] = useState<string[]>(['2D', 'Digital Art']);
-  const [artworks, setArtworks] = useState<string[]>([]);
-  const [rateAmount, setRateAmount] = useState('');
-  const [rateCurrency, setRateCurrency] = useState<'UAH' | 'USD' | 'EUR'>('UAH');
-  const [isAi, setIsAi] = useState(false);
-  const [aiDetectedReason, setAiDetectedReason] = useState('');
+export function CreateAppScreen({ editingApp, onCreated, onCancel }: Props) {
+  const [category, setCategory] = useState<AppCategory | null>(editingApp?.category ?? null);
+  const [title, setTitle] = useState(editingApp?.title ?? '');
+  const [description, setDescription] = useState(editingApp?.description ?? '');
+  const [tags, setTags] = useState<string[]>(editingApp?.tags ?? ['2D', 'Digital Art']);
+  const [artworks, setArtworks] = useState<string[]>(editingApp?.artworks ?? []);
+  const [rateAmount, setRateAmount] = useState(editingApp?.rate_amount ?? '');
+  const [rateCurrency, setRateCurrency] = useState<'UAH' | 'USD' | 'EUR'>(editingApp?.rate_currency ?? 'UAH');
+  const [isAi, setIsAi] = useState(editingApp?.is_ai ?? false);
+  const [aiDetectedReason, setAiDetectedReason] = useState(editingApp?.ai_detected_reason ?? '');
   const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -66,18 +67,31 @@ export function CreateAppScreen({ onCreated, onCancel }: Props) {
     setSubmitting(true);
     setError('');
     try {
-      const res = await api.createApp({
-        category,
-        title: title.trim(),
-        description: description.trim(),
-        tags,
-        artworks,
-        is_ai: isAi,
-        ai_detected_reason: aiDetectedReason,
-        rate_amount: category === 'showcase' ? rateAmount.trim() : '',
-        rate_currency: rateCurrency,
-      });
-      onCreated(Boolean(res.sent_to_moderation));
+      if (editingApp) {
+        await api.updateApp(editingApp.id, {
+          title: title.trim(),
+          description: description.trim(),
+          tags,
+          artworks,
+          is_ai: isAi,
+          rate_amount: category === 'showcase' ? rateAmount.trim() : '',
+          rate_currency: rateCurrency,
+        });
+        onCreated(false);
+      } else {
+        const res = await api.createApp({
+          category,
+          title: title.trim(),
+          description: description.trim(),
+          tags,
+          artworks,
+          is_ai: isAi,
+          ai_detected_reason: aiDetectedReason,
+          rate_amount: category === 'showcase' ? rateAmount.trim() : '',
+          rate_currency: rateCurrency,
+        });
+        onCreated(Boolean(res.sent_to_moderation));
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не вдалося створити заявку');
     } finally {
@@ -122,11 +136,16 @@ export function CreateAppScreen({ onCreated, onCancel }: Props) {
   return (
     <div className="flex flex-col h-full bg-[#FBF7F2]">
       <div className="px-4 py-3.5 border-b border-[#EAE1D7] flex items-center gap-3">
-        <button onClick={() => setCategory(null)} className="p-1.5 rounded-full hover:bg-[#EDE6F7] cursor-pointer">
+        <button
+          onClick={() => (editingApp ? onCancel() : setCategory(null))}
+          className="p-1.5 rounded-full hover:bg-[#EDE6F7] cursor-pointer"
+        >
           <ArrowLeft className="w-5 h-5 text-[#2B243A]" />
         </button>
         <div>
-          <h1 className="text-base font-extrabold text-[#2B243A]">Нова заявка</h1>
+          <h1 className="text-base font-extrabold text-[#2B243A]">
+            {editingApp ? 'Редагувати заявку' : 'Нова заявка'}
+          </h1>
           <p className="text-xs font-bold text-[#6C53A8]">{CATEGORY_META[category].label}</p>
         </div>
       </div>
@@ -272,7 +291,7 @@ export function CreateAppScreen({ onCreated, onCancel }: Props) {
           disabled={submitting || uploading}
           className="w-full py-3.5 rounded-2xl bg-[#6C53A8] hover:bg-[#5B4394] text-white font-extrabold text-sm shadow-md active:scale-[0.98] transition cursor-pointer disabled:opacity-50"
         >
-          {submitting ? 'Публікація...' : 'Опублікувати заявку'}
+          {submitting ? 'Збереження...' : editingApp ? 'Зберегти зміни' : 'Опублікувати заявку'}
         </button>
       </div>
     </div>

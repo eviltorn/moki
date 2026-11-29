@@ -48,6 +48,7 @@ export function App() {
   const [filters, setFilters] = useState<FilterState>(DEFAULT_FILTERS);
 
   const [selectedApp, setSelectedApp] = useState<Application | null>(null);
+  const [editingApp, setEditingApp] = useState<Application | null>(null);
   const [respondTarget, setRespondTarget] = useState<Application | null>(null);
   const [activeChat, setActiveChat] = useState<AppResponse | null>(null);
   const [showFilters, setShowFilters] = useState(false);
@@ -216,15 +217,17 @@ export function App() {
 
   const handleSendResponse = async (message: string, kind: 'like' | 'response') => {
     if (!respondTarget) return;
+    const targetId = respondTarget.id;
     try {
-      await api.sendResponse(respondTarget.id, message, kind);
+      await api.sendResponse(targetId, message, kind);
       hapticSuccess();
-      setFeed((prev) => prev.filter((a) => a.id !== respondTarget.id));
       setRespondTarget(null);
       setSelectedApp(null);
+      setFeed((prev) => prev.filter((a) => a.id !== targetId));
       registerSwipe();
       showToast(kind === 'like' ? '❤️ Лайк надіслано!' : '💜 Відгук надіслано! Повідомимо про метч.');
-      refreshAll();
+      refreshNotifications();
+      api.getContacts().then((d) => setContacts(d.contacts)).catch(() => {});
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Помилка відгуку');
       setRespondTarget(null);
@@ -354,6 +357,7 @@ export function App() {
                   myApps={myApps}
                   contacts={contacts}
                   onUpdateProfile={handleUpdateProfile}
+                  onEditApp={(app) => setEditingApp(app)}
                   onDeleteApp={handleDeleteApp}
                   onOpenMyApp={(app) => setSelectedApp(app)}
                   onOpenUserProfile={handleOpenUserProfile}
@@ -482,6 +486,21 @@ export function App() {
                   onShare={handleShareInvite}
                   onClose={() => setShowInvite(false)}
                 />
+              )}
+
+              {editingApp && (
+                <div className="absolute inset-0 z-50 bg-[#FBF7F2]">
+                  <CreateAppScreen
+                    editingApp={editingApp}
+                    onCancel={() => setEditingApp(null)}
+                    onCreated={() => {
+                      hapticSuccess();
+                      setEditingApp(null);
+                      showToast('✨ Заявку оновлено!');
+                      refreshAll();
+                    }}
+                  />
+                </div>
               )}
 
               {activeChat && (

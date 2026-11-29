@@ -123,26 +123,13 @@ export function FeedScreen({
       {/* Main Card Deck Area */}
       <div className="flex-1 flex flex-col justify-between px-4 pt-3 pb-3 overflow-hidden">
         <div className="relative flex-1 min-h-0 flex items-center justify-center">
-          {/* Background peeking next card (Tinder stack depth effect) */}
+          {/* Subtle static deck backing when there are 2+ cards (never shows fake gray bars) */}
           {nextCard && (
-            <div
-              key={`bg-${nextCard.id}`}
-              className="absolute inset-0 max-h-[540px] my-auto bg-white rounded-[26px] border border-[#E8DFD3] shadow-sm overflow-hidden scale-[0.94] translate-y-3 opacity-80 pointer-events-none"
-            >
-              <img
-                src={nextCard.artworks[0] || '/uploads/covers/cover_3.png'}
-                alt=""
-                className="w-full h-2/3 object-cover"
-              />
-              <div className="p-4 bg-[#FBF7F2]">
-                <div className="h-5 w-32 bg-[#EAE1D7] rounded-lg" />
-                <div className="h-3 w-48 bg-[#EFE7DC] rounded-lg mt-2" />
-              </div>
-            </div>
+            <div className="absolute inset-0 max-h-[540px] my-auto bg-white/60 rounded-[26px] border border-[#E8DFD3] scale-[0.95] translate-y-2.5 pointer-events-none" />
           )}
 
           {/* Active Top Swipeable Leaf Card */}
-          <AnimatePresence custom={flyDirection}>
+          <AnimatePresence initial={false} custom={flyDirection}>
             {current ? (
               <SwipeableLeafCard
                 key={current.id}
@@ -287,16 +274,16 @@ function SwipeableLeafCard({
       dragConstraints={{ left: 0, right: 0 }}
       dragElastic={0.92}
       onDragEnd={handleDragEnd}
-      initial={{ scale: 0.94, y: 12, opacity: 0.85 }}
-      animate={{ scale: 1, y: 0, opacity: 1 }}
+      initial={{ scale: 0.96, y: 8, opacity: 0 }}
+      animate={{ scale: 1, x: 0, y: 0, rotate: 0, opacity: 1 }}
       exit={{
-        x: flyDirection === 'right' ? 460 : -460,
-        y: 40,
-        rotate: flyDirection === 'right' ? 24 : -24,
+        x: flyDirection === 'right' ? 420 : -420,
+        y: 30,
+        rotate: flyDirection === 'right' ? 20 : -20,
         opacity: 0,
-        transition: { duration: 0.34, ease: [0.22, 1, 0.36, 1] },
+        transition: { duration: 0.26, ease: [0.22, 1, 0.36, 1] },
       }}
-      transition={{ type: 'spring', stiffness: 300, damping: 24 }}
+      transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
       className="absolute inset-0 m-auto w-full h-full max-h-[540px] bg-white rounded-[26px] shadow-[0_12px_32px_rgba(43,36,58,0.14)] border border-[#E8DFD3] overflow-hidden flex flex-col cursor-grab active:cursor-grabbing z-10"
     >
       {/* Dynamic Tinder Stamps while dragging */}
