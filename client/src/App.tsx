@@ -101,6 +101,26 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Refresh data when switching tabs, returning from background, or every 15s
+  useEffect(() => {
+    if (showOnboarding) return;
+    refreshAll();
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        refreshAll();
+      }
+    }, 15000);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') refreshAll();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, showOnboarding]);
+
   const activeFiltersCount =
     filters.categories.length +
     filters.tags.length +
