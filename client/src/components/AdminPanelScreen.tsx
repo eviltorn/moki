@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -317,7 +317,7 @@ export function AdminPanelScreen({ currentUser, onClose }: Props) {
                   className="flex items-center gap-2.5 min-w-0 text-left flex-1 cursor-pointer"
                 >
                   <img
-                    src={u.avatar_url || '/uploads/seed/artist_male.jpg'}
+                    src={u.avatar_url || '/artlink_logo.svg'}
                     alt=""
                     className="w-10 h-10 rounded-full object-cover shrink-0"
                   />

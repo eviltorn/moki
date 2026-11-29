@@ -1,4 +1,4 @@
-import { useState } from 'react';
+﻿import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Heart, X } from 'lucide-react';
 import type { Application } from '../types';
@@ -23,7 +23,7 @@ export function RespondModal({ application, onClose, onSubmit }: Props) {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <img
-              src={application.author?.avatar_url || '/uploads/seed/artist_mira.jpg'}
+              src={application.author?.avatar_url || '/artlink_logo.svg'}
               alt=""
               className="w-10 h-10 rounded-full object-cover"
             />

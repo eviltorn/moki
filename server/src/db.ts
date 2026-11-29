@@ -284,201 +284,51 @@ export function enrichResponse(row: Record<string, unknown>): AppResponse {
 }
 
 export function seedDatabase(): void {
+  const existingRules = db.prepare("SELECT key FROM settings WHERE key = 'rules'").get();
+  if (!existingRules) {
+    setSetting(
+      'rules',
+      [
+        '1. Поважай інших митців: жодного хейту, токсичності чи спаму.',
+        '2. Публікуй лише власні роботи (або вказуй авторство при колабах). AI-генерації без позначки заборонені.',
+        '3. MOKI - простір для творчих знайомств, дружби, колаборацій і команд, а не дейтингу.',
+        '4. NSFW-контент заборонений у відкритих картках анкет.',
+        '5. За порушення правил анкета видаляється, а акаунт може бути заблокований.',
+      ].join('\n')
+    );
+    setSetting('premoderation', 'false');
+  }
+
+  const devMode = (process.env.DEV_MODE ?? 'true').toLowerCase() === 'true';
+
+  // In production (DEV_MODE=false), remove any leftover demo accounts so only real artists appear
+  if (!devMode) {
+    db.exec("DELETE FROM users WHERE telegram_id IN ('100001', '100002', '100003', '100004', '100005')");
+    return;
+  }
+
   const countRow = db.prepare('SELECT COUNT(*) as c FROM users').get() as { c: number };
   if (countRow.c > 0) return;
 
-  setSetting(
-    'rules',
-    [
-      '1. Поважай інших митців: жодного хейту, токсичності чи спаму.',
-      '2. Публікуй лише власні роботи (або вказуй авторство при колабах). AI-генерації без позначки заборонені.',
-      '3. MOKI - простір для творчих знайомств, дружби, колаборацій і команд, а не дейтингу.',
-      '4. NSFW-контент заборонений у відкритих картках анкет.',
-      '5. За порушення правил анкета видаляється, а акаунт може бути заблокований.',
-    ].join('\n')
-  );
-  setSetting('premoderation', 'false');
-
   const insertUser = db.prepare(`
-    INSERT INTO users (telegram_id, username, display_name, age, bio, avatar_url, cover_url, tags, experience, timezone, portfolio_url, is_online, is_admin)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO users (telegram_id, username, display_name, age, bio, avatar_url, cover_url, tags, experience, timezone, portfolio_url, is_online, is_admin, role)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
 
-  // 1. Default dev user (Admin) - Олексій (EvilTorn)
   insertUser.run(
     '100001',
-    'EvilTorn',
+    'eviltorn1',
     'Олексій (EvilTorn)',
     25,
-    'Малюю 2D-концепти, комікси та збираю команду для короткої анімації. Завжди відкритий до крутих ідей!',
-    '/uploads/seed/artist_male.jpg',
+    'Локальний профіль розробника MOKI.',
+    '/artlink_logo.svg',
     '/uploads/covers/cover_3.png',
-    JSON.stringify(['2D', 'Комікси', 'Концепт-арт', 'Анімація']),
+    JSON.stringify(['2D', 'Комікси', 'Концепт-арт']),
     'Просунутий',
     'Київ (UTC+2)',
-    'https://t.me/EvilTorn',
+    'https://t.me/eviltorn1',
     1,
-    1
-  );
-
-  // 2. Міра, 24
-  insertUser.run(
-    '100002',
-    'mira_draws',
-    'Міра',
-    24,
-    'Ілюстраторка, люблю фентезі, персонажів і затишні колаби. Відкрита до арт-трейдів та спільних проєктів! ✨',
-    '/uploads/seed/artist_mira.jpg',
-    '/uploads/covers/cover_1.png',
-    JSON.stringify(['2D', 'Digital Art', 'Скетчі', 'Дизайн персонажів', 'Фентезі', 'Комікси']),
-    'Просунутий',
-    'Київ (UTC+2)',
-    'https://t.me/mira_draws',
     1,
-    0
+    'owner'
   );
-
-  // 3. Каел, 27
-  insertUser.run(
-    '100003',
-    'kael_concept',
-    'Каел',
-    27,
-    'Концепт-художник і 3D-ентузіаст. Обожнюю темне фентезі, кіберпанк і спільні джеми.',
-    '/uploads/seed/artist_male.jpg',
-    '/uploads/covers/cover_2.png',
-    JSON.stringify(['Концепт-арт', '3D', 'Digital Art', 'Дизайн персонажів']),
-    'Профі',
-    'Львів (UTC+2)',
-    'https://t.me/kael_concept',
-    1,
-    0
-  );
-
-  // 4. Сол, 19
-  insertUser.run(
-    '100004',
-    'sol_sketches',
-    'Сол',
-    19,
-    'Малюю затишних персонажів, котів і локації для інді-ігор. Шукаю друзів по малюванню та інді-команду!',
-    '/uploads/seed/studio_cat.jpg',
-    '/uploads/covers/cover_6.png',
-    JSON.stringify(['2D', 'Скетчі', 'Ілюстрація', 'Анімація']),
-    'Середній',
-    'Київ (UTC+2)',
-    'https://t.me/sol_sketches',
-    1,
-    0
-  );
-
-  // 5. Ліра, 21
-  insertUser.run(
-    '100005',
-    'lira_comics',
-    'Ліра',
-    21,
-    'Вебтун-художниця й сценаристка. Малюю емоційні історії, люблю арт-трейди та розбори скетчів у голосових.',
-    '/uploads/seed/artist_mira.jpg',
-    '/uploads/covers/cover_5.png',
-    JSON.stringify(['Комікси', '2D', 'Ілюстрація', 'Традиційний арт']),
-    'Середній',
-    'Одеса (UTC+2)',
-    'https://t.me/lira_comics',
-    0,
-    0
-  );
-
-  const insertApp = db.prepare(`
-    INSERT INTO applications (user_id, category, title, description, tags, artworks, status)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
-  `);
-
-  // Own active app for Олексій (user 1)
-  insertApp.run(
-    1,
-    'team',
-    'Шукаю команду для короткої анімації',
-    'Збираю невелику дружну команду (лайнер, фоновик, аніматор) для 2-хвилинного фанового ролика у фентезі-сеттингу.',
-    JSON.stringify(['Анімація', '2D', 'Концепт-арт']),
-    JSON.stringify(['/uploads/seed/onboarding_hero.jpg', '/uploads/seed/artist_male.jpg']),
-    'active'
-  );
-
-  // Міра (user 2) — main card from mockup!
-  insertApp.run(
-    2,
-    'collab',
-    'Шукаю художника для спільного короткого коміксу',
-    'Ілюстраторка, люблю фентезі, персонажів і затишні колаби. Відкрита до арт-трейдів та спільних проєктів! Хочу зробити короткий 6-сторінковий комікс у теплій палітрі.',
-    JSON.stringify(['2D', 'Комікси', 'Дизайн персонажів']),
-    JSON.stringify([
-      '/uploads/seed/artist_mira.jpg',
-      '/uploads/seed/onboarding_hero.jpg',
-      '/uploads/seed/studio_cat.jpg',
-    ]),
-    'active'
-  );
-
-  // Каел (user 3)
-  insertApp.run(
-    3,
-    'team',
-    'Збираємо міні-команду на український GameJam',
-    'Потрібен 2D-художник по персонажам або UI-дизайнер. Програміст і 3D-моделлер вже є, плануємо атмосферну гру у стилі нуар-фентезі.',
-    JSON.stringify(['Концепт-арт', '3D', 'Digital Art']),
-    JSON.stringify(['/uploads/seed/artist_male.jpg', '/uploads/seed/onboarding_hero.jpg']),
-    'active'
-  );
-
-  // Сол (user 4)
-  insertApp.run(
-    4,
-    'art_friend',
-    'Шукаю арт-друга для спільних скетч-вечорів',
-    'Люблю малювати котів, затишні кімнати й своїх ОС. Хочеться знайти людину, з якою можна ділитися WIP-ами, мотивувати одне одного і робити трейди.',
-    JSON.stringify(['Скетчі', 'Ілюстрація', '2D']),
-    JSON.stringify(['/uploads/seed/studio_cat.jpg', '/uploads/seed/onboarding_hero.jpg']),
-    'active'
-  );
-
-  // Ліра (user 5)
-  insertApp.run(
-    5,
-    'join_project',
-    'Приєднаюся до комікс- або інді-проєкту як лайнер',
-    'Маю досвід у вебтунах, швидко роблю розкадровку та чистий лайн. Готова долучитися до цікавої некомерційної або комерційної історії.',
-    JSON.stringify(['Комікси', 'Ілюстрація', 'Традиційний арт']),
-    JSON.stringify(['/uploads/seed/onboarding_hero.jpg', '/uploads/seed/artist_mira.jpg']),
-    'active'
-  );
-
-  // Pending application for Admin Panel demo
-  insertApp.run(
-    4,
-    'collab',
-    'Арт-трейд по ваших ОС (тепла палітра)',
-    'Хочу попрактикувати портрети! Намалюю вашого персонажа по плечі у своєму стилі в обмін на арт мого котика.',
-    JSON.stringify(['Digital Art', 'Скетчі', 'Дизайн персонажів']),
-    JSON.stringify(['/uploads/seed/studio_cat.jpg']),
-    'pending'
-  );
-
-  // Incoming responses for Олексій (user 1) — matching the mockup!
-  const insertResp = db.prepare(`
-    INSERT INTO responses (application_id, from_user_id, to_user_id, message, status)
-    VALUES (?, ?, ?, ?, ?)
-  `);
-  insertResp.run(1, 3, 1, 'Привіт! Дуже подобається твоя ідея з анімацією, можу допомогти з фонами.', 'pending');
-  insertResp.run(1, 5, 1, 'Можемо обговорити колабу? Маю досвід з розкадровками!', 'pending');
-  insertResp.run(1, 4, 1, 'Я теж шукаю команду для інді-анімації, глянь мій профіль ✨', 'pending');
-
-  // One sample open report for Admin Panel demo
-  db.prepare('INSERT INTO reports (reporter_id, application_id, reason) VALUES (?, ?, ?)').run(
-    2,
-    5,
-    'Перевірте, будь ласка, теги заявки (демо-скарга для адмін-панелі)'
-  );
-
-  addModerationLog(1, 'Олексій (EvilTorn)', 'Схвалено анкету', 'Міра - "Шукаю художника для спільного короткого коміксу"');
 }

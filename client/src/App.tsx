@@ -264,6 +264,8 @@ export function App() {
                   onRespond={(app) => setRespondTarget(app)}
                   onResetSkips={handleResetSkips}
                   onGoMyProfile={() => setTab('profile')}
+                  onCreateApp={() => setTab('create')}
+                  onShareInvite={handleShareInvite}
                 />
               )}
 

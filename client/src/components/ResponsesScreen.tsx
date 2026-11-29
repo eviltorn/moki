@@ -1,4 +1,4 @@
-import { useState } from 'react';
+﻿import { useState } from 'react';
 import { Check, MessageCircle, User as UserIcon, X } from 'lucide-react';
 import { openTelegramChat } from '../telegram';
 import type { AppResponse } from '../types';
@@ -75,7 +75,7 @@ export function ResponsesScreen({ incoming, outgoing, onDecision, onOpenUserProf
                     title="Переглянути профіль"
                   >
                     <img
-                      src={peer?.avatar_url || '/uploads/seed/artist_male.jpg'}
+                      src={peer?.avatar_url || '/artlink_logo.svg'}
                       alt={peer?.display_name}
                       className="w-12 h-12 rounded-full object-cover border border-[#E6DDD2]"
                     />

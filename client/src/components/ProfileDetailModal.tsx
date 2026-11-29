@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import { AnimatePresence, motion, type PanInfo } from 'framer-motion';
 import { ArrowLeft, Bot, ChevronLeft, ChevronRight, Eye, Flag, Star, X } from 'lucide-react';
 import { CATEGORY_META, GENDER_OPTIONS } from '../constants';
@@ -108,7 +108,7 @@ export function ProfileDetailModal({
           <div className="flex items-end gap-3 -mt-9">
             <div className="w-20 h-20 rounded-full border-4 border-[#FBF7F2] overflow-hidden shadow-md bg-[#2B243A] shrink-0 relative z-10">
               <img
-                src={author?.avatar_url || '/uploads/seed/artist_mira.jpg'}
+                src={author?.avatar_url || '/artlink_logo.svg'}
                 alt={author?.display_name}
                 className="w-full h-full object-cover"
               />

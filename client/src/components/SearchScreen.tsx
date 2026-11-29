@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import { Search, SlidersHorizontal } from 'lucide-react';
 import { api } from '../api';
 import { ALL_TAGS, CATEGORY_META } from '../constants';
@@ -145,7 +145,7 @@ export function SearchScreen({ onSelectApp, onOpenFilters }: Props) {
                 >
                   <div className="relative aspect-square rounded-2xl overflow-hidden bg-[#2B243A] border border-[#E6DDD2] shadow-sm">
                     <img
-                      src={app.artworks[0] || app.author?.avatar_url || '/uploads/seed/artist_mira.jpg'}
+                      src={app.artworks[0] || app.author?.avatar_url || '/artlink_logo.svg'}
                       alt={app.author?.display_name}
                       className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
                     />

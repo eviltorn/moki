@@ -1,4 +1,4 @@
-import { useState } from 'react';
+﻿import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { ImagePlus, MessageSquareHeart, Moon, Share2, Sparkles, Sun, X } from 'lucide-react';
 import { api } from '../api';
@@ -137,7 +137,7 @@ export function SettingsModal({
             <div className="px-3.5 py-2.5 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <img
-                  src={user.avatar_url || '/uploads/seed/artist_male.jpg'}
+                  src={user.avatar_url || '/artlink_logo.svg'}
                   alt=""
                   className="w-11 h-11 rounded-full object-cover border-2 border-[#D7BFE8]"
                 />

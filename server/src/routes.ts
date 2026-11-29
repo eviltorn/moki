@@ -57,7 +57,7 @@ export function createApiRoutes(): Hono<Env> {
               tgId,
               tgUser.username ?? '',
               displayName,
-              tgUser.photo_url ?? '/uploads/seed/artist_male.jpg',
+              tgUser.photo_url ?? '/artlink_logo.svg',
               '/uploads/covers/cover_3.png',
               isOwner ? 1 : 0,
               isOwner ? 'owner' : 'user'
@@ -332,7 +332,7 @@ export function createApiRoutes(): Hono<Env> {
     const artworks =
       Array.isArray(body.artworks) && body.artworks.length > 0
         ? body.artworks.map(String).slice(0, 5)
-        : [user.avatar_url || '/uploads/seed/onboarding_hero.jpg'];
+        : [user.cover_url || '/uploads/covers/cover_3.png'];
 
     if (!title || !description) {
       return c.json({ error: 'Заповніть заголовок і опис заявки' }, 400);

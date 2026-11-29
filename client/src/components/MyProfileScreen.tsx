@@ -1,4 +1,4 @@
-import { useState } from 'react';
+﻿import { useState } from 'react';
 import { Ban, BookOpen, MessageSquarePlus, Pencil, Settings, Shield, Star, Trash2, X } from 'lucide-react';
 import { CATEGORY_META, EXPERIENCE_LEVELS, GENDER_OPTIONS } from '../constants';
 import type { Application, ContactItem, GenderOption, MePayload, User } from '../types';
@@ -115,7 +115,7 @@ export function MyProfileScreen({
         {/* User Summary */}
         <div className="flex items-center gap-3.5 mt-2">
           <img
-            src={me.user.avatar_url || '/uploads/seed/artist_male.jpg'}
+            src={me.user.avatar_url || '/artlink_logo.svg'}
             alt={me.user.display_name}
             className="w-20 h-20 rounded-full object-cover border-3 border-[#D7BFE8] shadow-sm shrink-0"
           />
@@ -198,7 +198,7 @@ export function MyProfileScreen({
                   className="bg-white rounded-2xl p-3 border border-[#EAE1D7] hover:border-[#6C53A8]/50 flex gap-3 items-center cursor-pointer transition"
                 >
                   <img
-                    src={app.artworks[0] || '/uploads/seed/onboarding_hero.jpg'}
+                    src={app.artworks[0] || '/uploads/covers/cover_3.png'}
                     alt={app.title}
                     className="w-16 h-16 rounded-xl object-cover shrink-0"
                   />
@@ -307,7 +307,7 @@ export function MyProfileScreen({
                       className="flex items-center gap-3 flex-1 min-w-0 text-left cursor-pointer"
                     >
                       <img
-                        src={c.user.avatar_url || '/uploads/seed/artist_mira.jpg'}
+                        src={c.user.avatar_url || '/artlink_logo.svg'}
                         alt={c.user.display_name}
                         className="w-12 h-12 rounded-full object-cover shrink-0 border border-[#E6DDD2]"
                       />
