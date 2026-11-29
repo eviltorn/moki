@@ -125,6 +125,14 @@ db.exec(`
     screenshots TEXT NOT NULL DEFAULT '[]',
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
+
+  CREATE TABLE IF NOT EXISTS chat_messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    response_id INTEGER NOT NULL REFERENCES responses(id) ON DELETE CASCADE,
+    sender_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    text TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
 `);
 
 // Safe incremental migrations for existing databases
@@ -144,6 +152,9 @@ ensureColumn('applications', 'age_rating', "TEXT NOT NULL DEFAULT 'all'");
 ensureColumn('applications', 'rate_amount', "TEXT NOT NULL DEFAULT ''");
 ensureColumn('applications', 'rate_currency', "TEXT NOT NULL DEFAULT 'UAH'");
 ensureColumn('feedback', 'is_read', 'INTEGER NOT NULL DEFAULT 0');
+ensureColumn('responses', 'kind', "TEXT NOT NULL DEFAULT 'response'");
+ensureColumn('responses', 'from_shared_tg', 'INTEGER NOT NULL DEFAULT 0');
+ensureColumn('responses', 'to_shared_tg', 'INTEGER NOT NULL DEFAULT 0');
 
 // Promote existing is_admin=1 users to owner if role is still default
 db.exec("UPDATE users SET role = 'owner' WHERE is_admin = 1 AND role = 'user'");
@@ -269,9 +280,26 @@ export function getOpenReports(): Report[] {
   }));
 }
 
-export function enrichResponse(row: Record<string, unknown>): AppResponse {
-  const fromUser = getUserById(Number(row.from_user_id)) ?? undefined;
-  const toUser = getUserById(Number(row.to_user_id)) ?? undefined;
+export function enrichResponse(row: Record<string, unknown>, viewerUserId?: number): AppResponse {
+  const fromUserRaw = getUserById(Number(row.from_user_id)) ?? undefined;
+  const toUserRaw = getUserById(Number(row.to_user_id)) ?? undefined;
+  const fromShared = Boolean(row.from_shared_tg);
+  const toShared = Boolean(row.to_shared_tg);
+
+  // Protect Telegram @username until that user explicitly shares it in chat
+  const fromUser = fromUserRaw
+    ? {
+        ...fromUserRaw,
+        username: viewerUserId === fromUserRaw.id || fromShared ? fromUserRaw.username : '',
+      }
+    : undefined;
+  const toUser = toUserRaw
+    ? {
+        ...toUserRaw,
+        username: viewerUserId === toUserRaw.id || toShared ? toUserRaw.username : '',
+      }
+    : undefined;
+
   const appRow = db.prepare('SELECT * FROM applications WHERE id = ?').get(Number(row.application_id)) as
     | Record<string, unknown>
     | undefined;
@@ -280,8 +308,11 @@ export function enrichResponse(row: Record<string, unknown>): AppResponse {
     application_id: Number(row.application_id),
     from_user_id: Number(row.from_user_id),
     to_user_id: Number(row.to_user_id),
+    kind: row.kind === 'like' ? 'like' : 'response',
     message: String(row.message ?? ''),
     status: row.status as AppResponse['status'],
+    from_shared_tg: fromShared,
+    to_shared_tg: toShared,
     created_at: String(row.created_at ?? ''),
     from_user: fromUser,
     to_user: toUser,

@@ -28,6 +28,7 @@ export function FiltersModal({ initial, onClose, onApply }: Props) {
       experience: 'Будь-який',
       timezone: 'Будь-який',
       gender: 'all',
+      ageRange: 'all',
       activeOnly: false,
       hideAi: false,
       showNsfw: false,
@@ -97,6 +98,20 @@ export function FiltersModal({ initial, onClose, onApply }: Props) {
         {/* Extra */}
         <div className="space-y-3">
           <h3 className="text-sm font-extrabold text-[#2B243A]">Додатково</h3>
+
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-sm font-semibold text-[#3B3250]">Вік митця</span>
+            <select
+              value={state.ageRange}
+              onChange={(e) => setState((s) => ({ ...s, ageRange: e.target.value as FilterState['ageRange'] }))}
+              className="rounded-xl bg-white border border-[#E4DAD0] px-3 py-1.5 text-sm font-semibold text-[#2B243A] focus:outline-none focus:border-[#6C53A8]"
+            >
+              <option value="all">Будь-який</option>
+              <option value="13-17">13-17 років</option>
+              <option value="18+">18+ років</option>
+              <option value="21+">21+ років</option>
+            </select>
+          </div>
 
           <div className="flex items-center justify-between gap-3">
             <span className="text-sm font-semibold text-[#3B3250]">Стать / займенники</span>

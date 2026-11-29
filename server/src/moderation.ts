@@ -72,6 +72,18 @@ export function validateCustomTags(tags: string[]): { ok: boolean; badTag?: stri
   return { ok: true };
 }
 
+const LINK_OR_MENTION_REGEX =
+  /(https?:\/\/|www\.|t\.me\/|telegram\.me\/|@[a-zA-Z0-9_]{3,}|\b[a-zA-Z0-9-]+\.(com|net|org|ua|me|gg|io|tv|xyz|ru|info|art|store|shop|site)\b)/i;
+
+/**
+ * Blocks external links, URLs, and @mentions in bios, titles, and application descriptions
+ * to prevent spam / unsolicited TG channel promotion.
+ */
+export function containsLinksOrMentions(text: string): boolean {
+  if (!text) return false;
+  return LINK_OR_MENTION_REGEX.test(text);
+}
+
 export interface ImageInspectionResult {
   is_ai_suspected: boolean;
   ai_reason: string;

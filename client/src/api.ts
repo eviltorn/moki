@@ -1,5 +1,14 @@
 import { getTelegramInitData } from './telegram';
-import type { AdminOverview, Application, AppResponse, ContactItem, FilterState, MePayload, User } from './types';
+import type {
+  AdminOverview,
+  Application,
+  AppResponse,
+  ChatMessage,
+  ContactItem,
+  FilterState,
+  MePayload,
+  User,
+} from './types';
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const headers: Record<string, string> = {
@@ -33,6 +42,14 @@ export const api = {
     if (filters.activeOnly) params.set('active_only', 'true');
     if (filters.hideAi) params.set('hide_ai', 'true');
     if (filters.showNsfw) params.set('show_nsfw', 'true');
+    if (filters.ageRange === '13-17') {
+      params.set('age_min', '13');
+      params.set('age_max', '17');
+    } else if (filters.ageRange === '18+') {
+      params.set('age_min', '18');
+    } else if (filters.ageRange === '21+') {
+      params.set('age_min', '21');
+    }
     const qs = params.toString();
     return request<{ applications: Application[] }>(`/feed${qs ? `?${qs}` : ''}`);
   },
@@ -71,16 +88,27 @@ export const api = {
     request<{ is_favorited: boolean }>(`/favorites/${appId}/toggle`, { method: 'POST' }),
 
   getResponses: () => request<{ incoming: AppResponse[]; outgoing: AppResponse[] }>('/responses'),
-  sendResponse: (application_id: number, message: string) =>
+  sendResponse: (application_id: number, message: string, kind: 'like' | 'response' = 'response') =>
     request<{ response: AppResponse }>('/responses', {
       method: 'POST',
-      body: JSON.stringify({ application_id, message }),
+      body: JSON.stringify({ application_id, message, kind }),
     }),
   updateResponse: (id: number, status: 'accepted' | 'rejected') =>
     request<{ response: AppResponse }>(`/responses/${id}`, {
       method: 'PATCH',
       body: JSON.stringify({ status }),
     }),
+
+  // Minor In-App Chat
+  getChatMessages: (responseId: number) =>
+    request<{ response: AppResponse; messages: ChatMessage[] }>(`/chats/${responseId}/messages`),
+  sendChatMessage: (responseId: number, text: string) =>
+    request<{ message: ChatMessage }>(`/chats/${responseId}/messages`, {
+      method: 'POST',
+      body: JSON.stringify({ text }),
+    }),
+  shareTelegramInChat: (responseId: number) =>
+    request<{ response: AppResponse }>(`/chats/${responseId}/share-telegram`, { method: 'POST' }),
 
   reportApp: (application_id: number, reason: string) =>
     request<{ ok: boolean }>('/reports', {

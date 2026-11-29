@@ -61,12 +61,23 @@ export interface AppResponse {
   application_id: number;
   from_user_id: number;
   to_user_id: number;
+  kind: 'like' | 'response';
   message: string;
   status: ResponseStatus;
+  from_shared_tg: boolean;
+  to_shared_tg: boolean;
   created_at: string;
   from_user?: User;
   to_user?: User;
   application?: Application;
+}
+
+export interface ChatMessage {
+  id: number;
+  response_id: number;
+  sender_id: number;
+  text: string;
+  created_at: string;
 }
 
 export interface MePayload {
@@ -86,6 +97,7 @@ export interface FilterState {
   experience: string;
   timezone: string;
   gender: 'all' | GenderOption;
+  ageRange: 'all' | '13-17' | '18+' | '21+';
   activeOnly: boolean;
   hideAi: boolean;
   showNsfw: boolean;
@@ -128,6 +140,16 @@ export interface AdminOverview {
     is_read: boolean;
     created_at: string;
   }[];
+  analytics: {
+    total_users: number;
+    users_with_apps: number;
+    users_without_apps: number;
+    active_apps: number;
+    total_responses: number;
+    total_likes: number;
+    total_matches: number;
+    total_messages: number;
+  };
   rules: string;
   premoderation: boolean;
 }

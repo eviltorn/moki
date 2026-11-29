@@ -16,7 +16,12 @@ import {
 import { verifyTelegramInitData } from './auth.js';
 import { storage } from './storage.js';
 import { notifyUser } from './bot.js';
-import { detectAgeRatingFromTags, inspectImageBuffer, validateCustomTags } from './moderation.js';
+import {
+  containsLinksOrMentions,
+  detectAgeRatingFromTags,
+  inspectImageBuffer,
+  validateCustomTags,
+} from './moderation.js';
 import { rateLimit } from './rateLimit.js';
 import type { Application, User } from './types.js';
 
@@ -185,6 +190,12 @@ export function createApiRoutes(): Hono<Env> {
     const gender = typeof body.gender === 'string' ? body.gender : user.gender;
     const showNsfw = typeof body.show_nsfw === 'boolean' ? (body.show_nsfw ? 1 : 0) : user.show_nsfw ? 1 : 0;
     const bio = typeof body.bio === 'string' ? body.bio.trim().slice(0, 500) : user.bio;
+    if (containsLinksOrMentions(displayName) || containsLinksOrMentions(bio)) {
+      return c.json(
+        { error: 'Посилання та @згадки заборонені в профілі. Поділитися контактом можна у внутрішньому чаті після метчу.' },
+        400
+      );
+    }
     const tags = Array.isArray(body.tags)
       ? body.tags.map((t: unknown) => String(t).trim().slice(0, 32)).filter(Boolean).slice(0, 9)
       : user.tags;
@@ -235,6 +246,8 @@ export function createApiRoutes(): Hono<Env> {
     const activeOnly = c.req.query('active_only') === 'true';
     const hideAi = c.req.query('hide_ai') === 'true';
     const showNsfw = c.req.query('show_nsfw') === 'true' || user.show_nsfw;
+    const ageMin = Number(c.req.query('age_min') ?? '0') || 0;
+    const ageMax = Number(c.req.query('age_max') ?? '0') || 0;
 
     const rows = db
       .prepare(
@@ -275,6 +288,12 @@ export function createApiRoutes(): Hono<Env> {
     }
     if (activeOnly) {
       apps = apps.filter((a) => a.author?.is_online);
+    }
+    if (ageMin > 0) {
+      apps = apps.filter((a) => a.author?.age !== null && a.author?.age !== undefined && a.author.age >= ageMin);
+    }
+    if (ageMax > 0) {
+      apps = apps.filter((a) => a.author?.age !== null && a.author?.age !== undefined && a.author.age <= ageMax);
     }
 
     return c.json({ applications: apps });
@@ -372,8 +391,30 @@ export function createApiRoutes(): Hono<Env> {
     const body = await c.req.json();
 
     const category = String(body.category ?? 'art_friend');
+    if (category === 'showcase') {
+      const showcaseCount = (
+        db
+          .prepare(
+            "SELECT COUNT(*) as c FROM applications WHERE user_id = ? AND category = 'showcase' AND status IN ('active', 'pending')"
+          )
+          .get(user.id) as { c: number }
+      ).c;
+      if (showcaseCount >= 1) {
+        return c.json(
+          { error: 'Можна мати лише 1 активну заявку в категорії "Портфоліо / Самопрезентація".' },
+          400
+        );
+      }
+    }
+
     const title = String(body.title ?? '').trim().slice(0, 120);
     const description = String(body.description ?? '').trim().slice(0, 1000);
+    if (containsLinksOrMentions(title) || containsLinksOrMentions(description)) {
+      return c.json(
+        { error: 'Посилання та @згадки заборонені в анкетах. Обмінятися Telegram можна в чаті після метчу.' },
+        400
+      );
+    }
     const tags = Array.isArray(body.tags)
       ? body.tags.map((t: unknown) => String(t).trim().slice(0, 32)).filter(Boolean).slice(0, 9)
       : [];
@@ -491,8 +532,8 @@ export function createApiRoutes(): Hono<Env> {
       .all(user.id) as Record<string, unknown>[];
 
     return c.json({
-      incoming: incomingRows.map(enrichResponse),
-      outgoing: outgoingRows.map(enrichResponse),
+      incoming: incomingRows.map((r) => enrichResponse(r, user.id)),
+      outgoing: outgoingRows.map((r) => enrichResponse(r, user.id)),
     });
   });
 
@@ -500,7 +541,15 @@ export function createApiRoutes(): Hono<Env> {
     const user = c.get('user');
     const body = await c.req.json();
     const appId = Number(body.application_id);
+    const kind = body.kind === 'like' ? 'like' : 'response';
     const message = String(body.message ?? '').trim().slice(0, 400);
+
+    if (message && containsLinksOrMentions(message)) {
+      return c.json(
+        { error: 'Посилання та @згадки заборонені у першому відгуку. Обмінятися Telegram можна в чаті після метчу.' },
+        400
+      );
+    }
 
     const appRow = db.prepare('SELECT * FROM applications WHERE id = ?').get(appId) as Record<string, unknown> | undefined;
     if (!appRow) return c.json({ error: 'Заявку не знайдено' }, 404);
@@ -508,29 +557,30 @@ export function createApiRoutes(): Hono<Env> {
     if (toUserId === user.id) return c.json({ error: 'Не можна відгукнутися на власну заявку' }, 400);
 
     try {
+      const storedMsg = kind === 'like' ? '' : message || 'Привіт! Мені дуже сподобалася твоя анкета ✨';
       const info = db
         .prepare(
-          `INSERT INTO responses (application_id, from_user_id, to_user_id, message, status)
-           VALUES (?, ?, ?, ?, 'pending')`
+          `INSERT INTO responses (application_id, from_user_id, to_user_id, kind, message, status)
+           VALUES (?, ?, ?, ?, ?, 'pending')`
         )
-        .run(appId, user.id, toUserId, message || 'Привіт! Мені дуже сподобалася твоя анкета ✨');
+        .run(appId, user.id, toUserId, kind, storedMsg);
 
       const targetUser = getUserById(toUserId);
       if (targetUser) {
-        await notifyUser(
-          targetUser.telegram_id,
-          `💜 <b>Новий відгук у MOKI!</b>\n\n<b>${user.display_name}</b> відгукнувся(-лась) на твою заявку:\n"${String(appRow.title)}"`,
-          process.env.WEBAPP_URL
-        );
+        const pushText =
+          kind === 'like'
+            ? `❤️ <b>Новий лайк у MOKI!</b>\n\n<b>${user.display_name}</b> вподобав(-ла) твою заявку:\n"${String(appRow.title)}"`
+            : `💜 <b>Новий відгук у MOKI!</b>\n\n<b>${user.display_name}</b> відгукнувся(-лась) на твою заявку:\n"${String(appRow.title)}"`;
+        await notifyUser(targetUser.telegram_id, pushText, process.env.WEBAPP_URL);
       }
 
       const respRow = db.prepare('SELECT * FROM responses WHERE id = ?').get(Number(info.lastInsertRowid)) as Record<
         string,
         unknown
       >;
-      return c.json({ response: enrichResponse(respRow) }, 201);
+      return c.json({ response: enrichResponse(respRow, user.id) }, 201);
     } catch {
-      return c.json({ error: 'Ви вже відгукнулися на цю заявку' }, 409);
+      return c.json({ error: 'Ви вже відгукнулися або лайкнули цю заявку' }, 409);
     }
   });
 
@@ -551,14 +601,125 @@ export function createApiRoutes(): Hono<Env> {
       if (fromUser) {
         await notifyUser(
           fromUser.telegram_id,
-          `✨ <b>Взаємний метч у MOKI!</b>\n\n<b>${user.display_name}</b> прийняв(-ла) твій відгук! Відкрий додаток, щоб перейти в чат.`,
+          `✨ <b>Взаємний метч у MOKI!</b>\n\n<b>${user.display_name}</b> прийняв(-ла) твій відгук! Відкрий внутрішній чат у додатку.`,
           process.env.WEBAPP_URL
         );
       }
     }
 
     const updated = db.prepare('SELECT * FROM responses WHERE id = ?').get(id) as Record<string, unknown>;
-    return c.json({ response: enrichResponse(updated) });
+    return c.json({ response: enrichResponse(updated, user.id) });
+  });
+
+  // --- Minor In-App Chat (for accepted matches, with explicit Telegram handle sharing) ---
+  api.get('/chats/:responseId/messages', (c) => {
+    const me = c.get('user');
+    const responseId = Number(c.req.param('responseId'));
+    const respRow = db.prepare('SELECT * FROM responses WHERE id = ?').get(responseId) as
+      | Record<string, unknown>
+      | undefined;
+    if (!respRow) return c.json({ error: 'Чат не знайдено' }, 404);
+    if (Number(respRow.from_user_id) !== me.id && Number(respRow.to_user_id) !== me.id) {
+      return c.json({ error: 'Немає доступу до цього чату' }, 403);
+    }
+    if (respRow.status !== 'accepted') {
+      return c.json({ error: 'Чат доступний лише після прийнятого метчу' }, 400);
+    }
+
+    const msgRows = db
+      .prepare('SELECT * FROM chat_messages WHERE response_id = ? ORDER BY id ASC LIMIT 200')
+      .all(responseId) as Record<string, unknown>[];
+
+    const messages = msgRows.map((m) => ({
+      id: Number(m.id),
+      response_id: Number(m.response_id),
+      sender_id: Number(m.sender_id),
+      text: String(m.text ?? ''),
+      created_at: String(m.created_at ?? ''),
+    }));
+
+    return c.json({
+      response: enrichResponse(respRow, me.id),
+      messages,
+    });
+  });
+
+  api.post('/chats/:responseId/messages', async (c) => {
+    const me = c.get('user');
+    const responseId = Number(c.req.param('responseId'));
+    const body = await c.req.json();
+    const text = String(body.text ?? '').trim().slice(0, 600);
+    if (!text) return c.json({ error: 'Повідомлення порожнє' }, 400);
+
+    const respRow = db.prepare('SELECT * FROM responses WHERE id = ?').get(responseId) as
+      | Record<string, unknown>
+      | undefined;
+    if (!respRow || respRow.status !== 'accepted') return c.json({ error: 'Чат недоступний' }, 404);
+    const fromId = Number(respRow.from_user_id);
+    const toId = Number(respRow.to_user_id);
+    if (fromId !== me.id && toId !== me.id) return c.json({ error: 'Немає доступу' }, 403);
+
+    const info = db
+      .prepare('INSERT INTO chat_messages (response_id, sender_id, text) VALUES (?, ?, ?)')
+      .run(responseId, me.id, text);
+
+    const peerId = fromId === me.id ? toId : fromId;
+    const peer = getUserById(peerId);
+    if (peer) {
+      await notifyUser(
+        peer.telegram_id,
+        `💬 <b>Нове повідомлення в MOKI від ${me.display_name}:</b>\n${text.slice(0, 140)}`,
+        process.env.WEBAPP_URL
+      );
+    }
+
+    const row = db.prepare('SELECT * FROM chat_messages WHERE id = ?').get(Number(info.lastInsertRowid)) as Record<
+      string,
+      unknown
+    >;
+    return c.json(
+      {
+        message: {
+          id: Number(row.id),
+          response_id: Number(row.response_id),
+          sender_id: Number(row.sender_id),
+          text: String(row.text),
+          created_at: String(row.created_at),
+        },
+      },
+      201
+    );
+  });
+
+  api.post('/chats/:responseId/share-telegram', async (c) => {
+    const me = c.get('user');
+    const responseId = Number(c.req.param('responseId'));
+    const respRow = db.prepare('SELECT * FROM responses WHERE id = ?').get(responseId) as
+      | Record<string, unknown>
+      | undefined;
+    if (!respRow || respRow.status !== 'accepted') return c.json({ error: 'Чат недоступний' }, 404);
+
+    const fromId = Number(respRow.from_user_id);
+    const toId = Number(respRow.to_user_id);
+    if (fromId !== me.id && toId !== me.id) return c.json({ error: 'Немає доступу' }, 403);
+    if (!me.username) {
+      return c.json({ error: 'У вашому профілі не вказано Telegram @username. Додайте його в редагуванні профілю.' }, 400);
+    }
+
+    if (fromId === me.id) {
+      db.prepare('UPDATE responses SET from_shared_tg = 1 WHERE id = ?').run(responseId);
+    } else {
+      db.prepare('UPDATE responses SET to_shared_tg = 1 WHERE id = ?').run(responseId);
+    }
+
+    db.prepare('INSERT INTO chat_messages (response_id, sender_id, text) VALUES (?, ?, ?)').run(
+      responseId,
+      me.id,
+      `🔗 ${me.display_name} поділився(-лась) своїм контактом Telegram: @${me.username}`
+    );
+
+    const updated = db.prepare('SELECT * FROM responses WHERE id = ?').get(responseId) as Record<string, unknown>;
+    return c.json({ response: enrichResponse(updated, me.id) });
   });
 
   // --- User Profile Preview (for Responses / Contacts) ---
@@ -841,12 +1002,38 @@ export function createApiRoutes(): Hono<Env> {
       created_at: String(r.created_at ?? ''),
     }));
 
+    const totalUsers = usersRows.length;
+    const usersWithApps = (
+      db.prepare('SELECT COUNT(DISTINCT user_id) as c FROM applications').get() as { c: number }
+    ).c;
+    const activeApps = (
+      db.prepare("SELECT COUNT(*) as c FROM applications WHERE status = 'active'").get() as { c: number }
+    ).c;
+    const totalResponses = (db.prepare('SELECT COUNT(*) as c FROM responses').get() as { c: number }).c;
+    const totalLikes = (
+      db.prepare("SELECT COUNT(*) as c FROM responses WHERE kind = 'like'").get() as { c: number }
+    ).c;
+    const totalMatches = (
+      db.prepare("SELECT COUNT(*) as c FROM responses WHERE status = 'accepted'").get() as { c: number }
+    ).c;
+    const totalMessages = (db.prepare('SELECT COUNT(*) as c FROM chat_messages').get() as { c: number }).c;
+
     return c.json({
       pending_applications: enrichApps(pendingRows, c.get('user').id),
       reports,
       users: usersRows.map(mapUser),
       logs,
       feedback,
+      analytics: {
+        total_users: totalUsers,
+        users_with_apps: usersWithApps,
+        users_without_apps: Math.max(0, totalUsers - usersWithApps),
+        active_apps: activeApps,
+        total_responses: totalResponses,
+        total_likes: totalLikes,
+        total_matches: totalMatches,
+        total_messages: totalMessages,
+      },
       rules: getSetting('rules', ''),
       premoderation: getSetting('premoderation', 'false') === 'true',
     });

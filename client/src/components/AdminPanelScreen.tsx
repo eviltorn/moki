@@ -111,6 +111,26 @@ export function AdminPanelScreen({ currentUser, onClose }: Props) {
           <div className="text-center py-12 text-sm text-white/60">Завантаження...</div>
         ) : section === 'menu' ? (
           <>
+            {/* User & Community Analytics Summary */}
+            {data.analytics && (
+              <div className="grid grid-cols-2 gap-2 pb-1">
+                <div className="rounded-2xl bg-[#342C47] p-3 border border-white/10">
+                  <div className="text-xl font-extrabold text-[#FBF7F2]">{data.analytics.total_users}</div>
+                  <div className="text-[11px] text-white/65">Усього користувачів</div>
+                  <div className="text-[10px] text-[#D7BFE8] mt-1">
+                    З анкетами: {data.analytics.users_with_apps} · Без анкет: {data.analytics.users_without_apps}
+                  </div>
+                </div>
+                <div className="rounded-2xl bg-[#342C47] p-3 border border-white/10">
+                  <div className="text-xl font-extrabold text-[#F3B76B]">{data.analytics.active_apps}</div>
+                  <div className="text-[11px] text-white/65">Активних заявок</div>
+                  <div className="text-[10px] text-emerald-300 mt-1">
+                    Метчів: {data.analytics.total_matches} · Чатів/пов.: {data.analytics.total_messages}
+                  </div>
+                </div>
+              </div>
+            )}
+
             <AdminMenuButton
               icon={<ClipboardCheck className="w-5 h-5 text-[#D7BFE8]" />}
               label="Премодерація анкет"

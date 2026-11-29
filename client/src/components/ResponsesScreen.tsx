@@ -1,6 +1,5 @@
 ﻿import { useState } from 'react';
 import { Check, MessageCircle, User as UserIcon, X } from 'lucide-react';
-import { openTelegramChat } from '../telegram';
 import type { AppResponse } from '../types';
 
 interface Props {
@@ -8,9 +7,10 @@ interface Props {
   outgoing: AppResponse[];
   onDecision: (id: number, status: 'accepted' | 'rejected') => void;
   onOpenUserProfile: (userId: number) => void;
+  onOpenChat: (resp: AppResponse) => void;
 }
 
-export function ResponsesScreen({ incoming, outgoing, onDecision, onOpenUserProfile }: Props) {
+export function ResponsesScreen({ incoming, outgoing, onDecision, onOpenUserProfile, onOpenChat }: Props) {
   const [tab, setTab] = useState<'incoming' | 'outgoing'>('incoming');
   const pendingCount = incoming.filter((r) => r.status === 'pending').length;
   const list = tab === 'incoming' ? incoming : outgoing;
@@ -115,7 +115,11 @@ export function ResponsesScreen({ incoming, outgoing, onDecision, onOpenUserProf
                       </p>
                     )}
 
-                    <p className="text-xs text-[#4A415D] mt-1 leading-relaxed">{resp.message}</p>
+                    {resp.kind === 'like' ? (
+                      <p className="text-xs font-bold text-[#E83A65] mt-1">❤️ Вподобав(-ла) вашу анкету</p>
+                    ) : (
+                      <p className="text-xs text-[#4A415D] mt-1 leading-relaxed">{resp.message}</p>
+                    )}
                   </div>
                 </div>
 
@@ -152,12 +156,11 @@ export function ResponsesScreen({ incoming, outgoing, onDecision, onOpenUserProf
 
                 {resp.status === 'accepted' && (
                   <button
-                    onClick={() => openTelegramChat(peer?.username || '')}
-                    disabled={!peer?.username}
-                    className="w-full py-2.5 rounded-xl bg-[#2B243A] hover:bg-[#3B3250] text-[#FBF7F2] font-bold text-xs flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                    onClick={() => onOpenChat(resp)}
+                    className="w-full py-2.5 rounded-xl bg-[#2B243A] hover:bg-[#3B3250] text-[#FBF7F2] font-bold text-xs flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <MessageCircle className="w-4 h-4 text-[#D7BFE8]" />
-                    {peer?.username ? `Написати @${peer.username} у Telegram` : 'Нікнейм у Telegram не вказано'}
+                    Відкрити чат у MOKI
                   </button>
                 )}
               </div>

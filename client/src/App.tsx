@@ -17,6 +17,7 @@ import { AdminPanelScreen } from './components/AdminPanelScreen';
 import { SettingsModal } from './components/SettingsModal';
 import { InviteFriendsModal } from './components/InviteFriendsModal';
 import { FeedbackModal } from './components/FeedbackModal';
+import { ChatModal } from './components/ChatModal';
 
 type Tab = 'feed' | 'search' | 'create' | 'responses' | 'profile';
 
@@ -26,6 +27,7 @@ const DEFAULT_FILTERS: FilterState = {
   experience: 'Будь-який',
   timezone: 'Будь-який',
   gender: 'all',
+  ageRange: 'all',
   activeOnly: false,
   hideAi: false,
   showNsfw: false,
@@ -47,6 +49,7 @@ export function App() {
 
   const [selectedApp, setSelectedApp] = useState<Application | null>(null);
   const [respondTarget, setRespondTarget] = useState<Application | null>(null);
+  const [activeChat, setActiveChat] = useState<AppResponse | null>(null);
   const [showFilters, setShowFilters] = useState(false);
   const [showAdmin, setShowAdmin] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
@@ -104,6 +107,7 @@ export function App() {
     (filters.experience !== 'Будь-який' ? 1 : 0) +
     (filters.timezone !== 'Будь-який' ? 1 : 0) +
     (filters.gender !== 'all' ? 1 : 0) +
+    (filters.ageRange !== 'all' ? 1 : 0) +
     (filters.activeOnly ? 1 : 0) +
     (filters.hideAi ? 1 : 0) +
     (filters.showNsfw ? 1 : 0);
@@ -174,16 +178,16 @@ export function App() {
     refreshAll();
   };
 
-  const handleSendResponse = async (message: string) => {
+  const handleSendResponse = async (message: string, kind: 'like' | 'response') => {
     if (!respondTarget) return;
     try {
-      await api.sendResponse(respondTarget.id, message);
+      await api.sendResponse(respondTarget.id, message, kind);
       hapticSuccess();
       setFeed((prev) => prev.filter((a) => a.id !== respondTarget.id));
       setRespondTarget(null);
       setSelectedApp(null);
       registerSwipe();
-      showToast('💜 Відгук надіслано! Повідомимо про метч.');
+      showToast(kind === 'like' ? '❤️ Лайк надіслано!' : '💜 Відгук надіслано! Повідомимо про метч.');
       refreshAll();
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Помилка відгуку');
@@ -304,6 +308,7 @@ export function App() {
                   outgoing={responses.outgoing}
                   onDecision={handleDecision}
                   onOpenUserProfile={handleOpenUserProfile}
+                  onOpenChat={(resp) => setActiveChat(resp)}
                 />
               )}
 
@@ -440,6 +445,18 @@ export function App() {
                 <InviteFriendsModal
                   onShare={handleShareInvite}
                   onClose={() => setShowInvite(false)}
+                />
+              )}
+
+              {activeChat && (
+                <ChatModal
+                  response={activeChat}
+                  currentUser={me.user}
+                  onClose={() => {
+                    setActiveChat(null);
+                    refreshAll();
+                  }}
+                  onOpenUserProfile={handleOpenUserProfile}
                 />
               )}
             </AnimatePresence>

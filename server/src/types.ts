@@ -51,12 +51,23 @@ export interface AppResponse {
   application_id: number;
   from_user_id: number;
   to_user_id: number;
+  kind: 'like' | 'response';
   message: string;
   status: ResponseStatus;
+  from_shared_tg: boolean;
+  to_shared_tg: boolean;
   created_at: string;
   from_user?: User;
   to_user?: User;
   application?: Application;
+}
+
+export interface ChatMessage {
+  id: number;
+  response_id: number;
+  sender_id: number;
+  text: string;
+  created_at: string;
 }
 
 export interface Report {
