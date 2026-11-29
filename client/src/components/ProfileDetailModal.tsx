@@ -33,20 +33,28 @@ export function ProfileDetailModal({
   const [reportReason, setReportReason] = useState('');
   const [revealedNsfw, setRevealedNsfw] = useState(false);
   const [modBusy, setModBusy] = useState(false);
+  const [confirmDeleteApp, setConfirmDeleteApp] = useState(false);
 
   useEffect(() => {
     setAppState(application);
+    setConfirmDeleteApp(false);
   }, [application]);
 
   const handleAdminFlags = async (patch: {
     age_rating?: 'all' | '16+' | '18+';
     is_ai?: boolean;
     remove_artwork_index?: number;
+    delete_app?: boolean;
   }) => {
     if (modBusy || appState.id <= 0) return;
     setModBusy(true);
     try {
       await api.updateAppFlags(appState.id, patch);
+      if (patch.delete_app) {
+        onAdminUpdated?.();
+        onClose();
+        return;
+      }
       setAppState((prev) => ({
         ...prev,
         age_rating: patch.age_rating ?? prev.age_rating,
@@ -247,6 +255,24 @@ export function ProfileDetailModal({
                 }`}
               >
                 🤖 ШІ: {appState.is_ai ? 'Так' : 'Ні'}
+              </button>
+              <button
+                type="button"
+                disabled={modBusy}
+                onClick={() => {
+                  if (!confirmDeleteApp) {
+                    setConfirmDeleteApp(true);
+                  } else {
+                    handleAdminFlags({ delete_app: true });
+                  }
+                }}
+                className={`px-2.5 py-1 rounded-xl text-[11px] font-extrabold transition cursor-pointer disabled:opacity-50 ${
+                  confirmDeleteApp
+                    ? 'bg-red-600 text-white'
+                    : 'bg-rose-500/20 text-rose-200 hover:bg-rose-500/35'
+                }`}
+              >
+                {confirmDeleteApp ? '⚠️ Точно видалити?' : '🗑️ Видалити анкету'}
               </button>
             </div>
           </div>

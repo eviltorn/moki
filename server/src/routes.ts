@@ -155,8 +155,8 @@ export function createApiRoutes(): Hono<Env> {
     return rows.map((r) => {
       const app = mapApplication(r);
       app.author = getUserById(app.user_id) ?? undefined;
-      // Also honor 18+/16+ tags from author's profile if app rating wasn't explicitly set
-      if (app.age_rating === 'all' && app.author?.tags?.length) {
+      // Also honor 18+/16+ tags from author's profile unless an admin explicitly locked the rating
+      if (app.age_rating === 'all' && !Number(r.age_rating_locked) && app.author?.tags?.length) {
         const inferred = detectAgeRatingFromTags([...app.tags, ...app.author.tags]);
         if (inferred !== 'all') app.age_rating = inferred;
       }
@@ -1315,7 +1315,7 @@ export function createApiRoutes(): Hono<Env> {
       db.prepare('UPDATE applications SET is_ai = ? WHERE id = ?').run(body.is_ai ? 1 : 0, id);
     }
     if (typeof body.age_rating === 'string' && ['all', '16+', '18+'].includes(body.age_rating)) {
-      db.prepare('UPDATE applications SET age_rating = ? WHERE id = ?').run(body.age_rating, id);
+      db.prepare('UPDATE applications SET age_rating = ?, age_rating_locked = 1 WHERE id = ?').run(body.age_rating, id);
     }
     if (typeof body.remove_artwork_index === 'number') {
       const curArtworks = JSON.parse(String(row.artworks || '[]')) as string[];
@@ -1323,6 +1323,11 @@ export function createApiRoutes(): Hono<Env> {
         curArtworks.splice(body.remove_artwork_index, 1);
         db.prepare('UPDATE applications SET artworks = ? WHERE id = ?').run(JSON.stringify(curArtworks), id);
       }
+    }
+    if (body.delete_app === true) {
+      db.prepare("UPDATE applications SET status = 'archived' WHERE id = ?").run(id);
+      addModerationLog(admin.id, admin.display_name, 'Видалено анкету модератором', `Заявка #${id} - "${String(row.title)}"`);
+      return c.json({ ok: true, deleted: true });
     }
     addModerationLog(admin.id, admin.display_name, 'Оновлено маркери/роботи анкети', `Заявка #${id}`);
     return c.json({ ok: true });

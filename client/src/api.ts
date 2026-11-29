@@ -182,9 +182,9 @@ export const api = {
     }),
   updateAppFlags: (
     id: number,
-    flags: { is_ai?: boolean; age_rating?: 'all' | '16+' | '18+'; remove_artwork_index?: number }
+    flags: { is_ai?: boolean; age_rating?: 'all' | '16+' | '18+'; remove_artwork_index?: number; delete_app?: boolean }
   ) =>
-    request<{ ok: boolean }>(`/admin/applications/${id}/flags`, {
+    request<{ ok: boolean; deleted?: boolean }>(`/admin/applications/${id}/flags`, {
       method: 'POST',
       body: JSON.stringify(flags),
     }),

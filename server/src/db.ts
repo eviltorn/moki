@@ -150,6 +150,7 @@ ensureColumn('users', 'role', "TEXT NOT NULL DEFAULT 'user'");
 ensureColumn('applications', 'is_ai', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('applications', 'ai_detected_reason', "TEXT NOT NULL DEFAULT ''");
 ensureColumn('applications', 'age_rating', "TEXT NOT NULL DEFAULT 'all'");
+ensureColumn('applications', 'age_rating_locked', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('applications', 'rate_amount', "TEXT NOT NULL DEFAULT ''");
 ensureColumn('applications', 'rate_currency', "TEXT NOT NULL DEFAULT 'UAH'");
 ensureColumn('applications', 'details', "TEXT NOT NULL DEFAULT '[]'");
