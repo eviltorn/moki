@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowLeft, Bot, Compass, ImagePlus, Palette, ShieldAlert, Sparkles, Trash2, Users } from 'lucide-react';
+import { ArrowLeft, Bot, Compass, ImagePlus, Megaphone, Palette, ShieldAlert, Sparkles, Trash2, Users } from 'lucide-react';
 import { api } from '../api';
 import { CATEGORY_META } from '../constants';
 import type { AppCategory } from '../types';
@@ -15,6 +15,7 @@ const CATEGORY_ICONS: Record<AppCategory, React.ReactNode> = {
   collab: <Palette className="w-7 h-7 text-[#7A5EB8]" />,
   team: <Users className="w-7 h-7 text-[#9C632B]" />,
   join_project: <Compass className="w-7 h-7 text-[#3B6D88]" />,
+  showcase: <Megaphone className="w-7 h-7 text-[#E83A65]" />,
 };
 
 export function CreateAppScreen({ onCreated, onCancel }: Props) {

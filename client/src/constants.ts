@@ -32,6 +32,13 @@ export const CATEGORY_META: Record<
     badgeBg: 'bg-[#E3EFF5] text-[#2F5B73]',
     cardBg: 'bg-[#F8EAE4]',
   },
+  showcase: {
+    label: 'Портфоліо / Самопрезентація',
+    short: 'Портфоліо',
+    description: 'Покажіть свій стиль, розкажіть про себе або відкрийте комішки та замовлення',
+    badgeBg: 'bg-[#FFE5EC] text-[#B82952]',
+    cardBg: 'bg-[#FCEAEF]',
+  },
 };
 
 export interface TagGroup {

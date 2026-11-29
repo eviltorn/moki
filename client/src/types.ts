@@ -1,4 +1,4 @@
-export type AppCategory = 'art_friend' | 'collab' | 'team' | 'join_project';
+export type AppCategory = 'art_friend' | 'collab' | 'team' | 'join_project' | 'showcase';
 export type AppStatus = 'pending' | 'active' | 'rejected' | 'archived';
 export type ResponseStatus = 'pending' | 'accepted' | 'rejected';
 export type GenderOption = 'unspecified' | 'female' | 'male' | 'nonbinary' | 'other';

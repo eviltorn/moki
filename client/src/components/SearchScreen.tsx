@@ -43,6 +43,7 @@ export function SearchScreen({ onSelectApp, onOpenFilters }: Props) {
     { key: 'collab', label: 'Колаборація' },
     { key: 'team', label: 'Команда' },
     { key: 'join_project', label: 'У проєкт' },
+    { key: 'showcase', label: 'Портфоліо' },
   ];
 
   return (

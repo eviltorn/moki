@@ -45,7 +45,8 @@ html, body, #root {
 .theme-dark .bg-\[\#F8EAE0\],
 .theme-dark .bg-\[\#F3E7F7\],
 .theme-dark .bg-\[\#F7EBDC\],
-.theme-dark .bg-\[\#F8EAE4\] {
+.theme-dark .bg-\[\#F8EAE4\],
+.theme-dark .bg-\[\#FCEAEF\] {
   background-color: #2E2640 !important;
 }
 .theme-dark .text-\[\#2B243A\] {
