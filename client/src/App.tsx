@@ -317,6 +317,7 @@ export function App() {
                   activeFiltersCount={activeFiltersCount}
                   onOpenFilters={() => setShowFilters(true)}
                   onOpenProfile={(app) => setSelectedApp(app)}
+                  onOpenUserProfile={handleOpenUserProfile}
                   onSkip={handleSkip}
                   onToggleFavorite={handleToggleFavorite}
                   onRespond={(app) => setRespondTarget(app)}

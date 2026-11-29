@@ -203,4 +203,35 @@ export const api = {
   updateAdminSettings: (payload: { rules?: string; premoderation?: boolean }) =>
     request<{ ok: boolean }>('/admin/settings', { method: 'PUT', body: JSON.stringify(payload) }),
   markFeedbackRead: () => request<{ ok: boolean }>('/admin/feedback/mark-read', { method: 'POST' }),
+
+  // Art Challenges
+  getChallenges: () => request<{ challenges: import('./types').ArtChallenge[] }>('/challenges'),
+  createChallenge: (data: {
+    title: string;
+    description: string;
+    theme_tag?: string;
+    cover_url?: string;
+    ends_at?: string;
+  }) => request<{ id: number }>('/challenges', { method: 'POST', body: JSON.stringify(data) }),
+  updateChallengeStatus: (id: number, status: 'active' | 'finished' | 'deleted') =>
+    request<{ ok: boolean }>(`/challenges/${id}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    }),
+  getChallengeDetail: (id: number) =>
+    request<{
+      challenge: import('./types').ArtChallenge;
+      entries: import('./types').ChallengeEntry[];
+    }>(`/challenges/${id}`),
+  submitChallengeEntry: (challengeId: number, image_url: string, caption: string) =>
+    request<{ id: number; updated?: boolean }>(`/challenges/${challengeId}/entries`, {
+      method: 'POST',
+      body: JSON.stringify({ image_url, caption }),
+    }),
+  deleteChallengeEntry: (challengeId: number, entryId: number) =>
+    request<{ ok: boolean }>(`/challenges/${challengeId}/entries/${entryId}`, { method: 'DELETE' }),
+  toggleChallengeVote: (entryId: number) =>
+    request<{ is_voted: boolean; votes_count: number }>(`/challenges/entries/${entryId}/vote`, {
+      method: 'POST',
+    }),
 };

@@ -162,3 +162,31 @@ export interface AdminOverview {
   rules: string;
   premoderation: boolean;
 }
+
+export interface ArtChallenge {
+  id: number;
+  creator_id: number;
+  creator_name: string;
+  title: string;
+  description: string;
+  theme_tag: string;
+  cover_url: string;
+  ends_at: string;
+  status: 'active' | 'finished';
+  entries_count: number;
+  votes_count: number;
+  my_entry_id: number | null;
+  created_at: string;
+}
+
+export interface ChallengeEntry {
+  id: number;
+  challenge_id: number;
+  user_id: number;
+  image_url: string;
+  caption: string;
+  votes_count: number;
+  is_voted: boolean;
+  created_at: string;
+  author?: User;
+}

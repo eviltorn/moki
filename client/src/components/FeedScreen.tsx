@@ -15,12 +15,15 @@ import {
   Heart,
   RotateCcw,
   SlidersHorizontal,
+  Sparkles,
   Star,
+  Trophy,
   X,
 } from 'lucide-react';
 import { CATEGORY_META, CURRENCY_SYMBOLS, GENDER_OPTIONS } from '../constants';
 import { haptic } from '../telegram';
 import type { Application, User } from '../types';
+import { ChallengesPanel } from './ChallengesPanel';
 
 interface Props {
   user: User;
@@ -28,6 +31,7 @@ interface Props {
   activeFiltersCount: number;
   onOpenFilters: () => void;
   onOpenProfile: (app: Application) => void;
+  onOpenUserProfile: (userId: number) => void;
   onSkip: (app: Application) => void;
   onToggleFavorite: (app: Application) => void;
   onRespond: (app: Application) => void;
@@ -43,6 +47,7 @@ export function FeedScreen({
   activeFiltersCount,
   onOpenFilters,
   onOpenProfile,
+  onOpenUserProfile,
   onSkip,
   onToggleFavorite,
   onRespond,
@@ -51,6 +56,7 @@ export function FeedScreen({
   onCreateApp,
   onShareInvite,
 }: Props) {
+  const [homeMode, setHomeMode] = useState<'feed' | 'challenges'>('feed');
   const [flyDirection, setFlyDirection] = useState<'left' | 'right' | null>(null);
   const current = applications[0];
   const nextCard = applications[1];
@@ -98,13 +104,32 @@ export function FeedScreen({
           />
         </button>
 
-        <button
-          onClick={onOpenFilters}
-          className="flex items-center gap-1.5 font-bold text-base tracking-wide cursor-pointer hover:opacity-90"
-        >
-          <span>Пошук митців</span>
-          <span className="text-xs opacity-75">▾</span>
-        </button>
+        <div className="flex items-center rounded-full bg-white/10 p-0.5 gap-0.5">
+          <button
+            onClick={() => {
+              haptic('light');
+              setHomeMode('feed');
+            }}
+            className={`px-3 py-1 rounded-full text-xs font-extrabold flex items-center gap-1 transition cursor-pointer ${
+              homeMode === 'feed' ? 'bg-[#8B6FC9] text-white shadow-xs' : 'text-white/75 hover:text-white'
+            }`}
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            Стрічка
+          </button>
+          <button
+            onClick={() => {
+              haptic('light');
+              setHomeMode('challenges');
+            }}
+            className={`px-3 py-1 rounded-full text-xs font-extrabold flex items-center gap-1 transition cursor-pointer ${
+              homeMode === 'challenges' ? 'bg-[#F3B76B] text-[#2B243A] shadow-xs' : 'text-white/75 hover:text-white'
+            }`}
+          >
+            <Trophy className="w-3.5 h-3.5" />
+            Челенджі
+          </button>
+        </div>
 
         <button
           onClick={onOpenFilters}
@@ -120,7 +145,10 @@ export function FeedScreen({
         </button>
       </header>
 
-      {/* Main Card Deck Area */}
+      {homeMode === 'challenges' ? (
+        <ChallengesPanel user={user} onOpenUserProfile={onOpenUserProfile} />
+      ) : (
+      /* Main Card Deck Area */
       <div className="flex-1 flex flex-col justify-between px-4 pt-3 pb-3 overflow-hidden">
         <div className="relative flex-1 min-h-0 flex items-center justify-center">
           {/* Subtle static deck backing when there are 2+ cards (never shows fake gray bars) */}
@@ -222,6 +250,7 @@ export function FeedScreen({
           </button>
         </div>
       </div>
+      )}
     </div>
   );
 }

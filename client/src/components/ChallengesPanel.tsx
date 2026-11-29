@@ -1,0 +1,637 @@
+import { useEffect, useState } from 'react';
+import {
+  ArrowLeft,
+  Calendar,
+  Flame,
+  ImagePlus,
+  Plus,
+  Trash2,
+  Trophy,
+  Users,
+  X,
+} from 'lucide-react';
+import { api } from '../api';
+import { haptic, hapticSuccess } from '../telegram';
+import type { ArtChallenge, ChallengeEntry, User } from '../types';
+import { ZoomableLightbox } from './ZoomableLightbox';
+
+interface Props {
+  user: User;
+  onOpenUserProfile: (userId: number) => void;
+}
+
+export function ChallengesPanel({ user, onOpenUserProfile }: Props) {
+  const [challenges, setChallenges] = useState<ArtChallenge[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [detail, setDetail] = useState<{ challenge: ArtChallenge; entries: ChallengeEntry[] } | null>(null);
+  const [loadingDetail, setLoadingDetail] = useState(false);
+
+  // Create challenge modal (admins/moderators)
+  const [showCreate, setShowCreate] = useState(false);
+  const [newTitle, setNewTitle] = useState('');
+  const [newDesc, setNewDesc] = useState('');
+  const [newTag, setNewTag] = useState('');
+  const [newEndsAt, setNewEndsAt] = useState('');
+  const [newCover, setNewCover] = useState('');
+  const [creating, setCreating] = useState(false);
+
+  // Submit entry form
+  const [showSubmit, setShowSubmit] = useState(false);
+  const [entryImage, setEntryImage] = useState('');
+  const [entryCaption, setEntryCaption] = useState('');
+  const [uploading, setUploading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+
+  const [error, setError] = useState('');
+  const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
+
+  const loadList = async () => {
+    setLoading(true);
+    try {
+      const res = await api.getChallenges();
+      setChallenges(res.challenges);
+    } catch {
+      // Ignore
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const loadDetail = async (id: number) => {
+    setLoadingDetail(true);
+    setError('');
+    try {
+      const res = await api.getChallengeDetail(id);
+      setDetail(res);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Не вдалося завантажити челендж');
+    } finally {
+      setLoadingDetail(false);
+    }
+  };
+
+  useEffect(() => {
+    loadList();
+  }, []);
+
+  useEffect(() => {
+    if (selectedId !== null) {
+      loadDetail(selectedId);
+    } else {
+      setDetail(null);
+      setShowSubmit(false);
+    }
+  }, [selectedId]);
+
+  const handleUploadImage = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+    onUrl: (url: string) => void
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    setError('');
+    try {
+      const res = await api.uploadImage(file);
+      onUrl(res.url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Помилка завантаження');
+    } finally {
+      setUploading(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleCreateChallenge = async () => {
+    if (!newTitle.trim()) {
+      setError('Вкажіть назву челенджу');
+      return;
+    }
+    setCreating(true);
+    setError('');
+    try {
+      await api.createChallenge({
+        title: newTitle.trim(),
+        description: newDesc.trim(),
+        theme_tag: newTag.trim(),
+        cover_url: newCover,
+        ends_at: newEndsAt.trim(),
+      });
+      hapticSuccess();
+      setShowCreate(false);
+      setNewTitle('');
+      setNewDesc('');
+      setNewTag('');
+      setNewEndsAt('');
+      setNewCover('');
+      loadList();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Не вдалося створити челендж');
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const handleSubmitEntry = async () => {
+    if (!detail || !entryImage) {
+      setError('Спочатку завантажте свій арт');
+      return;
+    }
+    setSubmitting(true);
+    setError('');
+    try {
+      await api.submitChallengeEntry(detail.challenge.id, entryImage, entryCaption.trim());
+      hapticSuccess();
+      setShowSubmit(false);
+      setEntryImage('');
+      setEntryCaption('');
+      await loadDetail(detail.challenge.id);
+      loadList();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Не вдалося додати роботу');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleVote = async (entry: ChallengeEntry) => {
+    if (entry.user_id === user.id) return;
+    haptic('light');
+    try {
+      const res = await api.toggleChallengeVote(entry.id);
+      setDetail((prev) => {
+        if (!prev) return prev;
+        const nextEntries = prev.entries
+          .map((e) =>
+            e.id === entry.id ? { ...e, is_voted: res.is_voted, votes_count: res.votes_count } : e
+          )
+          .sort((a, b) => b.votes_count - a.votes_count || a.id - b.id);
+        return { ...prev, entries: nextEntries };
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Не вдалося проголосувати');
+    }
+  };
+
+  const handleDeleteEntry = async (entryId: number) => {
+    if (!detail) return;
+    try {
+      await api.deleteChallengeEntry(detail.challenge.id, entryId);
+      await loadDetail(detail.challenge.id);
+      loadList();
+    } catch {
+      // Ignore
+    }
+  };
+
+  const handleToggleStatus = async (status: 'active' | 'finished' | 'deleted') => {
+    if (!detail) return;
+    try {
+      await api.updateChallengeStatus(detail.challenge.id, status);
+      if (status === 'deleted') {
+        setSelectedId(null);
+        loadList();
+      } else {
+        await loadDetail(detail.challenge.id);
+        loadList();
+      }
+    } catch {
+      // Ignore
+    }
+  };
+
+  // --- Detail & Leaderboard View ---
+  if (selectedId !== null) {
+    const ch = detail?.challenge;
+    const entries = detail?.entries ?? [];
+    const topThree = entries.slice(0, 3);
+    const medals = ['🥇', '🥈', '🥉'];
+
+    return (
+      <div className="flex-1 flex flex-col min-h-0 overflow-hidden bg-[#FBF7F2]">
+        <div className="px-4 py-2.5 border-b border-[#EAE1D7] flex items-center justify-between gap-2 shrink-0 bg-white">
+          <button
+            onClick={() => setSelectedId(null)}
+            className="flex items-center gap-1.5 text-xs font-extrabold text-[#5B4196] cursor-pointer"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            Усі челенджі
+          </button>
+
+          {ch && user.is_admin && (
+            <div className="flex items-center gap-1.5">
+              <button
+                onClick={() => handleToggleStatus(ch.status === 'active' ? 'finished' : 'active')}
+                className="px-2.5 py-1 rounded-lg bg-[#EDE6F7] text-[#5B4196] text-[10px] font-extrabold cursor-pointer"
+              >
+                {ch.status === 'active' ? 'Завершити' : 'Відновити'}
+              </button>
+              <button
+                onClick={() => handleToggleStatus('deleted')}
+                className="p-1.5 rounded-lg bg-rose-100 text-rose-600 cursor-pointer"
+                title="Видалити челендж"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div className="flex-1 overflow-y-auto px-4 py-3 space-y-4">
+          {loadingDetail || !ch ? (
+            <div className="text-center py-12 text-xs text-[#6F6680]">Завантаження челенджу...</div>
+          ) : (
+            <>
+              {error && (
+                <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold">
+                  {error}
+                </div>
+              )}
+
+              {/* Challenge Hero Card */}
+              <div className="rounded-3xl overflow-hidden bg-white border border-[#EAE1D7] shadow-sm">
+                {ch.cover_url && (
+                  <img src={ch.cover_url} alt={ch.title} className="w-full h-32 object-cover" />
+                )}
+                <div className="p-4 space-y-2">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <span
+                      className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${
+                        ch.status === 'active'
+                          ? 'bg-emerald-100 text-emerald-700'
+                          : 'bg-[#EDE6F7] text-[#5B4196]'
+                      }`}
+                    >
+                      {ch.status === 'active' ? '🔥 Триває' : '🏁 Завершено'}
+                    </span>
+                    {ch.ends_at && (
+                      <span className="text-[11px] font-bold text-[#6F6680] flex items-center gap-1">
+                        <Calendar className="w-3 h-3" /> До {ch.ends_at}
+                      </span>
+                    )}
+                  </div>
+
+                  <h2 className="text-base font-extrabold text-[#2B243A]">{ch.title}</h2>
+                  {ch.theme_tag && (
+                    <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#EDE6F7] text-[#5B4196] text-[11px] font-extrabold">
+                      #{ch.theme_tag.replace(/^#/, '')}
+                    </span>
+                  )}
+                  {ch.description && (
+                    <p className="text-xs text-[#4A415D] leading-relaxed whitespace-pre-line">{ch.description}</p>
+                  )}
+
+                  {ch.status === 'active' && (
+                    <button
+                      onClick={() => setShowSubmit((v) => !v)}
+                      className="w-full mt-2 py-2.5 rounded-2xl bg-[#6C53A8] hover:bg-[#5B4394] text-white font-extrabold text-xs shadow-sm cursor-pointer"
+                    >
+                      {ch.my_entry_id ? '✏️ Оновити свою роботу' : '🎨 Виставити роботу на челендж'}
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Submit Entry Inline Form */}
+              {showSubmit && ch.status === 'active' && (
+                <div className="rounded-2xl bg-white border border-[#D7BFE8] p-3.5 space-y-3">
+                  <div className="text-xs font-extrabold text-[#2B243A]">Твоя робота для челенджу</div>
+                  {entryImage ? (
+                    <div className="relative rounded-2xl overflow-hidden border border-[#E4DAD0]">
+                      <img src={entryImage} alt="" className="w-full max-h-52 object-cover" />
+                      <button
+                        onClick={() => setEntryImage('')}
+                        className="absolute top-2 right-2 w-7 h-7 rounded-full bg-black/65 text-white flex items-center justify-center cursor-pointer"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ) : (
+                    <label className="w-full py-6 rounded-2xl border-2 border-dashed border-[#CFC4B8] hover:border-[#6C53A8] flex flex-col items-center justify-center gap-1.5 text-[#6F6680] cursor-pointer">
+                      <ImagePlus className="w-6 h-6 text-[#6C53A8]" />
+                      <span className="text-xs font-bold">
+                        {uploading ? 'Завантаження...' : 'Обрати зображення арта'}
+                      </span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={(e) => handleUploadImage(e, setEntryImage)}
+                        className="sr-only"
+                      />
+                    </label>
+                  )}
+
+                  <input
+                    value={entryCaption}
+                    onChange={(e) => setEntryCaption(e.target.value)}
+                    placeholder="Назва або короткий коментар (за бажанням)"
+                    maxLength={200}
+                    className="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border border-[#E4DAD0] text-xs font-semibold focus:outline-none focus:border-[#6C53A8]"
+                  />
+
+                  <button
+                    onClick={handleSubmitEntry}
+                    disabled={submitting || uploading || !entryImage}
+                    className="w-full py-2.5 rounded-xl bg-[#6C53A8] text-white font-extrabold text-xs disabled:opacity-50 cursor-pointer"
+                  >
+                    {submitting ? 'Публікація...' : 'Опублікувати роботу'}
+                  </button>
+                </div>
+              )}
+
+              {/* Leaderboard Top 3 */}
+              {topThree.length > 0 && (
+                <div className="rounded-2xl bg-[#2B243A] text-white p-3.5 space-y-2.5">
+                  <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#F3B76B]">
+                    <Trophy className="w-4 h-4" />
+                    Таблиця лідерів
+                  </div>
+                  <div className="space-y-1.5">
+                    {topThree.map((entry, idx) => (
+                      <button
+                        key={entry.id}
+                        onClick={() => setLightboxIdx(idx)}
+                        className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 transition text-left cursor-pointer"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="text-base shrink-0">{medals[idx]}</span>
+                          <img
+                            src={entry.author?.avatar_url || '/artlink_logo.svg'}
+                            alt=""
+                            className="w-7 h-7 rounded-full object-cover shrink-0"
+                          />
+                          <span className="text-xs font-extrabold truncate">
+                            {entry.author?.display_name ?? 'Митець'}
+                          </span>
+                        </div>
+                        <span className="text-xs font-extrabold text-[#F3B76B] shrink-0">
+                          🔥 {entry.votes_count}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* All Entries Rating Grid */}
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-extrabold text-[#6F6680] uppercase tracking-wider">
+                    Роботи учасників ({entries.length})
+                  </span>
+                </div>
+
+                {entries.length === 0 ? (
+                  <div className="text-center py-8 bg-white rounded-2xl border border-[#EAE1D7] text-xs text-[#6F6680]">
+                    Поки немає робіт. Будь першим, хто візьме участь! 🎨
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 gap-2.5 pb-4">
+                    {entries.map((entry, idx) => (
+                      <div
+                        key={entry.id}
+                        className="rounded-2xl overflow-hidden bg-white border border-[#EAE1D7] shadow-xs flex flex-col"
+                      >
+                        <div className="relative aspect-square bg-[#2B243A]">
+                          <button
+                            onClick={() => setLightboxIdx(idx)}
+                            className="w-full h-full block cursor-pointer"
+                          >
+                            <img src={entry.image_url} alt="" className="w-full h-full object-cover" />
+                          </button>
+                          <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-md bg-black/65 text-white text-[10px] font-extrabold">
+                            {idx < 3 ? medals[idx] : `#${idx + 1}`}
+                          </span>
+                          {(entry.user_id === user.id || user.is_admin) && (
+                            <button
+                              onClick={() => handleDeleteEntry(entry.id)}
+                              className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-rose-600/85 text-white flex items-center justify-center cursor-pointer"
+                              title="Видалити роботу"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </button>
+                          )}
+                        </div>
+
+                        <div className="p-2.5 flex-1 flex flex-col justify-between gap-2">
+                          <div>
+                            <button
+                              onClick={() => entry.author && onOpenUserProfile(entry.author.id)}
+                              className="flex items-center gap-1.5 min-w-0 cursor-pointer"
+                            >
+                              <img
+                                src={entry.author?.avatar_url || '/artlink_logo.svg'}
+                                alt=""
+                                className="w-5 h-5 rounded-full object-cover shrink-0"
+                              />
+                              <span className="text-[11px] font-extrabold text-[#2B243A] truncate">
+                                {entry.author?.display_name ?? 'Митець'}
+                              </span>
+                            </button>
+                            {entry.caption && (
+                              <p className="text-[11px] text-[#5E5470] line-clamp-2 mt-1">{entry.caption}</p>
+                            )}
+                          </div>
+
+                          <button
+                            onClick={() => handleVote(entry)}
+                            disabled={entry.user_id === user.id}
+                            className={`w-full py-1.5 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1 transition cursor-pointer disabled:opacity-60 ${
+                              entry.is_voted
+                                ? 'bg-[#6C53A8] text-white'
+                                : 'bg-[#EDE6F7] text-[#5B4196] hover:bg-[#E1D5F4]'
+                            }`}
+                          >
+                            <Flame className="w-3.5 h-3.5" />
+                            {entry.votes_count}
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+
+        {lightboxIdx !== null && entries.length > 0 && (
+          <ZoomableLightbox
+            artworks={entries.map((e) => e.image_url)}
+            initialIndex={lightboxIdx}
+            onClose={() => setLightboxIdx(null)}
+          />
+        )}
+      </div>
+    );
+  }
+
+  // --- Challenges List View ---
+  return (
+    <div className="flex-1 flex flex-col min-h-0 overflow-hidden bg-[#FBF7F2]">
+      <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-extrabold text-[#2B243A]">Арт-челенджі MOKI</h2>
+            <p className="text-[11px] text-[#6F6680]">Малюй за темою, змагайся та голосуй за улюблені роботи</p>
+          </div>
+          {user.is_admin && (
+            <button
+              onClick={() => setShowCreate(true)}
+              className="px-3 py-1.5 rounded-xl bg-[#6C53A8] text-white text-xs font-extrabold flex items-center gap-1 shrink-0 cursor-pointer shadow-xs"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Створити
+            </button>
+          )}
+        </div>
+
+        {loading ? (
+          <div className="text-center py-12 text-xs text-[#6F6680]">Завантаження челенджів...</div>
+        ) : challenges.length === 0 ? (
+          <div className="rounded-3xl bg-white border border-[#EAE1D7] p-6 text-center space-y-2">
+            <div className="w-12 h-12 mx-auto rounded-2xl bg-[#EDE6F7] text-[#6C53A8] flex items-center justify-center">
+              <Trophy className="w-6 h-6" />
+            </div>
+            <h3 className="text-sm font-extrabold text-[#2B243A]">Перший челендж уже скоро!</h3>
+            <p className="text-xs text-[#6F6680] leading-relaxed">
+              Тут з'являться тематичні арт-челенджі з таблицею лідерів та голосуванням спільноти.
+            </p>
+          </div>
+        ) : (
+          challenges.map((ch) => (
+            <button
+              key={ch.id}
+              onClick={() => setSelectedId(ch.id)}
+              className="w-full text-left rounded-3xl overflow-hidden bg-white border border-[#EAE1D7] hover:border-[#6C53A8]/60 shadow-sm transition cursor-pointer"
+            >
+              {ch.cover_url && (
+                <img src={ch.cover_url} alt={ch.title} className="w-full h-28 object-cover" />
+              )}
+              <div className="p-3.5 space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                      ch.status === 'active'
+                        ? 'bg-emerald-100 text-emerald-700'
+                        : 'bg-[#EDE6F7] text-[#5B4196]'
+                    }`}
+                  >
+                    {ch.status === 'active' ? '🔥 Активний' : '🏁 Завершено'}
+                  </span>
+                  {ch.ends_at && (
+                    <span className="text-[10px] font-bold text-[#6F6680]">До {ch.ends_at}</span>
+                  )}
+                </div>
+
+                <h3 className="text-sm font-extrabold text-[#2B243A]">{ch.title}</h3>
+                {ch.description && (
+                  <p className="text-xs text-[#5E5470] line-clamp-2">{ch.description}</p>
+                )}
+
+                <div className="flex items-center justify-between pt-1 text-[11px] font-bold text-[#6C53A8]">
+                  <span className="flex items-center gap-3">
+                    <span className="flex items-center gap-1">
+                      <Users className="w-3.5 h-3.5" /> {ch.entries_count} робіт
+                    </span>
+                    <span className="flex items-center gap-1">
+                      <Flame className="w-3.5 h-3.5" /> {ch.votes_count} голосів
+                    </span>
+                  </span>
+                  <span>Відкрити →</span>
+                </div>
+              </div>
+            </button>
+          ))
+        )}
+      </div>
+
+      {/* Create Challenge Modal (Admins / Moderators) */}
+      {showCreate && (
+        <div className="absolute inset-0 z-50 bg-[#2B243A]/65 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-sm bg-[#FBF7F2] rounded-3xl p-4 shadow-xl space-y-3 max-h-[85vh] overflow-y-auto">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-extrabold text-[#2B243A]">Новий арт-челендж</h3>
+              <button
+                onClick={() => setShowCreate(false)}
+                className="w-7 h-7 rounded-full bg-[#EDE6F7] text-[#5B4196] flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {error && (
+              <div className="p-2 rounded-xl bg-rose-50 text-rose-700 text-xs font-bold">{error}</div>
+            )}
+
+            <input
+              value={newTitle}
+              onChange={(e) => setNewTitle(e.target.value)}
+              placeholder="Назва челенджу *"
+              maxLength={100}
+              className="w-full px-3 py-2 rounded-xl bg-white border border-[#E4DAD0] text-xs font-bold focus:outline-none focus:border-[#6C53A8]"
+            />
+
+            <textarea
+              value={newDesc}
+              onChange={(e) => setNewDesc(e.target.value)}
+              placeholder="Умови, тема та призи (за бажанням)..."
+              rows={3}
+              maxLength={800}
+              className="w-full px-3 py-2 rounded-xl bg-white border border-[#E4DAD0] text-xs focus:outline-none focus:border-[#6C53A8]"
+            />
+
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                value={newTag}
+                onChange={(e) => setNewTag(e.target.value)}
+                placeholder="Тег (напр. ЗимовийOC)"
+                maxLength={40}
+                className="px-3 py-2 rounded-xl bg-white border border-[#E4DAD0] text-xs font-semibold focus:outline-none focus:border-[#6C53A8]"
+              />
+              <input
+                value={newEndsAt}
+                onChange={(e) => setNewEndsAt(e.target.value)}
+                placeholder="Дедлайн (напр. 15 груд)"
+                maxLength={40}
+                className="px-3 py-2 rounded-xl bg-white border border-[#E4DAD0] text-xs font-semibold focus:outline-none focus:border-[#6C53A8]"
+              />
+            </div>
+
+            {newCover ? (
+              <div className="relative rounded-xl overflow-hidden border border-[#E4DAD0]">
+                <img src={newCover} alt="" className="w-full h-24 object-cover" />
+                <button
+                  onClick={() => setNewCover('')}
+                  className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/65 text-white flex items-center justify-center cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ) : (
+              <label className="w-full py-3 rounded-xl border border-dashed border-[#CFC4B8] bg-white flex items-center justify-center gap-1.5 text-xs font-bold text-[#6F6680] cursor-pointer">
+                <ImagePlus className="w-4 h-4 text-[#6C53A8]" />
+                {uploading ? 'Завантаження...' : 'Додати обкладинку (за бажанням)'}
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => handleUploadImage(e, setNewCover)}
+                  className="sr-only"
+                />
+              </label>
+            )}
+
+            <button
+              onClick={handleCreateChallenge}
+              disabled={creating || uploading}
+              className="w-full py-2.5 rounded-xl bg-[#6C53A8] hover:bg-[#5B4394] text-white font-extrabold text-xs disabled:opacity-50 cursor-pointer"
+            >
+              {creating ? 'Створення...' : 'Запустити челендж'}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

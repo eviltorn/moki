@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowLeft, ExternalLink, Send, Share2 } from 'lucide-react';
+import { ArrowLeft, ExternalLink, Lock, Send, Share2 } from 'lucide-react';
 import { api } from '../api';
 import { haptic, hapticSuccess, openTelegramChat } from '../telegram';
 import type { AppResponse, ChatMessage, User } from '../types';
@@ -201,14 +201,27 @@ export function ChatModal({ response: initialResponse, currentUser, onClose, onO
             В Telegram
           </button>
         ) : !iSharedTg ? (
-          <button
-            onClick={handleShareTelegram}
-            disabled={sharing}
-            className="px-2.5 py-1.5 rounded-xl bg-[#6C53A8] hover:bg-[#7A5EB8] text-white text-[11px] font-extrabold flex items-center gap-1 shrink-0 cursor-pointer disabled:opacity-50"
-          >
-            <Share2 className="w-3.5 h-3.5" />
-            Дати TG
-          </button>
+          messages.length < 6 ? (
+            <button
+              onClick={() =>
+                setError(`Поспілкуйтеся трохи! Кнопка "Дати TG" відкриється після 6 повідомлень (зараз ${messages.length}/6).`)
+              }
+              className="px-2.5 py-1.5 rounded-xl bg-white/10 text-white/65 text-[11px] font-extrabold flex items-center gap-1 shrink-0 cursor-pointer"
+              title="Відкриється після 6 повідомлень у чаті"
+            >
+              <Lock className="w-3 h-3" />
+              TG {messages.length}/6
+            </button>
+          ) : (
+            <button
+              onClick={handleShareTelegram}
+              disabled={sharing}
+              className="px-2.5 py-1.5 rounded-xl bg-[#6C53A8] hover:bg-[#7A5EB8] text-white text-[11px] font-extrabold flex items-center gap-1 shrink-0 cursor-pointer disabled:opacity-50"
+            >
+              <Share2 className="w-3.5 h-3.5" />
+              Дати TG
+            </button>
+          )
         ) : (
           <span className="px-2 py-1 rounded-lg bg-white/10 text-[10px] font-bold text-white/70 shrink-0">
             TG надіслано
