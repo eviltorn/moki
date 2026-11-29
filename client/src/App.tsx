@@ -429,21 +429,9 @@ export function App() {
 
             {/* Overlays & Modals */}
             <AnimatePresence>
-              {selectedApp && (
-                <ProfileDetailModal
-                  application={selectedApp}
-                  isOwn={selectedApp.user_id === me.user.id || Boolean(activeChat)}
-                  canModerate={me.user.is_admin}
-                  onAdminUpdated={() => refreshAll()}
-                  onClose={() => setSelectedApp(null)}
-                  onRespond={(app) => setRespondTarget(app)}
-                  onToggleFavorite={handleToggleFavorite}
-                  onReport={handleReport}
-                />
-              )}
-
               {showFilters && (
                 <FiltersModal
+                  key="filters-modal"
                   initial={filters}
                   onClose={() => setShowFilters(false)}
                   onApply={handleApplyFilters}
@@ -452,6 +440,7 @@ export function App() {
 
               {respondTarget && (
                 <RespondModal
+                  key="respond-modal"
                   application={respondTarget}
                   hasOwnApp={myApps.length > 0}
                   onClose={() => setRespondTarget(null)}
@@ -466,6 +455,7 @@ export function App() {
 
               {showAdmin && (
                 <AdminPanelScreen
+                  key="admin-modal"
                   currentUser={me.user}
                   onClose={() => {
                     setShowAdmin(false);
@@ -476,6 +466,7 @@ export function App() {
 
               {showSettings && (
                 <SettingsModal
+                  key="settings-modal"
                   user={me.user}
                   theme={theme}
                   onChangeTheme={handleChangeTheme}
@@ -488,6 +479,7 @@ export function App() {
 
               {showFeedback && (
                 <FeedbackModal
+                  key="feedback-modal"
                   onClose={() => setShowFeedback(false)}
                   onSubmitted={() => {
                     setShowFeedback(false);
@@ -498,13 +490,14 @@ export function App() {
 
               {showInvite && (
                 <InviteFriendsModal
+                  key="invite-modal"
                   onShare={handleShareInvite}
                   onClose={() => setShowInvite(false)}
                 />
               )}
 
               {editingApp && (
-                <div className="absolute inset-0 z-50 bg-[#FBF7F2]">
+                <div key="edit-app-modal" className="absolute inset-0 z-50 bg-[#FBF7F2]">
                   <CreateAppScreen
                     editingApp={editingApp}
                     onCancel={() => setEditingApp(null)}
@@ -517,9 +510,12 @@ export function App() {
                   />
                 </div>
               )}
+            </AnimatePresence>
 
+            <AnimatePresence>
               {activeChat && (
                 <ChatModal
+                  key={`chat-${activeChat.id}`}
                   response={activeChat}
                   currentUser={me.user}
                   onClose={() => {
@@ -527,6 +523,22 @@ export function App() {
                     refreshAll();
                   }}
                   onOpenUserProfile={handleOpenUserProfile}
+                />
+              )}
+            </AnimatePresence>
+
+            <AnimatePresence>
+              {selectedApp && (
+                <ProfileDetailModal
+                  key={`profile-${selectedApp.id}-${selectedApp.user_id}`}
+                  application={selectedApp}
+                  isOwn={selectedApp.user_id === me.user.id || Boolean(activeChat)}
+                  canModerate={me.user.is_admin}
+                  onAdminUpdated={() => refreshAll()}
+                  onClose={() => setSelectedApp(null)}
+                  onRespond={(app) => setRespondTarget(app)}
+                  onToggleFavorite={handleToggleFavorite}
+                  onReport={handleReport}
                 />
               )}
             </AnimatePresence>
