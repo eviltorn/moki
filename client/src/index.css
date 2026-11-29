@@ -52,6 +52,9 @@ html, body, #root {
 .theme-dark .bg-\[\#FFF7F8\] {
   background-color: #342030 !important;
 }
+.theme-dark .bg-\[\#D7BFE8\] {
+  background-color: #543E86 !important;
+}
 .theme-dark .text-\[\#2B243A\] {
   color: #F6F1EB !important;
 }
