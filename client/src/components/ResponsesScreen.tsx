@@ -11,21 +11,48 @@ interface Props {
 }
 
 export function ResponsesScreen({ incoming, outgoing, onDecision, onOpenUserProfile, onOpenChat }: Props) {
-  const [tab, setTab] = useState<'incoming' | 'outgoing'>('incoming');
+  const chats = [
+    ...incoming.filter((r) => r.status === 'accepted').map((r) => ({ resp: r, side: 'incoming' as const })),
+    ...outgoing.filter((r) => r.status === 'accepted').map((r) => ({ resp: r, side: 'outgoing' as const })),
+  ].sort((a, b) => b.resp.id - a.resp.id);
+
+  const pendingIncoming = incoming.filter((r) => r.status !== 'accepted');
+  const pendingOutgoing = outgoing.filter((r) => r.status !== 'accepted');
   const pendingCount = incoming.filter((r) => r.status === 'pending').length;
-  const list = tab === 'incoming' ? incoming : outgoing;
+
+  const [tab, setTab] = useState<'chats' | 'incoming' | 'outgoing'>(() =>
+    pendingCount > 0 ? 'incoming' : chats.length > 0 ? 'chats' : 'incoming'
+  );
 
   return (
     <div className="flex flex-col h-full bg-[#FBF7F2]">
       {/* Header */}
       <div className="px-4 pt-4 pb-3">
-        <h1 className="text-xl font-extrabold text-[#2B243A] text-center">Мої відгуки</h1>
+        <h1 className="text-xl font-extrabold text-[#2B243A] text-center">Відгуки та чати</h1>
 
-        {/* Segmented Control */}
-        <div className="mt-3 p-1 rounded-2xl bg-[#EFE8F6] grid grid-cols-2 gap-1">
+        {/* 3-Tab Segmented Control: Чати | Вхідні | Вихідні */}
+        <div className="mt-3 p-1 rounded-2xl bg-[#EFE8F6] grid grid-cols-3 gap-1">
+          <button
+            onClick={() => setTab('chats')}
+            className={`py-2 rounded-xl text-xs font-extrabold transition flex items-center justify-center gap-1 cursor-pointer ${
+              tab === 'chats' ? 'bg-[#6C53A8] text-white shadow-sm' : 'text-[#5B4196]'
+            }`}
+          >
+            <span>💬 Чати</span>
+            {chats.length > 0 && (
+              <span
+                className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${
+                  tab === 'chats' ? 'bg-white/25 text-white' : 'bg-[#6C53A8] text-white'
+                }`}
+              >
+                {chats.length}
+              </span>
+            )}
+          </button>
+
           <button
             onClick={() => setTab('incoming')}
-            className={`py-2 rounded-xl text-sm font-extrabold transition flex items-center justify-center gap-1.5 cursor-pointer ${
+            className={`py-2 rounded-xl text-xs font-extrabold transition flex items-center justify-center gap-1 cursor-pointer ${
               tab === 'incoming' ? 'bg-[#6C53A8] text-white shadow-sm' : 'text-[#5B4196]'
             }`}
           >
@@ -33,7 +60,7 @@ export function ResponsesScreen({ incoming, outgoing, onDecision, onOpenUserProf
             {pendingCount > 0 && (
               <span
                 className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${
-                  tab === 'incoming' ? 'bg-white/25 text-white' : 'bg-[#6C53A8] text-white'
+                  tab === 'incoming' ? 'bg-white/25 text-white' : 'bg-[#E47982] text-white'
                 }`}
               >
                 {pendingCount}
@@ -43,25 +70,67 @@ export function ResponsesScreen({ incoming, outgoing, onDecision, onOpenUserProf
 
           <button
             onClick={() => setTab('outgoing')}
-            className={`py-2 rounded-xl text-sm font-extrabold transition cursor-pointer ${
+            className={`py-2 rounded-xl text-xs font-extrabold transition cursor-pointer ${
               tab === 'outgoing' ? 'bg-[#6C53A8] text-white shadow-sm' : 'text-[#5B4196]'
             }`}
           >
-            Вихідні ({outgoing.length})
+            Вихідні ({pendingOutgoing.length})
           </button>
         </div>
       </div>
 
       {/* List */}
       <div className="flex-1 overflow-y-auto px-4 pb-6 space-y-2.5">
-        {list.length === 0 ? (
+        {tab === 'chats' ? (
+          chats.length === 0 ? (
+            <div className="text-center py-12 px-6 text-sm text-[#6F6680]">
+              Активних чатів поки немає. Коли ви або інший митець приймете відгук - чат з'явиться прямо тут!
+            </div>
+          ) : (
+            chats.map(({ resp, side }) => {
+              const peer = side === 'incoming' ? resp.from_user : resp.to_user;
+              return (
+                <div
+                  key={resp.id}
+                  onClick={() => onOpenChat(resp)}
+                  className="bg-white rounded-2xl p-3.5 border border-[#EAE1D7] hover:border-[#6C53A8]/50 shadow-[0_2px_10px_rgba(43,36,58,0.04)] flex items-center gap-3 cursor-pointer transition"
+                >
+                  <img
+                    src={peer?.avatar_url || '/artlink_logo.svg'}
+                    alt={peer?.display_name}
+                    className="w-12 h-12 rounded-full object-cover border border-[#E6DDD2] shrink-0"
+                  />
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-extrabold text-[#2B243A] text-sm truncate">
+                        {peer?.display_name ?? 'Митець'}
+                      </span>
+                      <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 shrink-0">
+                        ✨ Метч
+                      </span>
+                    </div>
+                    {resp.application && (
+                      <p className="text-[11px] font-bold text-[#8C829E] truncate mt-0.5">
+                        {resp.application.title}
+                      </p>
+                    )}
+                    <p className="text-xs text-[#6C53A8] font-bold mt-1 flex items-center gap-1">
+                      <MessageCircle className="w-3.5 h-3.5" />
+                      Натисни, щоб відкрити чат
+                    </p>
+                  </div>
+                </div>
+              );
+            })
+          )
+        ) : (tab === 'incoming' ? pendingIncoming : pendingOutgoing).length === 0 ? (
           <div className="text-center py-12 px-6 text-sm text-[#6F6680]">
             {tab === 'incoming'
-              ? 'Поки що немає вхідних відгуків. Створіть яскраву заявку, щоб вас помітили!'
-              : 'Ви ще нікому не відгукувалися. Гортайте стрічку та знайомтеся з митцями!'}
+              ? 'Поки що немає нових вхідних відгуків. Перевір вкладку "💬 Чати", якщо вже є метчі!'
+              : 'Поки що немає активних вихідних заявок. Перевір вкладку "💬 Чати"!'}
           </div>
         ) : (
-          list.map((resp) => {
+          (tab === 'incoming' ? pendingIncoming : pendingOutgoing).map((resp) => {
             const peer = tab === 'incoming' ? resp.from_user : resp.to_user;
             return (
               <div
@@ -94,18 +163,12 @@ export function ResponsesScreen({ incoming, outgoing, onDecision, onOpenUserProf
                       </button>
                       <span
                         className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full shrink-0 ${
-                          resp.status === 'accepted'
-                            ? 'bg-emerald-100 text-emerald-700'
-                            : resp.status === 'rejected'
+                          resp.status === 'rejected'
                             ? 'bg-stone-100 text-stone-500'
                             : 'bg-[#EDE6F7] text-[#5B4196]'
                         }`}
                       >
-                        {resp.status === 'accepted'
-                          ? '✨ Метч'
-                          : resp.status === 'rejected'
-                          ? 'Відхилено'
-                          : 'Очікує'}
+                        {resp.status === 'rejected' ? 'Відхилено' : 'Очікує'}
                       </span>
                     </div>
 
@@ -153,16 +216,6 @@ export function ResponsesScreen({ incoming, outgoing, onDecision, onOpenUserProf
                     </>
                   )}
                 </div>
-
-                {resp.status === 'accepted' && (
-                  <button
-                    onClick={() => onOpenChat(resp)}
-                    className="w-full py-2.5 rounded-xl bg-[#2B243A] hover:bg-[#3B3250] text-[#FBF7F2] font-bold text-xs flex items-center justify-center gap-2 cursor-pointer"
-                  >
-                    <MessageCircle className="w-4 h-4 text-[#D7BFE8]" />
-                    Відкрити чат у MOKI
-                  </button>
-                )}
               </div>
             );
           })
