@@ -706,6 +706,12 @@ export function createApiRoutes(): Hono<Env> {
           400
         );
       }
+      if (message && containsLinksOrMentions(message)) {
+        return c.json(
+          { error: 'Передача контактів, посилань, пошти та номерів телефону заборонена. Обмінятися Telegram можна в чаті кнопкою "Дати TG".' },
+          400
+        );
+      }
     }
 
     // If an accepted chat ALREADY exists between these two users (in either direction), reuse it instead of creating a duplicate!
@@ -852,6 +858,15 @@ export function createApiRoutes(): Hono<Env> {
     const body = await c.req.json();
     const text = String(body.text ?? '').trim().slice(0, 600);
     if (!text) return c.json({ error: 'Повідомлення порожнє' }, 400);
+    if (containsLinksOrMentions(text)) {
+      return c.json(
+        {
+          error:
+            'Передача контактів, посилань, пошти та номерів телефону заборонена. Для обміну Telegram скористайтеся кнопкою "Дати TG" зверху.',
+        },
+        400
+      );
+    }
 
     const respRow = db.prepare('SELECT * FROM responses WHERE id = ?').get(responseId) as
       | Record<string, unknown>

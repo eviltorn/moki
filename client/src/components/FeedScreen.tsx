@@ -39,6 +39,7 @@ interface Props {
   onGoMyProfile: () => void;
   onCreateApp: () => void;
   onShareInvite: () => void;
+  onOpenFeedback: () => void;
 }
 
 export function FeedScreen({
@@ -55,6 +56,7 @@ export function FeedScreen({
   onGoMyProfile,
   onCreateApp,
   onShareInvite,
+  onOpenFeedback,
 }: Props) {
   const [homeMode, setHomeMode] = useState<'feed' | 'challenges'>('feed');
   const [flyDirection, setFlyDirection] = useState<'left' | 'right' | null>(null);
@@ -200,6 +202,12 @@ export function FeedScreen({
                     className="w-full py-2.5 rounded-full bg-[#EDE6F7] text-[#4E3B7D] font-extrabold text-xs active:scale-95 transition cursor-pointer"
                   >
                     Запросити друзів
+                  </button>
+                  <button
+                    onClick={onOpenFeedback}
+                    className="w-full py-2.5 rounded-full bg-[#FFF0F4] border border-[#F7C6D4] text-[#B82952] font-extrabold text-xs active:scale-95 transition cursor-pointer"
+                  >
+                    ⭐ Написати відгук про MOKI
                   </button>
                   <button
                     onClick={onResetSkips}

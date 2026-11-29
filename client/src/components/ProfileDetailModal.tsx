@@ -33,6 +33,7 @@ export function ProfileDetailModal({
   const [showReport, setShowReport] = useState(false);
   const [reportReason, setReportReason] = useState('');
   const [revealedNsfw, setRevealedNsfw] = useState(false);
+  const [showAllTags, setShowAllTags] = useState(false);
   const [modBusy, setModBusy] = useState(false);
   const [confirmDeleteApp, setConfirmDeleteApp] = useState(false);
 
@@ -40,6 +41,7 @@ export function ProfileDetailModal({
     setAppState(application);
     setConfirmDeleteApp(false);
     setRevealedNsfw(false);
+    setShowAllTags(false);
   }, [application]);
 
   useEffect(() => {
@@ -195,7 +197,7 @@ export function ProfileDetailModal({
             <div className="text-[11px] font-extrabold text-[#6F6680] uppercase tracking-wider">
               Усі анкети автора ({authorApps.length})
             </div>
-            <div className="flex gap-1.5 overflow-x-auto pb-1">
+            <div className={`grid gap-1.5 ${authorApps.length === 2 ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3'}`}>
               {authorApps.map((item) => {
                 const active = item.id === appState.id;
                 return (
@@ -206,22 +208,23 @@ export function ProfileDetailModal({
                       setAppState(item);
                       setRevealedNsfw(false);
                       setConfirmDeleteApp(false);
+                      setShowAllTags(false);
                     }}
-                    className={`px-3 py-1.5 rounded-2xl text-left border transition shrink-0 max-w-[200px] cursor-pointer ${
+                    className={`min-w-0 px-2.5 py-1.5 rounded-2xl text-left border transition cursor-pointer ${
                       active
                         ? 'bg-[#6C53A8] text-white border-[#6C53A8] shadow-xs'
                         : 'bg-white text-[#2B243A] border-[#E4DAD0] hover:border-[#6C53A8]'
                     }`}
                   >
                     <div
-                      className={`text-[10px] font-extrabold ${
+                      className={`text-[10px] font-extrabold truncate ${
                         active ? 'text-[#EDE6F7]' : 'text-[#6C53A8]'
                       }`}
                     >
                       {CATEGORY_META[item.category]?.short ?? item.category}
                       {item.status === 'pending' ? ' · ⏳' : ''}
                     </div>
-                    <div className="text-xs font-bold truncate">{item.title}</div>
+                    <div className="text-[11px] font-bold truncate">{item.title}</div>
                   </button>
                 );
               })}
@@ -348,20 +351,37 @@ export function ProfileDetailModal({
           </div>
         )}
 
-        {/* Tags */}
-        <div>
-          <div className="text-xs font-extrabold text-[#6F6680] uppercase tracking-wider mb-1.5">Теги</div>
-          <div className="flex flex-wrap gap-1.5">
-            {Array.from(new Set([...appState.tags, ...(author?.tags ?? [])])).map((tag) => (
-              <span
-                key={tag}
-                className="px-3 py-1 rounded-full bg-[#EDE6F7] text-[#4E3B7D] text-xs font-bold"
-              >
-                {tag}
-              </span>
-            ))}
-          </div>
-        </div>
+        {/* Tags (compact, max 8 shown by default with +more expand) */}
+        {(() => {
+          const allTags = Array.from(new Set([...appState.tags, ...(author?.tags ?? [])]));
+          if (allTags.length === 0) return null;
+          const visibleTags = showAllTags ? allTags : allTags.slice(0, 8);
+          const hiddenCount = allTags.length - visibleTags.length;
+          return (
+            <div>
+              <div className="text-xs font-extrabold text-[#6F6680] uppercase tracking-wider mb-1.5">Теги</div>
+              <div className="flex flex-wrap gap-1">
+                {visibleTags.map((tag) => (
+                  <span
+                    key={tag}
+                    className="px-2.5 py-0.5 rounded-full bg-[#EDE6F7] text-[#4E3B7D] text-[11px] font-bold"
+                  >
+                    {tag}
+                  </span>
+                ))}
+                {hiddenCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllTags(true)}
+                    className="px-2.5 py-0.5 rounded-full bg-white border border-[#D7BFE8] text-[#6C53A8] text-[11px] font-extrabold cursor-pointer"
+                  >
+                    + ще {hiddenCount}
+                  </button>
+                )}
+              </div>
+            </div>
+          );
+        })()}
 
         {/* Artworks Grid */}
         <div className="pb-4">

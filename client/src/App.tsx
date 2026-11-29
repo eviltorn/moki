@@ -152,7 +152,7 @@ export function App() {
   const registerSwipe = () => {
     setSwipeCount((prev) => {
       const next = prev + 1;
-      if (next > 0 && next % 10 === 0) {
+      if (next === 6 || (next > 6 && (next - 6) % 10 === 0)) {
         setShowInvite(true);
       }
       return next;
@@ -325,6 +325,7 @@ export function App() {
                   onGoMyProfile={() => setTab('profile')}
                   onCreateApp={() => setTab('create')}
                   onShareInvite={handleShareInvite}
+                  onOpenFeedback={() => setShowFeedback(true)}
                 />
               )}
 
@@ -483,6 +484,7 @@ export function App() {
                   key="feedback-modal"
                   onClose={() => setShowFeedback(false)}
                   onSubmitted={() => {
+                    localStorage.setItem('moki_feedback_sent', '1');
                     setShowFeedback(false);
                     showToast('💖 Дякуємо за відгук!');
                   }}
@@ -493,6 +495,7 @@ export function App() {
                 <InviteFriendsModal
                   key="invite-modal"
                   onShare={handleShareInvite}
+                  onOpenFeedback={() => setShowFeedback(true)}
                   onClose={() => setShowInvite(false)}
                 />
               )}

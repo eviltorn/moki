@@ -73,15 +73,32 @@ export function validateCustomTags(tags: string[]): { ok: boolean; badTag?: stri
 }
 
 const LINK_OR_MENTION_REGEX =
-  /(https?:\/\/|www\.|t\.me\/|telegram\.me\/|@[a-zA-Z0-9_]{3,}|\b[a-zA-Z0-9-]+\.(com|net|org|ua|me|gg|io|tv|xyz|ru|info|art|store|shop|site)\b)/i;
+  /(https?:\/\/|www\.|t\.me\/|telegram\.me\/|discord\.gg\/|instagram\.com\/|@[a-zA-Z0-9_]{3,}|\b[a-zA-Z0-9-]+\.(com|net|org|ua|me|gg|io|tv|xyz|ru|info|art|store|shop|site)\b)/i;
+
+const EMAIL_REGEX = /[a-zA-Z0-9._%+-]+\s*(@|\[at\]|\(at\))\s*[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/i;
+
+const PHONE_REGEX = /(\+?\d[\d\s\-().]{8,}\d)/;
+
+const SOCIAL_HANDLE_REGEX =
+  /\b(tg|тг|telegram|телеграм|inst|інст|інста|instagram|discord|діскорд|дискорд|дс|viber|вайбер|whatsapp|ватсап)\s*[:=\-]\s*[a-zA-Z0-9_.+]{3,}/i;
 
 /**
- * Blocks external links, URLs, and @mentions in bios, titles, and application descriptions
- * to prevent spam / unsolicited TG channel promotion.
+ * Blocks external links, URLs, @mentions, email addresses, phone numbers, and external contact handles
+ * in bios, titles, application descriptions, responses, and private chat messages.
  */
 export function containsLinksOrMentions(text: string): boolean {
   if (!text) return false;
-  return LINK_OR_MENTION_REGEX.test(text);
+  if (LINK_OR_MENTION_REGEX.test(text) || EMAIL_REGEX.test(text) || SOCIAL_HANDLE_REGEX.test(text)) {
+    return true;
+  }
+  const phoneMatch = text.match(PHONE_REGEX);
+  if (phoneMatch) {
+    const digitsOnly = phoneMatch[0].replace(/\D/g, '');
+    if (digitsOnly.length >= 9 && digitsOnly.length <= 15) {
+      return true;
+    }
+  }
+  return false;
 }
 
 export interface ImageInspectionResult {
