@@ -1,7 +1,20 @@
+interface SafeAreaInset {
+  top?: number;
+  bottom?: number;
+  left?: number;
+  right?: number;
+}
+
 interface TgWebApp {
   initData?: string;
+  platform?: string;
   ready: () => void;
   expand: () => void;
+  requestFullscreen?: () => void;
+  disableVerticalSwipes?: () => void;
+  safeAreaInset?: SafeAreaInset;
+  contentSafeAreaInset?: SafeAreaInset;
+  onEvent?: (event: string, cb: () => void) => void;
   setHeaderColor?: (color: string) => void;
   setBackgroundColor?: (color: string) => void;
   openTelegramLink?: (url: string) => void;
@@ -16,13 +29,41 @@ function getWebApp(): TgWebApp | null {
   return w.Telegram?.WebApp ?? null;
 }
 
+function applySafeAreas(tg: TgWebApp): void {
+  const safeTop = tg.safeAreaInset?.top ?? 0;
+  const contentTop = tg.contentSafeAreaInset?.top ?? 0;
+  const safeBottom = tg.safeAreaInset?.bottom ?? 0;
+  const totalTop = safeTop + contentTop;
+
+  const root = document.documentElement;
+  root.style.setProperty('--app-safe-top', `${totalTop}px`);
+  root.style.setProperty('--app-safe-bottom', `${safeBottom}px`);
+}
+
 export function initTelegramApp(): void {
   const tg = getWebApp();
   if (!tg) return;
   tg.ready();
   tg.expand();
+  tg.disableVerticalSwipes?.();
+
+  // Request fullscreen on mobile Telegram clients (Bot API 8.0+)
+  const isMobile = tg.platform === 'android' || tg.platform === 'ios';
+  if (isMobile && tg.requestFullscreen) {
+    try {
+      tg.requestFullscreen();
+    } catch {
+      // Ignore if client doesn't support fullscreen
+    }
+  }
+
   tg.setHeaderColor?.('#2B243A');
-  tg.setBackgroundColor?.('#FBF7F2');
+  tg.setBackgroundColor?.('#1F1A2B');
+
+  applySafeAreas(tg);
+  tg.onEvent?.('safeAreaChanged', () => applySafeAreas(tg));
+  tg.onEvent?.('contentSafeAreaChanged', () => applySafeAreas(tg));
+  tg.onEvent?.('fullscreenChanged', () => applySafeAreas(tg));
 }
 
 export function getTelegramInitData(): string {

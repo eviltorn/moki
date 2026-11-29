@@ -229,7 +229,17 @@ export function App() {
   return (
     <div className={`min-h-full w-full bg-[#1F1A2B] flex items-center justify-center sm:p-4 ${theme === 'dark' ? 'theme-dark' : ''}`}>
       {/* Mobile-frame container (full screen on mobile / Telegram Mini App, sleek phone frame on desktop) */}
-      <div className="relative w-full h-dvh sm:h-[820px] sm:max-w-[410px] sm:rounded-[36px] sm:border-[6px] sm:border-[#342C47] sm:shadow-[0_24px_70px_rgba(0,0,0,0.55)] bg-[#FBF7F2] overflow-hidden flex flex-col">
+      <div
+        className="w-full h-dvh sm:h-[820px] sm:max-w-[410px] sm:rounded-[36px] sm:border-[6px] sm:border-[#342C47] sm:shadow-[0_24px_70px_rgba(0,0,0,0.55)] bg-[#FBF7F2] overflow-hidden flex flex-col"
+        style={{ paddingBottom: 'var(--app-safe-bottom, 0px)' }}
+      >
+        {/* Dedicated Telegram Fullscreen Safe Area top bar so UI never overlaps status bar or Close/Menu pills */}
+        <div
+          className="shrink-0 bg-[#2B243A] w-full"
+          style={{ height: 'var(--app-safe-top, 0px)' }}
+        />
+
+        <div className="relative flex-1 min-h-0 flex flex-col overflow-hidden">
         {blockedError ? (
           <div className="flex-1 flex flex-col items-center justify-center bg-[#2B243A] text-[#FBF7F2] px-6 text-center gap-3">
             <div className="text-4xl">🚫</div>
@@ -442,6 +452,7 @@ export function App() {
             {toast}
           </div>
         )}
+        </div>
       </div>
     </div>
   );
