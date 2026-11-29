@@ -45,6 +45,8 @@ export interface Application {
   created_at: string;
   author?: User;
   is_favorited?: boolean;
+  has_chat?: boolean;
+  is_friend?: boolean;
 }
 
 export interface AppResponse {

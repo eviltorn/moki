@@ -101,25 +101,32 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Refresh data when switching tabs, returning from background, or every 15s
+  // Auto-refresh in background every 15s and whenever user returns to the app
   useEffect(() => {
-    if (showOnboarding) return;
-    refreshAll();
-    const timer = setInterval(() => {
+    const interval = setInterval(() => {
       if (document.visibilityState === 'visible') {
         refreshAll();
       }
-    }, 15000);
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') refreshAll();
+    }, 15_000);
+    const onVis = () => {
+      if (document.visibilityState === 'visible') {
+        refreshAll();
+      }
     };
-    document.addEventListener('visibilitychange', onVisible);
+    document.addEventListener('visibilitychange', onVis);
     return () => {
-      clearInterval(timer);
-      document.removeEventListener('visibilitychange', onVisible);
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVis);
     };
+  }, [refreshAll]);
+
+  // Also refresh immediately when switching to Responses or Feed tab
+  useEffect(() => {
+    if (tab === 'responses' || tab === 'feed') {
+      refreshAll();
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab, showOnboarding]);
+  }, [tab]);
 
   const activeFiltersCount =
     filters.categories.length +

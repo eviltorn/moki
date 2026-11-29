@@ -130,6 +130,18 @@ export function ProfileDetailModal({
             {CATEGORY_META[application.category]?.label}
           </span>
 
+          {application.is_friend && (
+            <span className="inline-flex items-center px-2.5 py-1 rounded-xl bg-amber-100 text-amber-800 text-xs font-extrabold">
+              ⭐ Друг
+            </span>
+          )}
+
+          {application.has_chat && (
+            <span className="inline-flex items-center px-2.5 py-1 rounded-xl bg-emerald-100 text-emerald-700 text-xs font-extrabold">
+              💬 Вже є чат
+            </span>
+          )}
+
           {application.rate_amount && (
             <span className="inline-flex items-center px-3 py-1 rounded-xl bg-emerald-100 text-emerald-800 text-xs font-extrabold">
               Рейт: {application.rate_amount} {CURRENCY_SYMBOLS[application.rate_currency ?? 'UAH']}

@@ -131,17 +131,33 @@ export function createApiRoutes(): Hono<Env> {
     })
   );
 
-  // Helper to attach author and is_favorited
+  // Helper to attach author, is_favorited, has_chat, is_friend
   function enrichApps(rows: Record<string, unknown>[], currentUserId: number): Application[] {
     const favRows = db
       .prepare('SELECT application_id FROM favorites WHERE user_id = ?')
       .all(currentUserId) as { application_id: number }[];
     const favSet = new Set(favRows.map((f) => Number(f.application_id)));
 
+    const friendRows = db
+      .prepare('SELECT friend_user_id FROM user_friends WHERE user_id = ?')
+      .all(currentUserId) as { friend_user_id: number }[];
+    const friendSet = new Set(friendRows.map((f) => Number(f.friend_user_id)));
+
+    const chatRows = db
+      .prepare(
+        `SELECT CASE WHEN from_user_id = ? THEN to_user_id ELSE from_user_id END AS peer_id
+         FROM responses
+         WHERE status = 'accepted' AND (from_user_id = ? OR to_user_id = ?)`
+      )
+      .all(currentUserId, currentUserId, currentUserId) as { peer_id: number }[];
+    const chatSet = new Set(chatRows.map((c) => Number(c.peer_id)));
+
     return rows.map((r) => {
       const app = mapApplication(r);
       app.author = getUserById(app.user_id) ?? undefined;
       app.is_favorited = favSet.has(app.id);
+      app.has_chat = chatSet.has(app.user_id);
+      app.is_friend = friendSet.has(app.user_id);
       return app;
     });
   }
@@ -258,6 +274,7 @@ export function createApiRoutes(): Hono<Env> {
     const ageMin = Number(c.req.query('age_min') ?? '0') || 0;
     const ageMax = Number(c.req.query('age_max') ?? '0') || 0;
 
+    // Skipped cards reappear after 7 days; already-matched users stay visible with a badge
     const rows = db
       .prepare(
         `SELECT a.* FROM applications a
@@ -266,16 +283,14 @@ export function createApiRoutes(): Hono<Env> {
            AND u.is_banned = 0
            AND a.user_id != ?
            AND a.user_id NOT IN (SELECT blocked_user_id FROM user_blocks WHERE user_id = ?)
-           AND a.user_id NOT IN (
-             SELECT CASE WHEN from_user_id = ? THEN to_user_id ELSE from_user_id END
-             FROM responses
-             WHERE status = 'accepted' AND (from_user_id = ? OR to_user_id = ?)
+           AND a.id NOT IN (
+             SELECT application_id FROM skips
+             WHERE user_id = ? AND created_at > datetime('now', '-7 days')
            )
-           AND a.id NOT IN (SELECT application_id FROM skips WHERE user_id = ?)
            AND a.id NOT IN (SELECT application_id FROM responses WHERE from_user_id = ?)
          ORDER BY a.id DESC`
       )
-      .all(user.id, user.id, user.id, user.id, user.id, user.id, user.id) as Record<string, unknown>[];
+      .all(user.id, user.id, user.id, user.id) as Record<string, unknown>[];
 
     let apps = enrichApps(rows, user.id);
 

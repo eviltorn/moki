@@ -434,6 +434,16 @@ function SwipeableLeafCard({
           >
             {CATEGORY_META[application.category]?.short ?? application.category}
           </span>
+          {application.is_friend && (
+            <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-extrabold">
+              ⭐ Друг
+            </span>
+          )}
+          {application.has_chat && (
+            <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[11px] font-extrabold">
+              💬 Вже є чат
+            </span>
+          )}
           {application.rate_amount && (
             <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-extrabold">
               {application.rate_amount} {CURRENCY_SYMBOLS[application.rate_currency ?? 'UAH']}
