@@ -226,10 +226,10 @@ export function CreateAppScreen({ onCreated, onCancel }: Props) {
             ))}
 
             {artworks.length < 9 && (
-              <label className="aspect-square rounded-2xl border-2 border-dashed border-[#CFC4B8] bg-white hover:border-[#6C53A8] flex flex-col items-center justify-center gap-1 text-[#6F6680] cursor-pointer">
+              <label className="relative aspect-square rounded-2xl border-2 border-dashed border-[#CFC4B8] bg-white hover:border-[#6C53A8] flex flex-col items-center justify-center gap-1 text-[#6F6680] cursor-pointer">
                 <ImagePlus className="w-6 h-6 text-[#6C53A8]" />
                 <span className="text-[10px] font-bold">{uploading ? 'Перевірка...' : 'Додати арт'}</span>
-                <input type="file" accept="image/*" multiple onChange={handleUpload} className="hidden" />
+                <input type="file" accept="image/*" multiple onChange={handleUpload} className="sr-only" />
               </label>
             )}
           </div>

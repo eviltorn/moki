@@ -107,7 +107,7 @@ export function createApiRoutes(): Hono<Env> {
     '/upload',
     rateLimit({
       windowMs: 5 * 60_000,
-      max: 20,
+      max: 30,
       keyPrefix: 'upload',
       message: 'Забагато завантажень зображень. Спробуйте через кілька хвилин.',
     })

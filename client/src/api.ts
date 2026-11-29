@@ -1,4 +1,5 @@
 import { getTelegramInitData } from './telegram';
+import { prepareImageForUpload } from './imageCompress';
 import type {
   AdminOverview,
   Application,
@@ -145,8 +146,9 @@ export const api = {
     request<{ is_blocked: boolean }>(`/contacts/${targetId}/toggle-block`, { method: 'POST' }),
 
   uploadImage: async (file: File): Promise<{ url: string; is_ai_suspected: boolean; ai_reason: string }> => {
+    const readyFile = await prepareImageForUpload(file);
     const fd = new FormData();
-    fd.append('file', file);
+    fd.append('file', readyFile);
     return request<{ url: string; is_ai_suspected: boolean; ai_reason: string }>('/upload', {
       method: 'POST',
       body: fd,

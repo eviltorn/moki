@@ -49,12 +49,12 @@ function detectRealImageExt(buffer: Buffer): string | null {
 
 class LocalStorageProvider implements StorageProvider {
   async saveFile(buffer: Buffer, _originalName: string, _mimeType: string): Promise<string> {
-    if (buffer.length > 8 * 1024 * 1024) {
-      throw new Error('Файл завеликий (максимум 8 МБ)');
+    if (buffer.length > 20 * 1024 * 1024) {
+      throw new Error('Файл завеликий (максимум 20 МБ)');
     }
     const ext = detectRealImageExt(buffer);
     if (!ext) {
-      throw new Error('Підтримуються лише справжні зображення JPG, PNG, WebP або GIF');
+      throw new Error('Підтримуються лише зображення JPG, PNG, WebP або GIF (HEIC iPhone конвертуйте або збережіть як JPG)');
     }
     const filename = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}${ext}`;
     const fullPath = path.join(UPLOADS_DIR, filename);

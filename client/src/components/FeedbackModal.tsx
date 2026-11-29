@@ -216,7 +216,7 @@ export function FeedbackModal({ onClose, onSubmitted }: Props) {
                 <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-dashed border-[#FF5E7E]/50 bg-white hover:border-[#FF4F79] text-xs font-bold text-[#2B243A] cursor-pointer">
                   <Paperclip className="w-3.5 h-3.5 text-[#E83A65]" />
                   {uploading ? 'Завантаження...' : `Скріншоти (${screenshots.length}/3)`}
-                  <input type="file" accept="image/*" multiple onChange={handleUpload} className="hidden" />
+                  <input type="file" accept="image/*" multiple onChange={handleUpload} className="sr-only" />
                 </label>
               )}
               {screenshots.map((url, idx) => (

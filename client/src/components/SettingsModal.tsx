@@ -132,7 +132,7 @@ export function SettingsModal({
               <label className="absolute right-2.5 bottom-2.5 px-2.5 py-1 rounded-xl bg-[#2B243A]/75 backdrop-blur text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer">
                 <ImagePlus className="w-3.5 h-3.5" />
                 {uploadingCover ? 'Завантаження...' : 'Змінити шапку (3:1)'}
-                <input type="file" accept="image/*" onChange={handleUploadCover} className="hidden" />
+                <input type="file" accept="image/*" onChange={handleUploadCover} className="sr-only" />
               </label>
             </div>
             <div className="px-3.5 py-2.5 flex items-center justify-between">
@@ -149,7 +149,7 @@ export function SettingsModal({
               </div>
               <label className="px-2.5 py-1.5 rounded-xl bg-[#EDE6F7] text-[#5B4196] text-[11px] font-extrabold cursor-pointer">
                 {uploadingAvatar ? '...' : 'Змінити'}
-                <input type="file" accept="image/*" onChange={handleUploadAvatar} className="hidden" />
+                <input type="file" accept="image/*" onChange={handleUploadAvatar} className="sr-only" />
               </label>
             </div>
           </div>
