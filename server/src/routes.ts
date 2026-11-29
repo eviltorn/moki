@@ -972,20 +972,23 @@ export function createApiRoutes(): Hono<Env> {
     return c.json({ response: enrichResponse(updated, me.id) });
   });
 
-  // --- User Profile Preview (for Responses / Contacts) ---
+  // --- User Profile Preview (for Responses / Contacts / All User Applications) ---
   api.get('/users/:id/profile', (c) => {
     const me = c.get('user');
     const targetId = Number(c.req.param('id'));
     const targetUser = getUserById(targetId);
     if (!targetUser) return c.json({ error: 'Користувача не знайдено' }, 404);
 
-    const appRow = db
-      .prepare("SELECT * FROM applications WHERE user_id = ? AND status = 'active' ORDER BY id DESC LIMIT 1")
-      .get(targetId) as Record<string, unknown> | undefined;
+    const statusClause =
+      me.is_admin || me.id === targetId ? "status IN ('active', 'pending')" : "status = 'active'";
+    const appRows = db
+      .prepare(`SELECT * FROM applications WHERE user_id = ? AND ${statusClause} ORDER BY id DESC`)
+      .all(targetId) as Record<string, unknown>[];
 
+    const applications = enrichApps(appRows, me.id);
     let application: Application;
-    if (appRow) {
-      application = enrichApps([appRow], me.id)[0];
+    if (applications.length > 0) {
+      application = applications[0];
     } else {
       application = {
         id: 0,
@@ -1008,7 +1011,7 @@ export function createApiRoutes(): Hono<Env> {
       };
     }
 
-    return c.json({ user: targetUser, application });
+    return c.json({ user: targetUser, application, applications });
   });
 
   // --- Contacts (Friends / Liked / Skipped / Blocked) ---

@@ -2,7 +2,7 @@
 import { motion } from 'framer-motion';
 import { ArrowLeft, Bot, Eye, Flag, ShieldAlert, Star, Trash2 } from 'lucide-react';
 import { api } from '../api';
-import { CATEGORY_META, CURRENCY_SYMBOLS, GENDER_OPTIONS } from '../constants';
+import { CATEGORY_META, GENDER_OPTIONS } from '../constants';
 import type { Application } from '../types';
 import { ZoomableLightbox } from './ZoomableLightbox';
 
@@ -28,6 +28,7 @@ export function ProfileDetailModal({
   onReport,
 }: Props) {
   const [appState, setAppState] = useState<Application>(application);
+  const [authorApps, setAuthorApps] = useState<Application[]>(application.id > 0 ? [application] : []);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [showReport, setShowReport] = useState(false);
   const [reportReason, setReportReason] = useState('');
@@ -38,7 +39,26 @@ export function ProfileDetailModal({
   useEffect(() => {
     setAppState(application);
     setConfirmDeleteApp(false);
+    setRevealedNsfw(false);
   }, [application]);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!application.user_id) return;
+    api
+      .getUserProfile(application.user_id)
+      .then((res) => {
+        if (cancelled) return;
+        const list = res.applications ?? (res.application.id > 0 ? [res.application] : []);
+        if (list.length > 0) {
+          setAuthorApps(list);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [application.user_id]);
 
   const handleAdminFlags = async (patch: {
     age_rating?: 'all' | '16+' | '18+';
@@ -146,21 +166,21 @@ export function ProfileDetailModal({
           {!isOwn && (
             <div className="grid grid-cols-2 gap-2.5 mt-3">
               <button
-                onClick={() => onRespond(application)}
+                onClick={() => onRespond(appState)}
                 className="py-2.5 rounded-xl bg-[#6C53A8] hover:bg-[#5D4696] text-white font-bold text-sm shadow-sm active:scale-95 transition cursor-pointer"
               >
                 Відгукнутися
               </button>
               <button
-                onClick={() => onToggleFavorite(application)}
+                onClick={() => onToggleFavorite(appState)}
                 className={`py-2.5 rounded-xl font-bold text-sm flex items-center justify-center gap-1.5 border transition active:scale-95 cursor-pointer ${
-                  application.is_favorited
+                  appState.is_favorited
                     ? 'bg-[#F8E7CE] border-[#F3B76B] text-[#8E5520]'
                     : 'bg-white border-[#E4DAD0] text-[#2B243A]'
                 }`}
               >
-                <Star className={`w-4 h-4 text-[#F3B76B] ${application.is_favorited ? 'fill-current' : ''}`} />
-                {application.is_favorited ? 'В обраному' : 'В обране'}
+                <Star className={`w-4 h-4 text-[#F3B76B] ${appState.is_favorited ? 'fill-current' : ''}`} />
+                {appState.is_favorited ? 'В обраному' : 'В обране'}
               </button>
             </div>
           )}
@@ -169,6 +189,46 @@ export function ProfileDetailModal({
 
       {/* SCROLLABLE BODY underneath fixed header */}
       <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
+        {/* Switcher when author has multiple applications */}
+        {authorApps.length > 1 && (
+          <div className="space-y-1.5">
+            <div className="text-[11px] font-extrabold text-[#6F6680] uppercase tracking-wider">
+              Усі анкети автора ({authorApps.length})
+            </div>
+            <div className="flex gap-1.5 overflow-x-auto pb-1">
+              {authorApps.map((item) => {
+                const active = item.id === appState.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setAppState(item);
+                      setRevealedNsfw(false);
+                      setConfirmDeleteApp(false);
+                    }}
+                    className={`px-3 py-1.5 rounded-2xl text-left border transition shrink-0 max-w-[200px] cursor-pointer ${
+                      active
+                        ? 'bg-[#6C53A8] text-white border-[#6C53A8] shadow-xs'
+                        : 'bg-white text-[#2B243A] border-[#E4DAD0] hover:border-[#6C53A8]'
+                    }`}
+                  >
+                    <div
+                      className={`text-[10px] font-extrabold ${
+                        active ? 'text-[#EDE6F7]' : 'text-[#6C53A8]'
+                      }`}
+                    >
+                      {CATEGORY_META[item.category]?.short ?? item.category}
+                      {item.status === 'pending' ? ' · ⏳' : ''}
+                    </div>
+                    <div className="text-xs font-bold truncate">{item.title}</div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {/* Category & Safety Markers */}
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center px-3 py-1 rounded-xl bg-[#EDE6F7] text-[#5B4196] text-xs font-extrabold">
@@ -184,12 +244,6 @@ export function ProfileDetailModal({
           {appState.has_chat && (
             <span className="inline-flex items-center px-2.5 py-1 rounded-xl bg-emerald-100 text-emerald-700 text-xs font-extrabold">
               💬 Вже є чат
-            </span>
-          )}
-
-          {appState.rate_amount && (
-            <span className="inline-flex items-center px-3 py-1 rounded-xl bg-emerald-100 text-emerald-800 text-xs font-extrabold">
-              Рейт: {appState.rate_amount} {CURRENCY_SYMBOLS[appState.rate_currency ?? 'UAH']}
             </span>
           )}
 
@@ -403,7 +457,7 @@ export function ProfileDetailModal({
               <button
                 onClick={() => {
                   if (!reportReason.trim()) return;
-                  onReport(application, reportReason.trim());
+                  onReport(appState, reportReason.trim());
                   setReportReason('');
                   setShowReport(false);
                 }}

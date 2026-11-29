@@ -155,7 +155,8 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
-  getUserProfile: (id: number) => request<{ user: User; application: Application }>(`/users/${id}/profile`),
+  getUserProfile: (id: number) =>
+    request<{ user: User; application: Application; applications?: Application[] }>(`/users/${id}/profile`),
 
   getContacts: () => request<{ contacts: ContactItem[] }>('/contacts'),
   toggleFriend: (targetId: number) =>
