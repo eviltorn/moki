@@ -1,8 +1,8 @@
 ﻿import { useState } from 'react';
-import { Ban, BookOpen, MessageSquarePlus, Pencil, Settings, Shield, Star, Trash2, X } from 'lucide-react';
+import { Ban, BookOpen, MessageSquarePlus, Pencil, Settings, Shield, Star, Trash2, Trophy, X } from 'lucide-react';
 import { CATEGORY_META, EXPERIENCE_LEVELS, GENDER_OPTIONS } from '../constants';
 import type { Application, ContactItem, GenderOption, MePayload, User } from '../types';
-import { AchievementsTab } from './AchievementsTab';
+import { AchievementsModal } from './AchievementsModal';
 import { TagSelector } from './TagSelector';
 
 interface Props {
@@ -36,10 +36,11 @@ export function MyProfileScreen({
   onOpenSettings,
   onOpenFeedback,
 }: Props) {
-  const [subTab, setSubTab] = useState<'apps' | 'achieves' | 'contacts' | 'stats'>('apps');
+  const [subTab, setSubTab] = useState<'apps' | 'contacts' | 'stats'>('apps');
   const [contactFilter, setContactFilter] = useState<'all' | 'friends' | 'liked' | 'skipped' | 'blocked'>('all');
   const [editing, setEditing] = useState(false);
   const [showRules, setShowRules] = useState(false);
+  const [showAchieves, setShowAchieves] = useState(false);
 
   const [displayName, setDisplayName] = useState(me.user.display_name);
   const [username, setUsername] = useState(me.user.username);
@@ -104,13 +105,20 @@ export function MyProfileScreen({
           </button>
         </div>
         <h1 className="text-lg font-extrabold text-[#2B243A]">Мій профіль</h1>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           <button
             onClick={onOpenFeedback}
             className="w-9 h-9 rounded-full bg-[#FF4F79]/15 text-[#FF4F79] flex items-center justify-center cursor-pointer"
             title="Зворотній зв'язок"
           >
             <MessageSquarePlus className="w-4 h-4" />
+          </button>
+          <button
+            onClick={() => setShowAchieves(true)}
+            className="w-9 h-9 rounded-full bg-[#F3B76B]/20 text-[#D9822B] flex items-center justify-center cursor-pointer"
+            title="Ачівки"
+          >
+            <Trophy className="w-4 h-4" />
           </button>
           {me.user.is_admin && (
             <button
@@ -179,17 +187,16 @@ export function MyProfileScreen({
         </button>
 
         {/* Sub-tabs */}
-        <div className="grid grid-cols-4 gap-1 mt-4 p-1 rounded-2xl bg-[#EFE8F6]">
+        <div className="grid grid-cols-3 gap-1.5 mt-4 p-1 rounded-2xl bg-[#EFE8F6]">
           {[
-            { id: 'apps', label: 'Заявки' },
-            { id: 'achieves', label: 'Ачівки' },
-            { id: 'contacts', label: `Контакти` },
+            { id: 'apps', label: 'Мої заявки' },
+            { id: 'contacts', label: `Контакти (${contacts.length})` },
             { id: 'stats', label: 'Про себе' },
           ].map((t) => (
             <button
               key={t.id}
-              onClick={() => setSubTab(t.id as 'apps' | 'achieves' | 'contacts' | 'stats')}
-              className={`py-2 rounded-xl text-[11px] font-extrabold transition cursor-pointer ${
+              onClick={() => setSubTab(t.id as 'apps' | 'contacts' | 'stats')}
+              className={`py-2 rounded-xl text-xs font-extrabold transition cursor-pointer ${
                 subTab === t.id ? 'bg-[#6C53A8] text-white' : 'text-[#5B4196]'
               }`}
             >
@@ -200,8 +207,6 @@ export function MyProfileScreen({
 
         {/* Sub-tab content */}
         <div className="mt-3 space-y-2.5">
-          {subTab === 'achieves' && <AchievementsTab />}
-
           {subTab === 'apps' &&
             (myApps.length === 0 ? (
               <div className="text-center py-8 text-sm text-[#6F6680]">
@@ -566,6 +571,8 @@ export function MyProfileScreen({
           </div>
         </div>
       )}
+      {/* Achievements Modal (Artotron-style) */}
+      {showAchieves && <AchievementsModal onClose={() => setShowAchieves(false)} />}
     </div>
   );
 }

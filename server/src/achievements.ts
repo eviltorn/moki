@@ -40,7 +40,7 @@ export function computeUserAchievements(user: User): AchievementItem[] {
     db.prepare('SELECT COUNT(*) as c FROM chat_messages WHERE sender_id = ?').get(user.id) as { c: number }
   ).c;
   const friendsCount = (
-    db.prepare('SELECT COUNT(*) as c FROM friends WHERE user_id = ?').get(user.id) as { c: number }
+    db.prepare('SELECT COUNT(*) as c FROM user_friends WHERE user_id = ?').get(user.id) as { c: number }
   ).c;
 
   // 4. Art challenges (entries, votes, top-3 finished wins)
