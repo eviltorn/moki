@@ -41,7 +41,7 @@ export function CreateAppScreen({ onCreated, onCancel }: Props) {
     setError('');
     try {
       const uploaded: string[] = [];
-      for (const file of Array.from(files).slice(0, 5 - artworks.length)) {
+      for (const file of Array.from(files).slice(0, 9 - artworks.length)) {
         const res = await api.uploadImage(file);
         uploaded.push(res.url);
         if (res.is_ai_suspected) {
@@ -49,7 +49,7 @@ export function CreateAppScreen({ onCreated, onCancel }: Props) {
           setAiDetectedReason(res.ai_reason);
         }
       }
-      setArtworks((prev) => [...prev, ...uploaded].slice(0, 5));
+      setArtworks((prev) => [...prev, ...uploaded].slice(0, 9));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Помилка завантаження фото');
     } finally {
@@ -210,7 +210,7 @@ export function CreateAppScreen({ onCreated, onCancel }: Props) {
         {/* Artworks Upload */}
         <div>
           <label className="text-xs font-extrabold text-[#6F6680] block mb-1.5">
-            Приклади робіт ({artworks.length}/5)
+            Приклади робіт ({artworks.length}/9)
           </label>
           <div className="grid grid-cols-3 gap-2">
             {artworks.map((url, idx) => (
@@ -225,7 +225,7 @@ export function CreateAppScreen({ onCreated, onCancel }: Props) {
               </div>
             ))}
 
-            {artworks.length < 5 && (
+            {artworks.length < 9 && (
               <label className="aspect-square rounded-2xl border-2 border-dashed border-[#CFC4B8] bg-white hover:border-[#6C53A8] flex flex-col items-center justify-center gap-1 text-[#6F6680] cursor-pointer">
                 <ImagePlus className="w-6 h-6 text-[#6C53A8]" />
                 <span className="text-[10px] font-bold">{uploading ? 'Перевірка...' : 'Додати арт'}</span>

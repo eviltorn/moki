@@ -19,7 +19,20 @@ seedDatabase();
 
 const app = new Hono();
 
-app.use('/api/*', cors());
+// Security headers on all responses
+app.use('*', async (c, next) => {
+  await next();
+  c.header('X-Content-Type-Options', 'nosniff');
+  c.header('Referrer-Policy', 'no-referrer');
+});
+
+const allowedOrigin = process.env.WEBAPP_URL?.trim();
+app.use(
+  '/api/*',
+  cors({
+    origin: allowedOrigin && allowedOrigin.startsWith('https://') ? [allowedOrigin, 'http://localhost:5173'] : '*',
+  })
+);
 
 // Serve uploaded artworks (supports bundled seed/covers + persistent DATA_DIR uploads)
 app.get('/uploads/*', async (c) => {

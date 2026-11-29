@@ -17,6 +17,7 @@ import { verifyTelegramInitData } from './auth.js';
 import { storage } from './storage.js';
 import { notifyUser } from './bot.js';
 import { detectAgeRatingFromTags, inspectImageBuffer, validateCustomTags } from './moderation.js';
+import { rateLimit } from './rateLimit.js';
 import type { Application, User } from './types.js';
 
 type Env = {
@@ -85,6 +86,45 @@ export function createApiRoutes(): Hono<Env> {
     c.set('user', user);
     await next();
   });
+
+  // Global API rate limit: 90 req / min per user
+  api.use(
+    '*',
+    rateLimit({
+      windowMs: 60_000,
+      max: 90,
+      keyPrefix: 'api',
+    })
+  );
+
+  // Stricter rate limits on uploads and content creation
+  api.use(
+    '/upload',
+    rateLimit({
+      windowMs: 5 * 60_000,
+      max: 20,
+      keyPrefix: 'upload',
+      message: 'Забагато завантажень зображень. Спробуйте через кілька хвилин.',
+    })
+  );
+  api.use(
+    '/feedback',
+    rateLimit({
+      windowMs: 10 * 60_000,
+      max: 3,
+      keyPrefix: 'feedback',
+      message: 'Ви вже надіслали відгук. Спробуйте пізніше.',
+    })
+  );
+  api.use(
+    '/reports',
+    rateLimit({
+      windowMs: 5 * 60_000,
+      max: 8,
+      keyPrefix: 'reports',
+      message: 'Забагато скарг за короткий час.',
+    })
+  );
 
   // Helper to attach author and is_favorited
   function enrichApps(rows: Record<string, unknown>[], currentUserId: number): Application[] {
@@ -315,6 +355,20 @@ export function createApiRoutes(): Hono<Env> {
 
   api.post('/applications', async (c) => {
     const user = c.get('user');
+
+    // Enforce max 3 active/pending applications per user
+    const currentCount = (
+      db
+        .prepare("SELECT COUNT(*) as c FROM applications WHERE user_id = ? AND status IN ('active', 'pending')")
+        .get(user.id) as { c: number }
+    ).c;
+    if (currentCount >= 3) {
+      return c.json(
+        { error: 'Максимум 3 активні заявки від одного користувача. Видаліть одну з поточних, щоб створити нову.' },
+        400
+      );
+    }
+
     const body = await c.req.json();
 
     const category = String(body.category ?? 'art_friend');
@@ -331,7 +385,7 @@ export function createApiRoutes(): Hono<Env> {
 
     const artworks =
       Array.isArray(body.artworks) && body.artworks.length > 0
-        ? body.artworks.map(String).slice(0, 5)
+        ? body.artworks.map(String).slice(0, 9)
         : [user.cover_url || '/uploads/covers/cover_3.png'];
 
     if (!title || !description) {
