@@ -101,16 +101,26 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Auto-refresh in background every 15s and whenever user returns to the app
+  // Lightweight background poll every 25s (only refreshes badges & responses without re-rendering swipe deck)
+  const refreshNotifications = useCallback(async () => {
+    try {
+      const [meData, respData] = await Promise.all([api.getMe(), api.getResponses()]);
+      setMe(meData);
+      setResponses(respData);
+    } catch {
+      // Ignore transient poll errors
+    }
+  }, []);
+
   useEffect(() => {
     const interval = setInterval(() => {
       if (document.visibilityState === 'visible') {
-        refreshAll();
+        refreshNotifications();
       }
-    }, 15_000);
+    }, 25_000);
     const onVis = () => {
       if (document.visibilityState === 'visible') {
-        refreshAll();
+        refreshNotifications();
       }
     };
     document.addEventListener('visibilitychange', onVis);
@@ -118,15 +128,14 @@ export function App() {
       clearInterval(interval);
       document.removeEventListener('visibilitychange', onVis);
     };
-  }, [refreshAll]);
+  }, [refreshNotifications]);
 
-  // Also refresh immediately when switching to Responses or Feed tab
+  // Refresh immediately when switching to Responses tab
   useEffect(() => {
-    if (tab === 'responses' || tab === 'feed') {
-      refreshAll();
+    if (tab === 'responses') {
+      refreshNotifications();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab]);
+  }, [tab, refreshNotifications]);
 
   const activeFiltersCount =
     filters.categories.length +

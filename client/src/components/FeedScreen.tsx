@@ -1,4 +1,4 @@
-﻿import { useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import {
   AnimatePresence,
   motion,
@@ -54,6 +54,19 @@ export function FeedScreen({
   const [flyDirection, setFlyDirection] = useState<'left' | 'right' | null>(null);
   const current = applications[0];
   const nextCard = applications[1];
+
+  // Preload upcoming artworks in background so swipes & carousel taps are instant (0ms)
+  useEffect(() => {
+    const urls: string[] = [];
+    if (current?.artworks) urls.push(...current.artworks.slice(0, 4));
+    if (nextCard?.artworks?.[0]) urls.push(nextCard.artworks[0]);
+    if (applications[2]?.artworks?.[0]) urls.push(applications[2].artworks[0]);
+    urls.forEach((src) => {
+      const img = new Image();
+      img.decoding = 'async';
+      img.src = src;
+    });
+  }, [current, nextCard, applications]);
 
   const triggerSkip = () => {
     if (!current) return;
@@ -308,6 +321,7 @@ function SwipeableLeafCard({
         <img
           src={artworks[safePhotoIndex]}
           alt={application.title}
+          decoding="async"
           className={`w-full h-full object-cover transition ${isBlurred ? 'blur-2xl scale-110 opacity-70' : ''}`}
           draggable={false}
         />

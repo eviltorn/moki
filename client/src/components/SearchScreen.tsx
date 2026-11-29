@@ -148,6 +148,8 @@ export function SearchScreen({ onSelectApp, onOpenFilters }: Props) {
                     <img
                       src={app.artworks[0] || app.author?.avatar_url || '/artlink_logo.svg'}
                       alt={app.author?.display_name}
+                      loading="lazy"
+                      decoding="async"
                       className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
                     />
                     <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-md bg-[#2B243A]/75 text-[9px] font-bold text-[#FBF7F2]">

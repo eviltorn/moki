@@ -62,6 +62,19 @@ export function ZoomableLightbox({ artworks, initialIndex, onClose }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [total]);
 
+  // Preload adjacent gallery images so slide transitions never stutter
+  useEffect(() => {
+    if (total <= 1) return;
+    const nextIdx = (index + 1) % total;
+    const prevIdx = (index - 1 + total) % total;
+    [artworks[nextIdx], artworks[prevIdx]].forEach((src) => {
+      if (!src) return;
+      const img = new Image();
+      img.decoding = 'async';
+      img.src = src;
+    });
+  }, [index, total, artworks]);
+
   const clampOffset = (nx: number, ny: number, targetScale: number) => {
     const img = imgRef.current;
     const box = containerRef.current;

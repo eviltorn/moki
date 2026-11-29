@@ -288,7 +288,8 @@ export function createApiRoutes(): Hono<Env> {
              WHERE user_id = ? AND created_at > datetime('now', '-7 days')
            )
            AND a.id NOT IN (SELECT application_id FROM responses WHERE from_user_id = ?)
-         ORDER BY a.id DESC`
+         ORDER BY a.id DESC
+         LIMIT 50`
       )
       .all(user.id, user.id, user.id, user.id) as Record<string, unknown>[];
 
@@ -357,7 +358,8 @@ export function createApiRoutes(): Hono<Env> {
          WHERE a.status = 'active'
            AND u.is_banned = 0
            AND a.user_id NOT IN (SELECT blocked_user_id FROM user_blocks WHERE user_id = ?)
-         ORDER BY a.id DESC`
+         ORDER BY a.id DESC
+         LIMIT 80`
       )
       .all(user.id) as Record<string, unknown>[];
 
