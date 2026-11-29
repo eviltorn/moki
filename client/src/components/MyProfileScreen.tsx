@@ -49,10 +49,19 @@ export function MyProfileScreen({
   const [experience, setExperience] = useState(me.user.experience);
   const [tags, setTags] = useState<string[]>(me.user.tags);
   const [saving, setSaving] = useState(false);
+  const [profileError, setProfileError] = useState('');
 
   const genderLabel = GENDER_OPTIONS.find((g) => g.value === me.user.gender)?.label ?? 'Не вказано';
 
   const handleSave = async () => {
+    setProfileError('');
+    if (age !== '') {
+      const parsed = Number(age);
+      if (!Number.isFinite(parsed) || parsed < 12 || parsed > 99) {
+        setProfileError('Користуватися MOKI дозволено з 12 років (вкажіть вік від 12 до 99).');
+        return;
+      }
+    }
     setSaving(true);
     try {
       await onUpdateProfile({
@@ -60,12 +69,14 @@ export function MyProfileScreen({
         username,
         age: age ? Number(age) : null,
         gender,
-        show_nsfw: showNsfw,
+        show_nsfw: age && Number(age) < 18 ? false : showNsfw,
         bio,
         experience,
         tags,
       });
       setEditing(false);
+    } catch (err) {
+      setProfileError(err instanceof Error ? err.message : 'Не вдалося зберегти профіль');
     } finally {
       setSaving(false);
     }
@@ -426,6 +437,11 @@ export function MyProfileScreen({
             </button>
           </div>
           <div className="flex-1 overflow-y-auto p-4 space-y-3.5">
+            {profileError && (
+              <div className="p-2.5 rounded-xl bg-rose-500/15 border border-rose-400/40 text-rose-600 text-xs font-bold">
+                {profileError}
+              </div>
+            )}
             <div>
               <label className="text-xs font-extrabold text-[#6F6680]">Ім'я / псевдонім</label>
               <input
@@ -445,12 +461,14 @@ export function MyProfileScreen({
                 />
               </div>
               <div>
-                <label className="text-xs font-extrabold text-[#6F6680]">Вік</label>
+                <label className="text-xs font-extrabold text-[#6F6680]">Вік (12+)</label>
                 <input
                   type="number"
+                  min={12}
+                  max={99}
                   value={age}
                   onChange={(e) => setAge(e.target.value)}
-                  placeholder="22"
+                  placeholder="18"
                   className="w-full mt-1 px-3.5 py-2.5 rounded-xl bg-white border border-[#E4DAD0] text-sm font-semibold"
                 />
               </div>

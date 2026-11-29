@@ -202,9 +202,14 @@ export function createApiRoutes(): Hono<Env> {
 
     const displayName = typeof body.display_name === 'string' ? body.display_name.trim().slice(0, 60) : user.display_name;
     const username = typeof body.username === 'string' ? body.username.replace(/^@/, '').trim().slice(0, 40) : user.username;
-    const age = body.age === null || body.age === '' ? null : Number(body.age) || user.age;
+    const ageRaw = body.age === null || body.age === '' ? null : Number(body.age);
+    if (ageRaw !== null && (!Number.isFinite(ageRaw) || ageRaw < 12 || ageRaw > 99)) {
+      return c.json({ error: 'Користуватися MOKI дозволено з 12 років (вкажіть вік від 12 до 99).' }, 400);
+    }
+    const age = ageRaw !== null ? Math.floor(ageRaw) : user.age;
     const gender = typeof body.gender === 'string' ? body.gender : user.gender;
-    const showNsfw = typeof body.show_nsfw === 'boolean' ? (body.show_nsfw ? 1 : 0) : user.show_nsfw ? 1 : 0;
+    const requestedNsfw = typeof body.show_nsfw === 'boolean' ? body.show_nsfw : user.show_nsfw;
+    const showNsfw = age !== null && age < 18 ? 0 : requestedNsfw ? 1 : 0;
     const notificationsEnabled =
       typeof body.notifications_enabled === 'boolean'
         ? body.notifications_enabled

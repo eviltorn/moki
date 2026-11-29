@@ -18,6 +18,7 @@ interface TgWebApp {
   setHeaderColor?: (color: string) => void;
   setBackgroundColor?: (color: string) => void;
   openTelegramLink?: (url: string) => void;
+  openLink?: (url: string) => void;
   HapticFeedback?: {
     impactOccurred: (style: 'light' | 'medium' | 'heavy') => void;
     notificationOccurred: (type: 'error' | 'success' | 'warning') => void;
@@ -85,6 +86,15 @@ export function openTelegramChat(username: string): void {
   const tg = getWebApp();
   if (tg?.openTelegramLink) {
     tg.openTelegramLink(url);
+  } else {
+    window.open(url, '_blank', 'noopener,noreferrer');
+  }
+}
+
+export function openExternalLink(url: string): void {
+  const tg = getWebApp();
+  if (tg?.openLink) {
+    tg.openLink(url);
   } else {
     window.open(url, '_blank', 'noopener,noreferrer');
   }

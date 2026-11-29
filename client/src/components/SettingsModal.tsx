@@ -1,7 +1,9 @@
 ﻿import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { ImagePlus, MessageSquareHeart, Moon, Share2, Sparkles, Sun, X } from 'lucide-react';
+import { Coffee, ExternalLink, ImagePlus, MessageSquareHeart, Moon, Share2, Sparkles, Sun, X } from 'lucide-react';
 import { api } from '../api';
+import { PATCH_NOTES, SUPPORT_JAR_URL } from '../constants';
+import { openExternalLink } from '../telegram';
 import type { User } from '../types';
 
 interface Props {
@@ -37,6 +39,7 @@ export function SettingsModal({
   const [showNsfw, setShowNsfw] = useState(user.show_nsfw);
   const [isOnline, setIsOnline] = useState(user.is_online);
   const [notificationsEnabled, setNotificationsEnabled] = useState(user.notifications_enabled ?? true);
+  const [showChangelog, setShowChangelog] = useState(false);
 
   const handleUploadCover = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -237,17 +240,88 @@ export function SettingsModal({
             Запросити друзів-художників у MOKI
           </button>
 
-          <div className="p-3.5 rounded-2xl bg-white border border-[#E4DAD0] flex items-start gap-2.5">
-            <Sparkles className="w-4 h-4 text-[#F3B76B] shrink-0 mt-0.5" />
-            <div className="text-xs">
-              <div className="font-extrabold text-[#2B243A]">Інші творчі інструменти</div>
-              <p className="text-[#6F6680] mt-0.5 leading-snug">
-                Тут згодом з'являться корисні сервіси для пошуку ідей та натхнення.
-              </p>
+          <button
+            onClick={() => setShowChangelog(true)}
+            className="w-full p-3.5 rounded-2xl bg-white border border-[#E4DAD0] hover:border-[#6C53A8]/60 text-[#2B243A] font-extrabold text-xs flex items-center justify-between transition cursor-pointer"
+          >
+            <span className="flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-[#F3B76B]" />
+              Що нового в MOKI (Патчноути)
+            </span>
+            <span className="px-2 py-0.5 rounded-full bg-[#EDE6F7] text-[#5B4196] text-[10px]">
+              {PATCH_NOTES[0].version}
+            </span>
+          </button>
+
+          {/* Support Project (Monobank Jar) */}
+          <div className="p-3.5 rounded-2xl bg-white border border-[#E4DAD0] space-y-2.5">
+            <div className="flex items-start gap-2.5">
+              <Coffee className="w-4 h-4 text-[#FF5468] shrink-0 mt-0.5" />
+              <div className="text-xs">
+                <div className="font-extrabold text-[#2B243A]">Підтримка проєкту MOKI</div>
+                <p className="text-[#6F6680] mt-0.5 leading-snug">
+                  MOKI працює безкоштовно і без реклами. Донати на банку йдуть на оплату сервера та розвиток спільноти.
+                </p>
+              </div>
             </div>
+            <button
+              onClick={() => openExternalLink(SUPPORT_JAR_URL)}
+              className="w-full py-2.5 rounded-xl bg-[#2B243A] hover:bg-[#3B3250] text-white font-extrabold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer"
+            >
+              <span>Підтримати на Monobank</span>
+              <ExternalLink className="w-3.5 h-3.5 text-[#F3B76B]" />
+            </button>
           </div>
         </div>
       </div>
+
+      {/* Patch Notes Modal */}
+      {showChangelog && (
+        <div className="absolute inset-0 z-50 bg-[#1B1626]/70 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-sm max-h-[85%] bg-[#FBF7F2] rounded-3xl border border-[#EAE1D7] shadow-2xl flex flex-col overflow-hidden">
+            <div className="px-4 py-3.5 border-b border-[#EAE1D7] flex items-center justify-between">
+              <div className="flex items-center gap-2 font-extrabold text-sm text-[#2B243A]">
+                <Sparkles className="w-4 h-4 text-[#F3B76B]" />
+                <span>Що нового в MOKI</span>
+              </div>
+              <button
+                onClick={() => setShowChangelog(false)}
+                className="p-1 rounded-full hover:bg-[#EDE6F7] text-[#2B243A] cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-4 space-y-4">
+              {PATCH_NOTES.map((patch) => (
+                <div key={patch.version} className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="px-2.5 py-0.5 rounded-full bg-[#6C53A8] text-white text-xs font-extrabold">
+                      {patch.version}
+                    </span>
+                    <span className="text-[11px] font-bold text-[#8C829E]">{patch.date}</span>
+                  </div>
+                  <ul className="space-y-1.5 pt-1">
+                    {patch.items.map((item, idx) => (
+                      <li key={idx} className="text-xs text-[#3B3250] leading-relaxed flex gap-2">
+                        <span className="text-[#FF5468] font-bold">•</span>
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+            <div className="p-3.5 border-t border-[#EAE1D7]">
+              <button
+                onClick={() => setShowChangelog(false)}
+                className="w-full py-2.5 rounded-xl bg-[#6C53A8] text-white font-extrabold text-xs cursor-pointer"
+              >
+                Закрити
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </motion.div>
   );
 }
