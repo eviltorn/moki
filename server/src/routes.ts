@@ -533,6 +533,8 @@ export function createApiRoutes(): Hono<Env> {
         is_ai: false,
         ai_detected_reason: '',
         age_rating: 'all',
+        rate_amount: '',
+        rate_currency: 'UAH',
         status: 'active',
         created_at: targetUser.created_at,
         author: targetUser,
