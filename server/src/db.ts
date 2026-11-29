@@ -141,6 +141,8 @@ ensureColumn('users', 'role', "TEXT NOT NULL DEFAULT 'user'");
 ensureColumn('applications', 'is_ai', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('applications', 'ai_detected_reason', "TEXT NOT NULL DEFAULT ''");
 ensureColumn('applications', 'age_rating', "TEXT NOT NULL DEFAULT 'all'");
+ensureColumn('applications', 'rate_amount', "TEXT NOT NULL DEFAULT ''");
+ensureColumn('applications', 'rate_currency', "TEXT NOT NULL DEFAULT 'UAH'");
 ensureColumn('feedback', 'is_read', 'INTEGER NOT NULL DEFAULT 0');
 
 // Promote existing is_admin=1 users to owner if role is still default
@@ -183,6 +185,10 @@ export function mapApplication(row: Record<string, unknown>): Application {
     is_ai: Boolean(row.is_ai),
     ai_detected_reason: String(row.ai_detected_reason ?? ''),
     age_rating: (row.age_rating as Application['age_rating']) ?? 'all',
+    rate_amount: String(row.rate_amount ?? ''),
+    rate_currency: (['UAH', 'USD', 'EUR'].includes(String(row.rate_currency))
+      ? String(row.rate_currency)
+      : 'UAH') as Application['rate_currency'],
     status: row.status as Application['status'],
     created_at: String(row.created_at ?? ''),
   };

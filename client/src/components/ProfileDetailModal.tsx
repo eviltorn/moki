@@ -1,7 +1,7 @@
 ﻿import { useEffect, useState } from 'react';
 import { AnimatePresence, motion, type PanInfo } from 'framer-motion';
 import { ArrowLeft, Bot, ChevronLeft, ChevronRight, Eye, Flag, Star, X } from 'lucide-react';
-import { CATEGORY_META, GENDER_OPTIONS } from '../constants';
+import { CATEGORY_META, CURRENCY_SYMBOLS, GENDER_OPTIONS } from '../constants';
 import { haptic } from '../telegram';
 import type { Application } from '../types';
 
@@ -166,6 +166,12 @@ export function ProfileDetailModal({
           <span className="inline-flex items-center px-3 py-1 rounded-xl bg-[#EDE6F7] text-[#5B4196] text-xs font-extrabold">
             {CATEGORY_META[application.category]?.label}
           </span>
+
+          {application.rate_amount && (
+            <span className="inline-flex items-center px-3 py-1 rounded-xl bg-emerald-100 text-emerald-800 text-xs font-extrabold">
+              Рейт: {application.rate_amount} {CURRENCY_SYMBOLS[application.rate_currency ?? 'UAH']}
+            </span>
+          )}
 
           {application.is_ai && (
             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-amber-100 text-amber-900 text-xs font-extrabold">

@@ -123,6 +123,12 @@ export const GENDER_OPTIONS: { value: GenderOption; label: string; short: string
   { value: 'other', label: 'Інше', short: 'інше' },
 ];
 
+export const CURRENCY_SYMBOLS: Record<'UAH' | 'USD' | 'EUR', string> = {
+  UAH: '₴',
+  USD: '$',
+  EUR: '€',
+};
+
 export const EXPERIENCE_LEVELS = ['Будь-який', 'Початківець', 'Середній', 'Просунутий', 'Профі'];
 
 export const TIMEZONES = ['Будь-який', 'Київ (UTC+2)', 'Львів (UTC+2)', 'Одеса (UTC+2)', 'Європа (UTC+1)', 'Інший'];

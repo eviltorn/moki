@@ -340,6 +340,10 @@ export function createApiRoutes(): Hono<Env> {
 
     const isAi = Boolean(body.is_ai);
     const aiDetectedReason = typeof body.ai_detected_reason === 'string' ? body.ai_detected_reason.slice(0, 120) : '';
+    const rateAmount = typeof body.rate_amount === 'string' ? body.rate_amount.trim().slice(0, 40) : '';
+    const rateCurrency = ['UAH', 'USD', 'EUR'].includes(String(body.rate_currency))
+      ? String(body.rate_currency)
+      : 'UAH';
     const tagRating = detectAgeRatingFromTags(tags);
     const ageRating =
       body.age_rating === '18+' || tagRating === '18+'
@@ -355,8 +359,8 @@ export function createApiRoutes(): Hono<Env> {
 
     const info = db
       .prepare(
-        `INSERT INTO applications (user_id, category, title, description, tags, artworks, is_ai, ai_detected_reason, age_rating, status)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO applications (user_id, category, title, description, tags, artworks, is_ai, ai_detected_reason, age_rating, rate_amount, rate_currency, status)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         user.id,
@@ -368,6 +372,8 @@ export function createApiRoutes(): Hono<Env> {
         isAi ? 1 : 0,
         aiDetectedReason,
         ageRating,
+        rateAmount,
+        rateCurrency,
         status
       );
 

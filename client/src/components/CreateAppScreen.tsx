@@ -24,6 +24,8 @@ export function CreateAppScreen({ onCreated, onCancel }: Props) {
   const [description, setDescription] = useState('');
   const [tags, setTags] = useState<string[]>(['2D', 'Digital Art']);
   const [artworks, setArtworks] = useState<string[]>([]);
+  const [rateAmount, setRateAmount] = useState('');
+  const [rateCurrency, setRateCurrency] = useState<'UAH' | 'USD' | 'EUR'>('UAH');
   const [isAi, setIsAi] = useState(false);
   const [aiDetectedReason, setAiDetectedReason] = useState('');
   const [uploading, setUploading] = useState(false);
@@ -72,6 +74,8 @@ export function CreateAppScreen({ onCreated, onCancel }: Props) {
         artworks,
         is_ai: isAi,
         ai_detected_reason: aiDetectedReason,
+        rate_amount: category === 'showcase' ? rateAmount.trim() : '',
+        rate_currency: rateCurrency,
       });
       onCreated(Boolean(res.sent_to_moderation));
     } catch (err) {
@@ -154,6 +158,46 @@ export function CreateAppScreen({ onCreated, onCancel }: Props) {
             className="w-full mt-1 px-3.5 py-2.5 rounded-2xl bg-white border border-[#E4DAD0] text-sm focus:outline-none focus:border-[#6C53A8]"
           />
         </div>
+
+        {/* Rate / Price input for Portfolio / Self-presentation */}
+        {category === 'showcase' && (
+          <div>
+            <label className="text-xs font-extrabold text-[#6F6680] block mb-1">
+              Рейт / вартість робіт (за бажанням)
+            </label>
+            <div className="flex gap-2">
+              <input
+                value={rateAmount}
+                onChange={(e) => setRateAmount(e.target.value)}
+                placeholder="Напр.: від 500 або 20-50"
+                maxLength={40}
+                className="flex-1 px-3.5 py-2.5 rounded-2xl bg-white border border-[#E4DAD0] text-sm font-semibold focus:outline-none focus:border-[#6C53A8]"
+              />
+              <div className="flex rounded-2xl bg-[#EFE8F6] p-1 gap-0.5 shrink-0">
+                {(
+                  [
+                    { code: 'UAH', sym: '₴' },
+                    { code: 'USD', sym: '$' },
+                    { code: 'EUR', sym: '€' },
+                  ] as const
+                ).map((cur) => (
+                  <button
+                    key={cur.code}
+                    type="button"
+                    onClick={() => setRateCurrency(cur.code)}
+                    className={`w-9 rounded-xl text-sm font-extrabold transition cursor-pointer ${
+                      rateCurrency === cur.code
+                        ? 'bg-[#6C53A8] text-white shadow-sm'
+                        : 'text-[#5B4196] hover:bg-white/40'
+                    }`}
+                  >
+                    {cur.sym}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Grouped Tags with Custom Tags & Profanity Filter */}
         <div>

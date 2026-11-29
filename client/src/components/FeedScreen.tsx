@@ -18,7 +18,7 @@ import {
   Star,
   X,
 } from 'lucide-react';
-import { CATEGORY_META, GENDER_OPTIONS } from '../constants';
+import { CATEGORY_META, CURRENCY_SYMBOLS, GENDER_OPTIONS } from '../constants';
 import { haptic } from '../telegram';
 import type { Application, User } from '../types';
 
@@ -426,7 +426,7 @@ function SwipeableLeafCard({
           </button>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           <span
             className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold ${
               CATEGORY_META[application.category]?.badgeBg ?? 'bg-[#EDE6F7] text-[#5B4196]'
@@ -434,6 +434,11 @@ function SwipeableLeafCard({
           >
             {CATEGORY_META[application.category]?.short ?? application.category}
           </span>
+          {application.rate_amount && (
+            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-extrabold">
+              {application.rate_amount} {CURRENCY_SYMBOLS[application.rate_currency ?? 'UAH']}
+            </span>
+          )}
         </div>
 
         <p className="text-sm text-[#3B3250] font-semibold line-clamp-2 leading-snug">{application.title}</p>

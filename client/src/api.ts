@@ -57,6 +57,8 @@ export const api = {
     is_ai?: boolean;
     ai_detected_reason?: string;
     age_rating?: 'all' | '16+' | '18+';
+    rate_amount?: string;
+    rate_currency?: 'UAH' | 'USD' | 'EUR';
   }) =>
     request<{ application: Application; sent_to_moderation?: boolean }>('/applications', {
       method: 'POST',
