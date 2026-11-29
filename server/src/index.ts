@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { cors } from 'hono/cors';
 import { seedDatabase } from './db.js';
 import { createApiRoutes } from './routes.js';
@@ -64,7 +64,7 @@ app.route('/api', createApiRoutes());
 
 // In production, serve built React Mini App (disable cache on index.html so Telegram WebView updates immediately)
 if (fs.existsSync(CLIENT_DIST)) {
-  const sendIndex = async (c: { header: (k: string, v: string) => void; html: (s: string) => Response }) => {
+  const sendIndex = async (c: Context) => {
     c.header('Cache-Control', 'no-store, no-cache, must-revalidate');
     const html = await fs.promises.readFile(path.join(CLIENT_DIST, 'index.html'), 'utf-8');
     return c.html(html);
