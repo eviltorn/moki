@@ -122,20 +122,32 @@ export function AdminPanelScreen({ currentUser, onClose }: Props) {
           <>
             {/* User & Community Analytics Summary */}
             {data.analytics && (
-              <div className="grid grid-cols-2 gap-2 pb-1">
-                <div className="rounded-2xl bg-[#342C47] p-3 border border-white/10">
-                  <div className="text-xl font-extrabold text-[#FBF7F2]">{data.analytics.total_users}</div>
-                  <div className="text-[11px] text-white/65">Усього користувачів</div>
-                  <div className="text-[10px] text-[#D7BFE8] mt-1">
-                    З анкетами: {data.analytics.users_with_apps} · Без анкет: {data.analytics.users_without_apps}
+              <div className="space-y-2 pb-1">
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="rounded-2xl bg-[#342C47] p-3 border border-white/10">
+                    <div className="text-xl font-extrabold text-[#FBF7F2]">{data.analytics.total_users}</div>
+                    <div className="text-[11px] text-white/65">Усього користувачів</div>
+                    <div className="text-[10px] text-[#D7BFE8] mt-1">
+                      З анкетами: {data.analytics.users_with_apps} · Без: {data.analytics.users_without_apps}
+                    </div>
+                  </div>
+                  <div className="rounded-2xl bg-[#342C47] p-3 border border-white/10">
+                    <div className="text-xl font-extrabold text-[#F3B76B]">{data.analytics.active_apps}</div>
+                    <div className="text-[11px] text-white/65">Активних заявок</div>
+                    <div className="text-[10px] text-emerald-300 mt-1">
+                      Метчів: {data.analytics.total_matches} · Повідомлень: {data.analytics.total_messages}
+                    </div>
                   </div>
                 </div>
-                <div className="rounded-2xl bg-[#342C47] p-3 border border-white/10">
-                  <div className="text-xl font-extrabold text-[#F3B76B]">{data.analytics.active_apps}</div>
-                  <div className="text-[11px] text-white/65">Активних заявок</div>
-                  <div className="text-[10px] text-emerald-300 mt-1">
-                    Метчів: {data.analytics.total_matches} · Чатів/пов.: {data.analytics.total_messages}
-                  </div>
+                <div className="rounded-2xl bg-[#342C47] px-3 py-2.5 border border-white/10 flex items-center justify-between text-[11px]">
+                  <span className="text-white/75">
+                    💬 Живих діалогів:{' '}
+                    <strong className="text-emerald-300">{data.analytics.two_way_chats ?? 0}</strong>{' '}
+                    <span className="text-white/50">(з {data.analytics.active_chats ?? 0} чатів)</span>
+                  </span>
+                  <span className="text-[#D7BFE8] font-bold">
+                    ✈️ Дали TG: {data.analytics.tg_shared_chats ?? 0}
+                  </span>
                 </div>
               </div>
             )}

@@ -155,6 +155,9 @@ export interface AdminOverview {
     total_likes: number;
     total_matches: number;
     total_messages: number;
+    active_chats?: number;
+    two_way_chats?: number;
+    tg_shared_chats?: number;
   };
   rules: string;
   premoderation: boolean;

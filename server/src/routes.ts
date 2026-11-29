@@ -1261,6 +1261,25 @@ export function createApiRoutes(): Hono<Env> {
       db.prepare("SELECT COUNT(*) as c FROM responses WHERE status = 'accepted'").get() as { c: number }
     ).c;
     const totalMessages = (db.prepare('SELECT COUNT(*) as c FROM chat_messages').get() as { c: number }).c;
+    const activeChats = (
+      db.prepare('SELECT COUNT(DISTINCT response_id) as c FROM chat_messages').get() as { c: number }
+    ).c;
+    const twoWayChats = (
+      db
+        .prepare(
+          `SELECT COUNT(*) as c FROM (
+             SELECT response_id FROM chat_messages GROUP BY response_id HAVING COUNT(DISTINCT sender_id) >= 2
+           )`
+        )
+        .get() as { c: number }
+    ).c;
+    const tgSharedChats = (
+      db
+        .prepare(
+          "SELECT COUNT(*) as c FROM responses WHERE status = 'accepted' AND (from_shared_tg = 1 OR to_shared_tg = 1)"
+        )
+        .get() as { c: number }
+    ).c;
 
     return c.json({
       pending_applications: enrichApps(pendingRows, c.get('user').id),
@@ -1277,6 +1296,9 @@ export function createApiRoutes(): Hono<Env> {
         total_likes: totalLikes,
         total_matches: totalMatches,
         total_messages: totalMessages,
+        active_chats: activeChats,
+        two_way_chats: twoWayChats,
+        tg_shared_chats: tgSharedChats,
       },
       rules: getSetting('rules', ''),
       premoderation: getSetting('premoderation', 'false') === 'true',
