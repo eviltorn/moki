@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { haptic } from '../telegram';
 
@@ -10,8 +11,10 @@ interface Props {
 
 export function ZoomableLightbox({ artworks, initialIndex, onClose }: Props) {
   const [index, setIndex] = useState(initialIndex);
+  const [slideDir, setSlideDir] = useState<number>(1);
   const [scale, setScale] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const [dragX, setDragX] = useState(0);
   const [isAnimating, setIsAnimating] = useState(false);
 
   const imgRef = useRef<HTMLImageElement | null>(null);
@@ -21,8 +24,7 @@ export function ZoomableLightbox({ artworks, initialIndex, onClose }: Props) {
   const pinchStartDist = useRef<number | null>(null);
   const pinchStartScale = useRef<number>(1);
   const panStart = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null);
-  const swipeStart = useRef<{ x: number; y: number; time: number } | null>(null);
-  const lastTapTime = useRef<number>(0);
+  const swipeStart = useRef<{ x: number; y: number } | null>(null);
 
   const total = artworks.length;
 
@@ -30,12 +32,14 @@ export function ZoomableLightbox({ artworks, initialIndex, onClose }: Props) {
     setIsAnimating(animate);
     setScale(1);
     setOffset({ x: 0, y: 0 });
+    setDragX(0);
   };
 
   const goNext = () => {
     if (total <= 1) return;
     haptic('light');
     resetZoom(false);
+    setSlideDir(1);
     setIndex((i) => (i + 1) % total);
   };
 
@@ -43,6 +47,7 @@ export function ZoomableLightbox({ artworks, initialIndex, onClose }: Props) {
     if (total <= 1) return;
     haptic('light');
     resetZoom(false);
+    setSlideDir(-1);
     setIndex((i) => (i - 1 + total) % total);
   };
 
@@ -72,42 +77,6 @@ export function ZoomableLightbox({ artworks, initialIndex, onClose }: Props) {
     };
   };
 
-  const getOriginalPixelScale = () => {
-    const img = imgRef.current;
-    if (!img || !img.offsetWidth || !img.offsetHeight) return 2.5;
-    const dpr = window.devicePixelRatio || 1;
-    // Scale needed so 1 CSS pixel roughly matches 1 original image pixel
-    const ratioW = img.naturalWidth / (img.offsetWidth * dpr);
-    const ratioH = img.naturalHeight / (img.offsetHeight * dpr);
-    const orig = Math.max(ratioW, ratioH);
-    // Ensure a noticeable zoom even on smaller images, cap at 6x
-    return Math.max(2, Math.min(6, orig > 1.25 ? orig : 2.5));
-  };
-
-  const toggleDoubleTapZoom = (clientX: number, clientY: number) => {
-    haptic('light');
-    setIsAnimating(true);
-    if (scale > 1.05) {
-      setScale(1);
-      setOffset({ x: 0, y: 0 });
-      return;
-    }
-
-    const targetScale = getOriginalPixelScale();
-    const box = containerRef.current;
-    if (box) {
-      const rect = box.getBoundingClientRect();
-      const dx = clientX - (rect.left + rect.width / 2);
-      const dy = clientY - (rect.top + rect.height / 2);
-      const nextOffset = clampOffset(-dx * (targetScale - 1), -dy * (targetScale - 1), targetScale);
-      setScale(targetScale);
-      setOffset(nextOffset);
-    } else {
-      setScale(targetScale);
-      setOffset({ x: 0, y: 0 });
-    }
-  };
-
   const handleTouchStart = (e: React.TouchEvent) => {
     setIsAnimating(false);
     if (e.touches.length === 2) {
@@ -117,24 +86,17 @@ export function ZoomableLightbox({ artworks, initialIndex, onClose }: Props) {
       pinchStartScale.current = scale;
       panStart.current = null;
       swipeStart.current = null;
+      setDragX(0);
       return;
     }
 
     if (e.touches.length === 1) {
       const t = e.touches[0];
-      const now = Date.now();
-      if (now - lastTapTime.current < 280) {
-        lastTapTime.current = 0;
-        toggleDoubleTapZoom(t.clientX, t.clientY);
-        return;
-      }
-      lastTapTime.current = now;
-
       if (scale > 1.02) {
         panStart.current = { x: t.clientX, y: t.clientY, ox: offset.x, oy: offset.y };
         swipeStart.current = null;
       } else {
-        swipeStart.current = { x: t.clientX, y: t.clientY, time: now };
+        swipeStart.current = { x: t.clientX, y: t.clientY };
         panStart.current = null;
       }
     }
@@ -145,18 +107,22 @@ export function ZoomableLightbox({ artworks, initialIndex, onClose }: Props) {
       const t1 = e.touches[0];
       const t2 = e.touches[1];
       const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
-      const maxScale = Math.max(4, getOriginalPixelScale() * 1.5);
-      const nextScale = Math.max(1, Math.min(maxScale, pinchStartScale.current * (dist / pinchStartDist.current)));
+      const nextScale = Math.max(1, Math.min(5, pinchStartScale.current * (dist / pinchStartDist.current)));
       setScale(nextScale);
       setOffset((cur) => clampOffset(cur.x, cur.y, nextScale));
       return;
     }
 
-    if (e.touches.length === 1 && panStart.current && scale > 1.02) {
+    if (e.touches.length === 1) {
       const t = e.touches[0];
-      const nx = panStart.current.ox + (t.clientX - panStart.current.x);
-      const ny = panStart.current.oy + (t.clientY - panStart.current.y);
-      setOffset(clampOffset(nx, ny, scale));
+      if (panStart.current && scale > 1.02) {
+        const nx = panStart.current.ox + (t.clientX - panStart.current.x);
+        const ny = panStart.current.oy + (t.clientY - panStart.current.y);
+        setOffset(clampOffset(nx, ny, scale));
+      } else if (swipeStart.current && scale <= 1.02 && total > 1) {
+        const dx = t.clientX - swipeStart.current.x;
+        setDragX(dx);
+      }
     }
   };
 
@@ -164,7 +130,9 @@ export function ZoomableLightbox({ artworks, initialIndex, onClose }: Props) {
     if (e.touches.length < 2) {
       pinchStartDist.current = null;
       if (scale <= 1.03) {
-        resetZoom(true);
+        setIsAnimating(true);
+        setScale(1);
+        setOffset({ x: 0, y: 0 });
       }
     }
 
@@ -172,11 +140,16 @@ export function ZoomableLightbox({ artworks, initialIndex, onClose }: Props) {
       const t = e.changedTouches[0];
       const dx = t.clientX - swipeStart.current.x;
       const dy = Math.abs(t.clientY - swipeStart.current.y);
-      if (Math.abs(dx) > 55 && dy < 90) {
+      swipeStart.current = null;
+
+      if (Math.abs(dx) > 55 && dy < 110 && total > 1) {
+        setDragX(0);
         if (dx < 0) goNext();
         else goPrev();
+      } else {
+        setIsAnimating(true);
+        setDragX(0);
       }
-      swipeStart.current = null;
     }
 
     if (e.touches.length === 0) {
@@ -184,7 +157,7 @@ export function ZoomableLightbox({ artworks, initialIndex, onClose }: Props) {
     }
   };
 
-  // Desktop mouse pan & double-click
+  // Desktop mouse pan & wheel zoom
   const handleMouseDown = (e: React.MouseEvent) => {
     if (scale <= 1.02) return;
     setIsAnimating(false);
@@ -204,15 +177,20 @@ export function ZoomableLightbox({ artworks, initialIndex, onClose }: Props) {
 
   const handleWheel = (e: React.WheelEvent) => {
     setIsAnimating(false);
-    const maxScale = Math.max(4, getOriginalPixelScale() * 1.5);
     const delta = e.deltaY < 0 ? 0.25 : -0.25;
-    const nextScale = Math.max(1, Math.min(maxScale, scale + delta));
+    const nextScale = Math.max(1, Math.min(5, scale + delta));
     setScale(nextScale);
     if (nextScale <= 1.02) {
       setOffset({ x: 0, y: 0 });
     } else {
       setOffset((cur) => clampOffset(cur.x, cur.y, nextScale));
     }
+  };
+
+  const slideVariants = {
+    enter: (dir: number) => ({ x: dir > 0 ? '100%' : '-100%', opacity: 0.35 }),
+    center: { x: 0, opacity: 1 },
+    exit: (dir: number) => ({ x: dir > 0 ? '-100%' : '100%', opacity: 0.35 }),
   };
 
   return (
@@ -252,11 +230,10 @@ export function ZoomableLightbox({ artworks, initialIndex, onClose }: Props) {
         </button>
       </div>
 
-      {/* Interactive Zoom/Pan/Swipe Canvas */}
+      {/* Interactive Zoom / Pan / Smooth Slide Canvas */}
       <div
         ref={containerRef}
         onClick={(e) => e.stopPropagation()}
-        onDoubleClick={(e) => toggleDoubleTapZoom(e.clientX, e.clientY)}
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
@@ -268,20 +245,32 @@ export function ZoomableLightbox({ artworks, initialIndex, onClose }: Props) {
         style={{ touchAction: 'none' }}
         className="relative w-full h-full flex items-center justify-center overflow-hidden p-3"
       >
-        <img
-          ref={imgRef}
-          key={index}
-          src={artworks[index]}
-          alt={`Art ${index + 1}`}
-          draggable={false}
-          style={{
-            transform: `translate3d(${offset.x}px, ${offset.y}px, 0) scale(${scale})`,
-            transition: isAnimating ? 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)' : 'none',
-          }}
-          className={`max-w-full max-h-[82%] rounded-xl object-contain will-change-transform ${
-            scale > 1.02 ? 'cursor-grab active:cursor-grabbing' : 'cursor-zoom-in'
-          }`}
-        />
+        <AnimatePresence initial={false} custom={slideDir} mode="popLayout">
+          <motion.div
+            key={index}
+            custom={slideDir}
+            variants={slideVariants}
+            initial="enter"
+            animate="center"
+            exit="exit"
+            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+            className="absolute inset-0 flex items-center justify-center p-3"
+          >
+            <img
+              ref={imgRef}
+              src={artworks[index]}
+              alt={`Art ${index + 1}`}
+              draggable={false}
+              style={{
+                transform: `translate3d(${offset.x + dragX}px, ${offset.y}px, 0) scale(${scale})`,
+                transition: isAnimating ? 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1)' : 'none',
+              }}
+              className={`max-w-full max-h-[82%] rounded-xl object-contain will-change-transform ${
+                scale > 1.02 ? 'cursor-grab active:cursor-grabbing' : ''
+              }`}
+            />
+          </motion.div>
+        </AnimatePresence>
 
         {/* Prev / Next arrows when not zoomed */}
         {total > 1 && scale <= 1.05 && (
@@ -291,7 +280,7 @@ export function ZoomableLightbox({ artworks, initialIndex, onClose }: Props) {
                 e.stopPropagation();
                 goPrev();
               }}
-              className="absolute left-2 w-10 h-10 rounded-full bg-black/55 hover:bg-black/75 text-white flex items-center justify-center cursor-pointer backdrop-blur"
+              className="absolute left-2 z-20 w-10 h-10 rounded-full bg-black/55 hover:bg-black/75 text-white flex items-center justify-center cursor-pointer backdrop-blur"
             >
               <ChevronLeft className="w-5 h-5" />
             </button>
@@ -300,7 +289,7 @@ export function ZoomableLightbox({ artworks, initialIndex, onClose }: Props) {
                 e.stopPropagation();
                 goNext();
               }}
-              className="absolute right-2 w-10 h-10 rounded-full bg-black/55 hover:bg-black/75 text-white flex items-center justify-center cursor-pointer backdrop-blur"
+              className="absolute right-2 z-20 w-10 h-10 rounded-full bg-black/55 hover:bg-black/75 text-white flex items-center justify-center cursor-pointer backdrop-blur"
             >
               <ChevronRight className="w-5 h-5" />
             </button>
@@ -316,6 +305,7 @@ export function ZoomableLightbox({ artworks, initialIndex, onClose }: Props) {
               key={idx}
               onClick={() => {
                 resetZoom(false);
+                setSlideDir(idx > index ? 1 : -1);
                 setIndex(idx);
               }}
               className={`h-2 rounded-full transition-all cursor-pointer ${
