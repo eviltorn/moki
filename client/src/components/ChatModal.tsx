@@ -24,6 +24,41 @@ export function ChatModal({ response: initialResponse, currentUser, onClose, onO
   const [activeReactionMsgId, setActiveReactionMsgId] = useState<number | null>(null);
   const [keyboardPad, setKeyboardPad] = useState(0);
   const bottomRef = useRef<HTMLDivElement | null>(null);
+  const longPressTimer = useRef<number | null>(null);
+  const lastTapRef = useRef<{ msgId: number; time: number }>({ msgId: 0, time: 0 });
+  const didLongPress = useRef(false);
+
+  const clearLongPress = () => {
+    if (longPressTimer.current !== null) {
+      window.clearTimeout(longPressTimer.current);
+      longPressTimer.current = null;
+    }
+  };
+
+  const handleMsgPointerDown = (msgId: number) => {
+    didLongPress.current = false;
+    clearLongPress();
+    longPressTimer.current = window.setTimeout(() => {
+      didLongPress.current = true;
+      haptic('medium');
+      setActiveReactionMsgId(msgId);
+    }, 380);
+  };
+
+  const handleMsgTap = (msgId: number) => {
+    clearLongPress();
+    if (didLongPress.current) {
+      didLongPress.current = false;
+      return;
+    }
+    const now = Date.now();
+    if (lastTapRef.current.msgId === msgId && now - lastTapRef.current.time < 300) {
+      lastTapRef.current = { msgId: 0, time: 0 };
+      handleReact(msgId, '❤️');
+    } else {
+      lastTapRef.current = { msgId, time: now };
+    }
+  };
 
   const isFromMe = resp.from_user_id === currentUser.id;
   const peer = isFromMe ? resp.to_user : resp.from_user;
@@ -183,7 +218,7 @@ export function ChatModal({ response: initialResponse, currentUser, onClose, onO
 
       {/* Info Banner */}
       <div className="px-3 py-1.5 bg-[#EFE8F6] border-b border-[#EAE1D7] text-[10px] font-semibold text-[#514273] text-center shrink-0">
-        Натисніть на повідомлення, щоб поставити реакцію · "Дати TG" зверху відкриє контакт
+        Дабл-тап - ❤️ · Затисніть повідомлення - усі реакції · "Дати TG" зверху
       </div>
 
       {/* Messages */}
@@ -226,12 +261,14 @@ export function ChatModal({ response: initialResponse, currentUser, onClose, onO
             const showPicker = activeReactionMsgId === m.id;
 
             return (
-              <div key={m.id} className={`flex flex-col ${mine ? 'items-end' : 'items-start'}`}>
-                {/* Emoji Reaction Picker Popover */}
+              <div key={m.id} className={`relative flex flex-col ${mine ? 'items-end' : 'items-start'}`}>
+                {/* Floating Emoji Reaction Picker ABOVE the bubble (never shifts layout!) */}
                 {showPicker && (
                   <div
                     onClick={(e) => e.stopPropagation()}
-                    className="mb-1 flex items-center gap-1 px-2 py-1 rounded-full bg-[#2B243A] border border-white/15 shadow-lg z-20"
+                    className={`absolute bottom-full mb-1.5 ${
+                      mine ? 'right-0' : 'left-0'
+                    } flex items-center gap-1 px-2 py-1 rounded-full bg-[#2B243A] border border-white/15 shadow-xl z-30`}
                   >
                     {REACTION_EMOJIS.map((emoji) => (
                       <button
@@ -246,20 +283,26 @@ export function ChatModal({ response: initialResponse, currentUser, onClose, onO
                   </div>
                 )}
 
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setActiveReactionMsgId((cur) => (cur === m.id ? null : m.id));
+                <div
+                  onPointerDown={() => handleMsgPointerDown(m.id)}
+                  onPointerUp={() => handleMsgTap(m.id)}
+                  onPointerCancel={clearLongPress}
+                  onPointerMove={clearLongPress}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    clearLongPress();
+                    haptic('medium');
+                    setActiveReactionMsgId(m.id);
                   }}
-                  className={`max-w-[82%] text-left rounded-2xl px-3.5 py-2 text-sm leading-snug break-words cursor-pointer transition active:scale-[0.98] ${
+                  onClick={(e) => e.stopPropagation()}
+                  className={`max-w-[82%] select-none text-left rounded-2xl px-3.5 py-2 text-sm leading-snug break-words cursor-pointer transition active:scale-[0.98] ${
                     mine
                       ? 'bg-[#6C53A8] text-white rounded-br-md'
                       : 'bg-white border border-[#E6DDD2] text-[#2B243A] rounded-bl-md'
                   }`}
                 >
                   {m.text}
-                </button>
+                </div>
 
                 {/* Active Reaction Pills */}
                 {Object.keys(groupedReactions).length > 0 && (
