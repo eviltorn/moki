@@ -241,7 +241,10 @@ export function SettingsModal({
           </button>
 
           <button
-            onClick={() => setShowChangelog(true)}
+            onClick={() => {
+              setShowChangelog(true);
+              api.trackEvent('read_news').catch(() => {});
+            }}
             className="w-full p-3.5 rounded-2xl bg-white border border-[#E4DAD0] hover:border-[#6C53A8]/60 text-[#2B243A] font-extrabold text-xs flex items-center justify-between transition cursor-pointer"
           >
             <span className="flex items-center gap-2">

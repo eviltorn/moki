@@ -1,5 +1,6 @@
 ﻿import { useState } from 'react';
 import { Ban, BookOpen, MessageSquarePlus, Pencil, Settings, Shield, Star, Trash2, Trophy, X } from 'lucide-react';
+import { api } from '../api';
 import { CATEGORY_META, EXPERIENCE_LEVELS, GENDER_OPTIONS } from '../constants';
 import type { Application, ContactItem, GenderOption, MePayload, User } from '../types';
 import { AchievementsModal } from './AchievementsModal';
@@ -90,7 +91,10 @@ export function MyProfileScreen({
       <div className="px-4 pt-4 pb-2 flex items-center justify-between">
         <div className="flex items-center gap-2">
           <button
-            onClick={() => setShowRules(true)}
+            onClick={() => {
+              setShowRules(true);
+              api.trackEvent('read_rules').catch(() => {});
+            }}
             className="w-9 h-9 rounded-full bg-[#EDE6F7] text-[#5B4196] flex items-center justify-center cursor-pointer"
             title="Правила спільноти"
           >

@@ -29,6 +29,8 @@ export interface User {
   max_streak?: number;
   is_patron?: boolean;
   was_reincarnated?: boolean;
+  read_news?: boolean;
+  read_rules?: boolean;
   pinned_badges?: string[];
   created_at: string;
 }
@@ -44,6 +46,7 @@ export interface AchievementItem {
   target: number;
   unlocked: boolean;
   pinned: boolean;
+  pinnable?: boolean;
 }
 
 export interface Application {
@@ -78,6 +81,8 @@ export interface AppResponse {
   status: ResponseStatus;
   from_shared_tg: boolean;
   to_shared_tg: boolean;
+  unread_count?: number;
+  last_message?: string;
   created_at: string;
   from_user?: User;
   to_user?: User;

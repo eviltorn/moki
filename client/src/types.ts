@@ -44,6 +44,7 @@ export interface AchievementItem {
   target: number;
   unlocked: boolean;
   pinned: boolean;
+  pinnable?: boolean;
 }
 
 export interface ContactItem {
@@ -88,6 +89,8 @@ export interface AppResponse {
   status: ResponseStatus;
   from_shared_tg: boolean;
   to_shared_tg: boolean;
+  unread_count?: number;
+  last_message?: string;
   created_at: string;
   from_user?: User;
   to_user?: User;
@@ -107,6 +110,7 @@ export interface MePayload {
   user: User;
   stats: {
     incoming_pending: number;
+    unread_messages?: number;
     responses: number;
     favorites: number;
     collaborations: number;

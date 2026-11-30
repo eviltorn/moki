@@ -255,6 +255,11 @@ export const api = {
       method: 'PUT',
       body: JSON.stringify({ badges }),
     }),
+  trackEvent: (event: 'read_news' | 'read_rules') =>
+    request<{ ok: boolean }>('/me/track-event', {
+      method: 'POST',
+      body: JSON.stringify({ event }),
+    }),
   togglePatronUser: (id: number) =>
     request<{ is_patron: boolean }>(`/admin/users/${id}/toggle-patron`, { method: 'POST' }),
 };

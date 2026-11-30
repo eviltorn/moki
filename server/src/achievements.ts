@@ -76,15 +76,20 @@ export function computeUserAchievements(user: User): AchievementItem[] {
     }
   }
 
-  // 5. Feedback & resolved reports
+  // 5. Feedback & reports
   const feedbackCount = (
     db.prepare('SELECT COUNT(*) as c FROM feedback WHERE user_id = ?').get(user.id) as { c: number }
+  ).c;
+  const totalReports = (
+    db.prepare('SELECT COUNT(*) as c FROM reports WHERE reporter_id = ?').get(user.id) as { c: number }
   ).c;
   const resolvedReports = (
     db
       .prepare("SELECT COUNT(*) as c FROM reports WHERE reporter_id = ? AND status = 'resolved'")
       .get(user.id) as { c: number }
   ).c;
+
+  const hasCustomCover = Boolean(user.cover_url && user.cover_url !== '/uploads/covers/cover_3.png');
 
   const maxStreak = Math.max(user.max_streak ?? 0, user.visit_streak ?? 0, 1);
   const isPioneer = user.id <= 300 ? 1 : 0;
@@ -301,14 +306,62 @@ export function computeUserAchievements(user: User): AchievementItem[] {
       current: user.was_reincarnated ? 1 : 0,
       target: 1,
     },
+
+    // UI discovery / onboarding achievements (cannot be pinned as profile badges)
+    {
+      id: 'read_news',
+      title: 'В курсі подій',
+      description: 'Знайди розділ "Що нового" в налаштуваннях та прочитай новини',
+      category: 'start',
+      icon: '/achieves/read_news.svg',
+      badge_icon: '/badges/star.png',
+      current: user.read_news ? 1 : 0,
+      target: 1,
+      pinnable: false,
+    },
+    {
+      id: 'change_cover',
+      title: 'Свій стиль',
+      description: 'Зміни стандартну обкладинку профілю на іншу в налаштуваннях',
+      category: 'start',
+      icon: '/achieves/change_cover.svg',
+      badge_icon: '/badges/star.png',
+      current: hasCustomCover ? 1 : 0,
+      target: 1,
+      pinnable: false,
+    },
+    {
+      id: 'read_rules',
+      title: 'Знавець правил',
+      description: 'Знайди кнопку правил спільноти у профілі та ознайомся з ними',
+      category: 'start',
+      icon: '/achieves/read_rules.svg',
+      badge_icon: '/badges/star.png',
+      current: user.read_rules ? 1 : 0,
+      target: 1,
+      pinnable: false,
+    },
+    {
+      id: 'first_report',
+      title: 'Пильне око',
+      description: 'Надішли першу скаргу на порушення правил спільноти',
+      category: 'special',
+      icon: '/achieves/first_report.svg',
+      badge_icon: '/badges/layer1.png',
+      current: Math.min(1, totalReports),
+      target: 1,
+      pinnable: false,
+    },
   ];
 
   return items.map((item) => {
     const unlocked = item.current >= item.target;
+    const pinnable = item.pinnable !== false;
     return {
       ...item,
+      pinnable,
       unlocked,
-      pinned: unlocked && pinnedSet.has(item.id),
+      pinned: pinnable && unlocked && pinnedSet.has(item.id),
     };
   });
 }

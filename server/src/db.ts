@@ -182,6 +182,8 @@ ensureColumn('users', 'visit_streak', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('users', 'max_streak', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('users', 'is_patron', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('users', 'was_reincarnated', 'INTEGER NOT NULL DEFAULT 0');
+ensureColumn('users', 'read_news', 'INTEGER NOT NULL DEFAULT 0');
+ensureColumn('users', 'read_rules', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('users', 'pinned_badges', "TEXT NOT NULL DEFAULT '[]'");
 ensureColumn('applications', 'is_ai', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('applications', 'ai_detected_reason', "TEXT NOT NULL DEFAULT ''");
@@ -194,6 +196,8 @@ ensureColumn('feedback', 'is_read', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('responses', 'kind', "TEXT NOT NULL DEFAULT 'response'");
 ensureColumn('responses', 'from_shared_tg', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('responses', 'to_shared_tg', 'INTEGER NOT NULL DEFAULT 0');
+ensureColumn('responses', 'from_last_read_msg_id', 'INTEGER NOT NULL DEFAULT 0');
+ensureColumn('responses', 'to_last_read_msg_id', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('chat_messages', 'reactions', "TEXT NOT NULL DEFAULT '{}'");
 
 // Promote existing is_admin=1 users to owner if role is still default
@@ -225,6 +229,8 @@ export function mapUser(row: Record<string, unknown>): User {
     max_streak: Number(row.max_streak ?? 0),
     is_patron: Boolean(row.is_patron),
     was_reincarnated: Boolean(row.was_reincarnated),
+    read_news: Boolean(row.read_news),
+    read_rules: Boolean(row.read_rules),
     pinned_badges: safeJsonArray(row.pinned_badges),
     created_at: String(row.created_at ?? ''),
   };
@@ -392,16 +398,44 @@ export function enrichResponse(row: Record<string, unknown>, viewerUserId?: numb
   const appRow = db.prepare('SELECT * FROM applications WHERE id = ?').get(Number(row.application_id)) as
     | Record<string, unknown>
     | undefined;
+
+  let unreadCount = 0;
+  let lastMessage = '';
+  const responseId = Number(row.id);
+  const fromUserId = Number(row.from_user_id);
+  const toUserId = Number(row.to_user_id);
+
+  if (row.status === 'accepted') {
+    const lastRow = db
+      .prepare('SELECT text FROM chat_messages WHERE response_id = ? ORDER BY id DESC LIMIT 1')
+      .get(responseId) as { text?: string } | undefined;
+    lastMessage = String(lastRow?.text ?? '');
+
+    if (viewerUserId && (viewerUserId === fromUserId || viewerUserId === toUserId)) {
+      const lastReadId =
+        viewerUserId === fromUserId
+          ? Number(row.from_last_read_msg_id ?? 0)
+          : Number(row.to_last_read_msg_id ?? 0);
+      unreadCount = (
+        db
+          .prepare('SELECT COUNT(*) as c FROM chat_messages WHERE response_id = ? AND sender_id != ? AND id > ?')
+          .get(responseId, viewerUserId, lastReadId) as { c: number }
+      ).c;
+    }
+  }
+
   return {
-    id: Number(row.id),
+    id: responseId,
     application_id: Number(row.application_id),
-    from_user_id: Number(row.from_user_id),
-    to_user_id: Number(row.to_user_id),
+    from_user_id: fromUserId,
+    to_user_id: toUserId,
     kind: row.kind === 'like' ? 'like' : 'response',
     message: String(row.message ?? ''),
     status: row.status as AppResponse['status'],
     from_shared_tg: fromShared,
     to_shared_tg: toShared,
+    unread_count: unreadCount,
+    last_message: lastMessage,
     created_at: String(row.created_at ?? ''),
     from_user: fromUser,
     to_user: toUser,

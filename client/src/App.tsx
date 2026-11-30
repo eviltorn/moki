@@ -412,7 +412,7 @@ export function App() {
                 active={tab === 'responses'}
                 icon={<MessageSquareHeart className="w-5 h-5" />}
                 label="Відгуки"
-                badge={me.stats.incoming_pending}
+                badge={me.stats.incoming_pending + (me.stats.unread_messages ?? 0)}
                 onClick={() => {
                   haptic('light');
                   setTab('responses');
@@ -585,7 +585,7 @@ function NavButton({
       <span className="text-[10px] font-bold">{label}</span>
       {badge !== undefined && badge > 0 && (
         <span className="absolute top-0 right-1.5 min-w-4 h-4 px-1 rounded-full bg-[#E47982] text-white text-[9px] font-extrabold flex items-center justify-center">
-          {badge}
+          {badge > 9 ? '9+' : badge}
         </span>
       )}
     </button>

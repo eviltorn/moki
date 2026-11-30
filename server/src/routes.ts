@@ -194,16 +194,45 @@ export function createApiRoutes(): Hono<Env> {
         .get(user.id, user.id) as { c: number }
     ).c;
 
+    const unreadMessages = (
+      db
+        .prepare(
+          `SELECT COUNT(*) as c
+           FROM chat_messages m
+           JOIN responses r ON r.id = m.response_id
+           WHERE r.status = 'accepted'
+             AND m.sender_id != ?
+             AND (
+               (r.from_user_id = ? AND m.id > r.from_last_read_msg_id)
+               OR (r.to_user_id = ? AND m.id > r.to_last_read_msg_id)
+             )`
+        )
+        .get(user.id, user.id, user.id) as { c: number }
+    ).c;
+
     return c.json({
       user,
       stats: {
         incoming_pending: incomingCount,
+        unread_messages: unreadMessages,
         responses: totalResponses,
         favorites: favCount,
         collaborations: matchesCount,
       },
       rules: getSetting('rules', ''),
     });
+  });
+
+  api.post('/me/track-event', async (c) => {
+    const user = c.get('user');
+    const body = await c.req.json();
+    const event = String(body.event ?? '');
+    if (event === 'read_news') {
+      db.prepare('UPDATE users SET read_news = 1 WHERE id = ?').run(user.id);
+    } else if (event === 'read_rules') {
+      db.prepare('UPDATE users SET read_rules = 1 WHERE id = ?').run(user.id);
+    }
+    return c.json({ ok: true });
   });
 
   api.put('/me', async (c) => {
@@ -851,6 +880,24 @@ export function createApiRoutes(): Hono<Env> {
       created_at: String(m.created_at ?? ''),
     }));
 
+    // Mark all currently loaded messages as read for the viewer
+    if (messages.length > 0) {
+      const latestId = messages[messages.length - 1].id;
+      if (Number(respRow.from_user_id) === me.id) {
+        db.prepare('UPDATE responses SET from_last_read_msg_id = MAX(from_last_read_msg_id, ?) WHERE id = ?').run(
+          latestId,
+          responseId
+        );
+        respRow.from_last_read_msg_id = Math.max(Number(respRow.from_last_read_msg_id ?? 0), latestId);
+      } else {
+        db.prepare('UPDATE responses SET to_last_read_msg_id = MAX(to_last_read_msg_id, ?) WHERE id = ?').run(
+          latestId,
+          responseId
+        );
+        respRow.to_last_read_msg_id = Math.max(Number(respRow.to_last_read_msg_id ?? 0), latestId);
+      }
+    }
+
     return c.json({
       response: enrichResponse(respRow, me.id),
       messages,
@@ -884,6 +931,19 @@ export function createApiRoutes(): Hono<Env> {
     const info = db
       .prepare('INSERT INTO chat_messages (response_id, sender_id, text) VALUES (?, ?, ?)')
       .run(responseId, me.id, text);
+
+    const newMsgId = Number(info.lastInsertRowid);
+    if (fromId === me.id) {
+      db.prepare('UPDATE responses SET from_last_read_msg_id = MAX(from_last_read_msg_id, ?) WHERE id = ?').run(
+        newMsgId,
+        responseId
+      );
+    } else {
+      db.prepare('UPDATE responses SET to_last_read_msg_id = MAX(to_last_read_msg_id, ?) WHERE id = ?').run(
+        newMsgId,
+        responseId
+      );
+    }
 
     const peerId = fromId === me.id ? toId : fromId;
     const peer = getUserById(peerId);
@@ -1537,7 +1597,7 @@ export function createApiRoutes(): Hono<Env> {
     const body = await c.req.json();
     const raw = Array.isArray(body.badges) ? body.badges.map(String) : [];
     const all = computeUserAchievements(user);
-    const unlockedIds = new Set(all.filter((a) => a.unlocked).map((a) => a.id));
+    const unlockedIds = new Set(all.filter((a) => a.unlocked && a.pinnable !== false).map((a) => a.id));
     const valid = Array.from(new Set(raw.filter((id: string) => unlockedIds.has(id)))).slice(0, 4);
     db.prepare('UPDATE users SET pinned_badges = ? WHERE id = ?').run(JSON.stringify(valid), user.id);
     return c.json({ pinned_badges: valid });

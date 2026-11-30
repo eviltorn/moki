@@ -176,7 +176,7 @@ export function AchievementsModal({ onClose }: Props) {
           <div className="px-3.5 pb-3.5 pt-2 shrink-0 border-t border-[#EAE1D7]">
             <div className="rounded-2xl bg-white border border-[#EAE1D7] p-3 text-center space-y-1.5">
               <div className="flex items-center justify-center gap-1.5">
-                {selected.unlocked && (
+                {selected.unlocked && selected.pinnable !== false && (
                   <img src={selected.badge_icon} alt="" className="w-4 h-4 object-contain" />
                 )}
                 <h3 className="text-sm font-extrabold text-[#5B4196]">{selected.title}</h3>
@@ -189,19 +189,25 @@ export function AchievementsModal({ onClose }: Props) {
                     <CheckCircle2 className="w-3.5 h-3.5" />
                     Здобуто!
                   </span>
-                  <button
-                    type="button"
-                    disabled={saving}
-                    onClick={() => handleTogglePin(selected)}
-                    className={`px-3 py-1 rounded-full text-[11px] font-extrabold inline-flex items-center gap-1 transition cursor-pointer disabled:opacity-50 ${
-                      selected.pinned
-                        ? 'bg-[#6C53A8] text-white'
-                        : 'bg-[#EDE6F7] text-[#4E3B7D] hover:brightness-95'
-                    }`}
-                  >
-                    <Pin className="w-3 h-3" />
-                    {selected.pinned ? `У профілі (${pinnedCount}/4)` : `Закріпити (${pinnedCount}/4)`}
-                  </button>
+                  {selected.pinnable !== false ? (
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => handleTogglePin(selected)}
+                      className={`px-3 py-1 rounded-full text-[11px] font-extrabold inline-flex items-center gap-1 transition cursor-pointer disabled:opacity-50 ${
+                        selected.pinned
+                          ? 'bg-[#6C53A8] text-white'
+                          : 'bg-[#EDE6F7] text-[#4E3B7D] hover:brightness-95'
+                      }`}
+                    >
+                      <Pin className="w-3 h-3" />
+                      {selected.pinned ? `У профілі (${pinnedCount}/4)` : `Закріпити (${pinnedCount}/4)`}
+                    </button>
+                  ) : (
+                    <span className="text-[10px] font-bold text-[#6F6680]">
+                      (не закріплюється як бейдж)
+                    </span>
+                  )}
                 </div>
               ) : (
                 <div className="space-y-1 pt-0.5">

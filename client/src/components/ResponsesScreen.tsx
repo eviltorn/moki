@@ -25,14 +25,16 @@ export function ResponsesScreen({ incoming, outgoing, onDecision, onOpenUserProf
       seenPeers.add(peerId);
       return true;
     })
-    .reverse();
+    .reverse()
+    .sort((a, b) => (b.resp.unread_count ?? 0) - (a.resp.unread_count ?? 0));
 
+  const totalUnread = chats.reduce((sum, item) => sum + (item.resp.unread_count ?? 0), 0);
   const pendingIncoming = incoming.filter((r) => r.status !== 'accepted');
   const pendingOutgoing = outgoing.filter((r) => r.status !== 'accepted');
   const pendingCount = incoming.filter((r) => r.status === 'pending').length;
 
   const [tab, setTab] = useState<'chats' | 'incoming' | 'outgoing'>(() =>
-    pendingCount > 0 ? 'incoming' : chats.length > 0 ? 'chats' : 'incoming'
+    totalUnread > 0 ? 'chats' : pendingCount > 0 ? 'incoming' : chats.length > 0 ? 'chats' : 'incoming'
   );
 
   return (
@@ -50,14 +52,20 @@ export function ResponsesScreen({ incoming, outgoing, onDecision, onOpenUserProf
             }`}
           >
             <span>💬 Чати</span>
-            {chats.length > 0 && (
-              <span
-                className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${
-                  tab === 'chats' ? 'bg-white/25 text-white' : 'bg-[#6C53A8] text-white'
-                }`}
-              >
-                {chats.length}
+            {totalUnread > 0 ? (
+              <span className="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-[#FF4F79] text-white">
+                {totalUnread > 9 ? '9+' : totalUnread}
               </span>
+            ) : (
+              chats.length > 0 && (
+                <span
+                  className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${
+                    tab === 'chats' ? 'bg-white/25 text-white' : 'bg-[#6C53A8] text-white'
+                  }`}
+                >
+                  {chats.length}
+                </span>
+              )
             )}
           </button>
 
@@ -100,35 +108,67 @@ export function ResponsesScreen({ incoming, outgoing, onDecision, onOpenUserProf
           ) : (
             chats.map(({ resp, side }) => {
               const peer = side === 'incoming' ? resp.from_user : resp.to_user;
+              const unread = resp.unread_count ?? 0;
               return (
                 <div
                   key={resp.id}
                   onClick={() => onOpenChat(resp)}
-                  className="bg-white rounded-2xl p-3.5 border border-[#EAE1D7] hover:border-[#6C53A8]/50 shadow-[0_2px_10px_rgba(43,36,58,0.04)] flex items-center gap-3 cursor-pointer transition"
+                  className={`rounded-2xl p-3.5 border shadow-[0_2px_10px_rgba(43,36,58,0.04)] flex items-center gap-3 cursor-pointer transition ${
+                    unread > 0
+                      ? 'bg-[#F3ECFC] border-[#8B6FC9] hover:border-[#6C53A8]'
+                      : 'bg-white border-[#EAE1D7] hover:border-[#6C53A8]/50'
+                  }`}
                 >
-                  <img
-                    src={peer?.avatar_url || '/artlink_logo.svg'}
-                    alt={peer?.display_name}
-                    className="w-12 h-12 rounded-full object-cover border border-[#E6DDD2] shrink-0"
-                  />
+                  <div className="relative shrink-0">
+                    <img
+                      src={peer?.avatar_url || '/artlink_logo.svg'}
+                      alt={peer?.display_name}
+                      className={`w-12 h-12 rounded-full object-cover border ${
+                        unread > 0 ? 'border-[#8B6FC9] border-2' : 'border-[#E6DDD2]'
+                      }`}
+                    />
+                    {unread > 0 && (
+                      <span className="absolute -top-1 -right-1 min-w-5 h-5 px-1 rounded-full bg-[#FF4F79] text-white text-[10px] font-extrabold flex items-center justify-center shadow">
+                        {unread > 9 ? '9+' : unread}
+                      </span>
+                    )}
+                  </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-extrabold text-[#2B243A] text-sm truncate">
                         {peer?.display_name ?? 'Митець'}
                       </span>
-                      <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 shrink-0">
-                        ✨ Метч
-                      </span>
+                      {unread > 0 ? (
+                        <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#FF4F79] text-white shrink-0">
+                          Нові ({unread > 9 ? '9+' : unread})
+                        </span>
+                      ) : (
+                        <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 shrink-0">
+                          ✨ Метч
+                        </span>
+                      )}
                     </div>
-                    {resp.application && (
-                      <p className="text-[11px] font-bold text-[#8C829E] truncate mt-0.5">
-                        {resp.application.title}
+                    {resp.last_message ? (
+                      <p
+                        className={`text-xs truncate mt-1 ${
+                          unread > 0 ? 'text-[#2B243A] font-extrabold' : 'text-[#5E5470] font-semibold'
+                        }`}
+                      >
+                        {resp.last_message}
                       </p>
+                    ) : (
+                      <>
+                        {resp.application && (
+                          <p className="text-[11px] font-bold text-[#8C829E] truncate mt-0.5">
+                            {resp.application.title}
+                          </p>
+                        )}
+                        <p className="text-xs text-[#6C53A8] font-bold mt-1 flex items-center gap-1">
+                          <MessageCircle className="w-3.5 h-3.5" />
+                          Натисни, щоб відкрити чат
+                        </p>
+                      </>
                     )}
-                    <p className="text-xs text-[#6C53A8] font-bold mt-1 flex items-center gap-1">
-                      <MessageCircle className="w-3.5 h-3.5" />
-                      Натисни, щоб відкрити чат
-                    </p>
                   </div>
                 </div>
               );
