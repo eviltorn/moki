@@ -41,6 +41,7 @@ export function ChatModal({ response: initialResponse, currentUser, onClose, onO
   const [activeReactionMsgId, setActiveReactionMsgId] = useState<number | null>(null);
   const [keyboardPad, setKeyboardPad] = useState(0);
   const bottomRef = useRef<HTMLDivElement | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const longPressTimer = useRef<number | null>(null);
   const lastTapRef = useRef<{ msgId: number; time: number }>({ msgId: 0, time: 0 });
   const didLongPress = useRef(false);
@@ -108,6 +109,12 @@ export function ChatModal({ response: initialResponse, currentUser, onClose, onO
   useEffect(() => {
     scrollToBottom(true);
   }, [messages.length]);
+
+  useEffect(() => {
+    if (!text && textareaRef.current) {
+      textareaRef.current.style.height = 'auto';
+    }
+  }, [text]);
 
   // Lift chat smoothly above mobile virtual keyboard using VisualViewport API
   useEffect(() => {
@@ -576,12 +583,13 @@ export function ChatModal({ response: initialResponse, currentUser, onClose, onO
           </>
         )}
         <textarea
+          ref={textareaRef}
           rows={1}
           value={text}
           onChange={(e) => {
             setText(e.target.value);
             e.target.style.height = 'auto';
-            e.target.style.height = `${Math.min(e.target.scrollHeight, 112)}px`;
+            e.target.style.height = `${Math.min(e.target.scrollHeight, 96)}px`;
           }}
           onKeyDown={(e) => {
             // Desktop: Enter sends, Shift+Enter inserts newline; mobile touch keyboards keep Enter as newline
@@ -593,7 +601,7 @@ export function ChatModal({ response: initialResponse, currentUser, onClose, onO
           onFocus={() => scrollToBottom(true)}
           placeholder={editingMsg ? 'Змінити текст...' : attachedImage ? 'Додати підпис...' : 'Написати повідомлення...'}
           maxLength={600}
-          className="flex-1 px-3.5 py-2.5 rounded-2xl bg-[#FBF7F2] border border-[#E4DAD0] text-sm leading-snug resize-none overflow-y-auto max-h-28 focus:outline-none focus:border-[#6C53A8]"
+          className="flex-1 px-3.5 py-2.5 rounded-2xl bg-[#FBF7F2] border border-[#E4DAD0] text-sm leading-snug resize-none overflow-y-auto max-h-24 focus:outline-none focus:border-[#6C53A8]"
         />
         <button
           type="submit"
