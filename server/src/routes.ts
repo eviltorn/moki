@@ -1424,7 +1424,11 @@ export function createApiRoutes(): Hono<Env> {
     }
 
     const nextBan = target.is_banned ? 0 : 1;
-    db.prepare('UPDATE users SET is_banned = ? WHERE id = ?').run(nextBan, id);
+    if (nextBan === 0) {
+      db.prepare('UPDATE users SET is_banned = 0, was_reincarnated = 1 WHERE id = ?').run(id);
+    } else {
+      db.prepare('UPDATE users SET is_banned = 1 WHERE id = ?').run(id);
+    }
     addModerationLog(
       admin.id,
       admin.display_name,

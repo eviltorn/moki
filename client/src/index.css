@@ -89,6 +89,20 @@ html, body, #root {
   color: #F6F1EB !important;
 }
 
+/* Achievement SVG icon color tinting (MOKI brand purple when unlocked) */
+.achieve-icon-unlocked {
+  background-color: #6C53A8;
+}
+.theme-dark .achieve-icon-unlocked {
+  background-color: #B496F2;
+}
+.achieve-icon-locked {
+  background-color: #A298B5;
+}
+.theme-dark .achieve-icon-locked {
+  background-color: #665D7A;
+}
+
 /* Subtle custom scrollbars for desktop preview */
 ::-webkit-scrollbar {
   width: 4px;

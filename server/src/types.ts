@@ -28,6 +28,7 @@ export interface User {
   visit_streak?: number;
   max_streak?: number;
   is_patron?: boolean;
+  was_reincarnated?: boolean;
   pinned_badges?: string[];
   created_at: string;
 }

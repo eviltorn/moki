@@ -13,15 +13,19 @@ export function computeUserAchievements(user: User): AchievementItem[] {
   if (user.tags.length >= 2) profileFields += 1;
 
   // 2. Applications & artworks count
-  const appRows = db
-    .prepare("SELECT artworks FROM applications WHERE user_id = ? AND status != 'archived'")
-    .all(user.id) as { artworks?: string }[];
-  const appsCount = appRows.length;
-  let artworksCount = 0;
-  for (const r of appRows) {
+  const allAppRows = db
+    .prepare('SELECT artworks, status FROM applications WHERE user_id = ?')
+    .all(user.id) as { artworks?: string; status?: string }[];
+  const totalAppsCreated = allAppRows.length;
+  const activeOrPendingApps = allAppRows.filter((r) => r.status !== 'archived');
+  const appsCount = activeOrPendingApps.length;
+  let maxArtworksInApp = 0;
+  for (const r of allAppRows) {
     try {
       const parsed = JSON.parse(String(r.artworks || '[]'));
-      if (Array.isArray(parsed)) artworksCount += parsed.length;
+      if (Array.isArray(parsed) && parsed.length > maxArtworksInApp) {
+        maxArtworksInApp = parsed.length;
+      }
     } catch {
       // Ignore
     }
@@ -112,11 +116,21 @@ export function computeUserAchievements(user: User): AchievementItem[] {
     {
       id: 'portfolio',
       title: 'Портфель',
-      description: 'Додай 5 або більше робіт у свої анкети',
+      description: 'Заповни всі 9 слотів робіт в одній анкеті',
       category: 'start',
       icon: '/achieves/portfolio.svg',
       badge_icon: '/badges/star.png',
-      current: Math.min(5, artworksCount),
+      current: Math.min(9, maxArtworksInApp),
+      target: 9,
+    },
+    {
+      id: 'multitask',
+      title: 'Багатозадачний',
+      description: 'Створи загалом 5 або більше заявок у MOKI',
+      category: 'start',
+      icon: '/achieves/multitask.svg',
+      badge_icon: '/badges/star.png',
+      current: Math.min(5, totalAppsCreated),
       target: 5,
     },
 
@@ -276,6 +290,16 @@ export function computeUserAchievements(user: User): AchievementItem[] {
       badge_icon: '/badges/layer1.png',
       current: guardianCurrent,
       target: 3,
+    },
+    {
+      id: 'reincarnation',
+      title: 'Реінкарнація',
+      description: 'Побувати в бані та успішно реабілітуватися',
+      category: 'special',
+      icon: '/achieves/reincarnation.svg',
+      badge_icon: '/badges/rocket.png',
+      current: user.was_reincarnated ? 1 : 0,
+      target: 1,
     },
   ];
 

@@ -181,6 +181,7 @@ ensureColumn('users', 'last_visit_date', "TEXT NOT NULL DEFAULT ''");
 ensureColumn('users', 'visit_streak', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('users', 'max_streak', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('users', 'is_patron', 'INTEGER NOT NULL DEFAULT 0');
+ensureColumn('users', 'was_reincarnated', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('users', 'pinned_badges', "TEXT NOT NULL DEFAULT '[]'");
 ensureColumn('applications', 'is_ai', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('applications', 'ai_detected_reason', "TEXT NOT NULL DEFAULT ''");
@@ -223,6 +224,7 @@ export function mapUser(row: Record<string, unknown>): User {
     visit_streak: Number(row.visit_streak ?? 0),
     max_streak: Number(row.max_streak ?? 0),
     is_patron: Boolean(row.is_patron),
+    was_reincarnated: Boolean(row.was_reincarnated),
     pinned_badges: safeJsonArray(row.pinned_badges),
     created_at: String(row.created_at ?? ''),
   };
