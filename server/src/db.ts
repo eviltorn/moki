@@ -441,7 +441,10 @@ export function enrichResponse(row: Record<string, unknown>, viewerUserId?: numb
       .prepare('SELECT text, image_url, created_at FROM chat_messages WHERE response_id = ? ORDER BY id DESC LIMIT 1')
       .get(responseId) as { text?: string; image_url?: string; created_at?: string } | undefined;
     if (lastRow) {
-      lastMessage = String(lastRow.text ?? '').trim() || (lastRow.image_url ? '🖼️ Зображення' : '');
+      const imgUrl = String(lastRow.image_url ?? '');
+      lastMessage =
+        String(lastRow.text ?? '').trim() ||
+        (imgUrl.startsWith('/stickers/') ? '✨ Стікер' : imgUrl ? '🖼️ Зображення' : '');
       if (lastRow.created_at) lastMessageAt = String(lastRow.created_at);
     }
 

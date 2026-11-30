@@ -983,7 +983,11 @@ export function createApiRoutes(): Hono<Env> {
     const peerId = fromId === me.id ? toId : fromId;
     const peer = getUserById(peerId);
     if (peer && peer.notifications_enabled) {
-      const preview = text ? text.slice(0, 140) : '🖼️ Зображення';
+      const preview = text
+        ? text.slice(0, 140)
+        : imageUrl.startsWith('/stickers/')
+        ? '✨ Стікер MOKI'
+        : '🖼️ Зображення';
       await notifyUser(
         peer.telegram_id,
         `💬 <b>У вас нове повідомлення в MOKI від ${me.display_name}:</b>\n${preview}`,

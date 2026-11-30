@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowLeft, ExternalLink, ImagePlus, Lock, Pencil, Send, Share2, X } from 'lucide-react';
+import { ArrowLeft, ExternalLink, ImagePlus, Lock, Pencil, Send, Share2, Smile, X } from 'lucide-react';
 import { api } from '../api';
 import { haptic, hapticSuccess, openTelegramChat } from '../telegram';
 import type { AppResponse, ChatMessage, User } from '../types';
@@ -15,12 +15,24 @@ interface Props {
 
 const REACTION_EMOJIS = ['❤️', '👍', '🔥', '😂', '😢', '✨'];
 
+const MOKI_STICKERS = [
+  { id: 'hi', url: '/stickers/hi.svg', label: 'Привіт' },
+  { id: 'happy', url: '/stickers/happy.svg', label: 'Радість' },
+  { id: 'like', url: '/stickers/like.svg', label: 'Лайк' },
+  { id: 'love', url: '/stickers/love.svg', label: 'Любов' },
+  { id: 'shy', url: '/stickers/shy.svg', label: 'Сором' },
+  { id: 'cry', url: '/stickers/cry.svg', label: 'Сум' },
+  { id: 'angry', url: '/stickers/angry.svg', label: 'Злість' },
+  { id: 'scary', url: '/stickers/scary.svg', label: 'Шок' },
+];
+
 export function ChatModal({ response: initialResponse, currentUser, onClose, onOpenUserProfile }: Props) {
   const [resp, setResp] = useState<AppResponse>(initialResponse);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [text, setText] = useState('');
   const [attachedImage, setAttachedImage] = useState('');
   const [uploadingImg, setUploadingImg] = useState(false);
+  const [showStickers, setShowStickers] = useState(false);
   const [editingMsg, setEditingMsg] = useState<ChatMessage | null>(null);
   const [lightboxImg, setLightboxImg] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
@@ -129,6 +141,23 @@ export function ChatModal({ response: initialResponse, currentUser, onClose, onO
     } finally {
       setUploadingImg(false);
       e.target.value = '';
+    }
+  };
+
+  const handleSendSticker = async (stickerUrl: string) => {
+    if (sending) return;
+    setSending(true);
+    setShowStickers(false);
+    setError('');
+    try {
+      const res = await api.sendChatMessage(resp.id, '', stickerUrl);
+      setMessages((prev) => [...prev, res.message]);
+      haptic('light');
+      scrollToBottom(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Не вдалося надіслати стікер');
+    } finally {
+      setSending(false);
     }
   };
 
@@ -363,38 +392,53 @@ export function ChatModal({ response: initialResponse, currentUser, onClose, onO
                     setActiveReactionMsgId(m.id);
                   }}
                   onClick={(e) => e.stopPropagation()}
-                  className={`max-w-[82%] select-none text-left rounded-2xl text-sm leading-snug break-words cursor-pointer transition active:scale-[0.98] overflow-hidden ${
-                    m.image_url ? 'p-1.5' : 'px-3.5 py-2'
-                  } ${
-                    mine
-                      ? 'bg-[#6C53A8] text-white rounded-br-md'
-                      : 'bg-white border border-[#E6DDD2] text-[#2B243A] rounded-bl-md'
-                  }`}
+                  className={
+                    m.image_url?.startsWith('/stickers/') && !m.text
+                      ? 'select-none cursor-pointer transition active:scale-95'
+                      : `max-w-[82%] select-none text-left rounded-2xl text-sm leading-snug break-words cursor-pointer transition active:scale-[0.98] overflow-hidden ${
+                          m.image_url ? 'p-1.5' : 'px-3.5 py-2'
+                        } ${
+                          mine
+                            ? 'bg-[#6C53A8] text-white rounded-br-md'
+                            : 'bg-white border border-[#E6DDD2] text-[#2B243A] rounded-bl-md'
+                        }`
+                  }
                 >
-                  {m.image_url && (
+                  {m.image_url?.startsWith('/stickers/') && !m.text ? (
                     <img
                       src={m.image_url}
-                      alt="Chat attachment"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setLightboxImg(m.image_url!);
-                      }}
-                      className="rounded-xl max-h-60 w-full object-cover cursor-zoom-in"
+                      alt="MOKI Sticker"
+                      draggable={false}
+                      className="w-28 h-28 object-contain drop-shadow-[0_4px_8px_rgba(0,0,0,0.22)]"
                     />
-                  )}
-                  {m.text && (
-                    <div className={m.image_url ? 'px-2 pt-1.5 pb-0.5' : ''}>
-                      {m.text}
-                    </div>
-                  )}
-                  {m.edited_at && (
-                    <div
-                      className={`text-[9px] mt-0.5 text-right ${
-                        mine ? 'text-white/65' : 'text-[#8C829E]'
-                      } ${m.image_url ? 'px-2' : ''}`}
-                    >
-                      (ред.)
-                    </div>
+                  ) : (
+                    <>
+                      {m.image_url && (
+                        <img
+                          src={m.image_url}
+                          alt="Chat attachment"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setLightboxImg(m.image_url!);
+                          }}
+                          className="rounded-xl max-h-60 w-full object-cover cursor-zoom-in"
+                        />
+                      )}
+                      {m.text && (
+                        <div className={m.image_url ? 'px-2 pt-1.5 pb-0.5' : ''}>
+                          {m.text}
+                        </div>
+                      )}
+                      {m.edited_at && (
+                        <div
+                          className={`text-[9px] mt-0.5 text-right ${
+                            mine ? 'text-white/65' : 'text-[#8C829E]'
+                          } ${m.image_url ? 'px-2' : ''}`}
+                        >
+                          (ред.)
+                        </div>
+                      )}
+                    </>
                   )}
                 </div>
 
@@ -467,18 +511,69 @@ export function ChatModal({ response: initialResponse, currentUser, onClose, onO
         </div>
       )}
 
+      {/* MOKI Sticker Picker Tray */}
+      {showStickers && !editingMsg && (
+        <div className="px-3 py-2.5 bg-[#FBF7F2] border-t border-[#EAE1D7] shrink-0">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[11px] font-extrabold text-[#6F6680]">Стікери MOKI</span>
+            <button
+              type="button"
+              onClick={() => setShowStickers(false)}
+              className="p-0.5 rounded-full text-[#8C829E] hover:text-[#2B243A] cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+          <div className="grid grid-cols-4 gap-2">
+            {MOKI_STICKERS.map((st) => (
+              <button
+                key={st.id}
+                type="button"
+                disabled={sending}
+                onClick={() => handleSendSticker(st.url)}
+                className="aspect-square rounded-2xl bg-white border border-[#EAE1D7] hover:border-[#6C53A8] p-2 flex items-center justify-center active:scale-90 transition cursor-pointer disabled:opacity-50"
+                title={st.label}
+              >
+                <img
+                  src={st.url}
+                  alt={st.label}
+                  className="w-full h-full object-contain drop-shadow-[0_3px_5px_rgba(0,0,0,0.2)]"
+                />
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Input */}
-      <form onSubmit={handleSend} className="p-3 bg-white border-t border-[#EAE1D7] flex gap-2 items-center shrink-0">
+      <form onSubmit={handleSend} className="p-3 bg-white border-t border-[#EAE1D7] flex gap-1.5 items-center shrink-0">
         {!editingMsg && (
-          <label
-            title="Надіслати картинку / арт"
-            className={`w-10 h-10 rounded-2xl bg-[#EFE8F6] hover:bg-[#E4D8F4] text-[#5B4196] flex items-center justify-center shrink-0 cursor-pointer transition ${
-              uploadingImg ? 'opacity-50 pointer-events-none' : ''
-            }`}
-          >
-            <ImagePlus className="w-5 h-5" />
-            <input type="file" accept="image/*" onChange={handleUploadImage} className="sr-only" />
-          </label>
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                haptic('light');
+                setShowStickers((v) => !v);
+              }}
+              title="Стікери MOKI"
+              className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 cursor-pointer transition ${
+                showStickers
+                  ? 'bg-[#6C53A8] text-white'
+                  : 'bg-[#EFE8F6] hover:bg-[#E4D8F4] text-[#5B4196]'
+              }`}
+            >
+              <Smile className="w-5 h-5" />
+            </button>
+            <label
+              title="Надіслати картинку / арт"
+              className={`w-10 h-10 rounded-2xl bg-[#EFE8F6] hover:bg-[#E4D8F4] text-[#5B4196] flex items-center justify-center shrink-0 cursor-pointer transition ${
+                uploadingImg ? 'opacity-50 pointer-events-none' : ''
+              }`}
+            >
+              <ImagePlus className="w-5 h-5" />
+              <input type="file" accept="image/*" onChange={handleUploadImage} className="sr-only" />
+            </label>
+          </>
         )}
         <input
           value={text}
