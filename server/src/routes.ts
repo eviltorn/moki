@@ -1538,7 +1538,7 @@ export function createApiRoutes(): Hono<Env> {
     const raw = Array.isArray(body.badges) ? body.badges.map(String) : [];
     const all = computeUserAchievements(user);
     const unlockedIds = new Set(all.filter((a) => a.unlocked).map((a) => a.id));
-    const valid = Array.from(new Set(raw.filter((id: string) => unlockedIds.has(id)))).slice(0, 3);
+    const valid = Array.from(new Set(raw.filter((id: string) => unlockedIds.has(id)))).slice(0, 4);
     db.prepare('UPDATE users SET pinned_badges = ? WHERE id = ?').run(JSON.stringify(valid), user.id);
     return c.json({ pinned_badges: valid });
   });

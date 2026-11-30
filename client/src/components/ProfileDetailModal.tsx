@@ -62,7 +62,7 @@ export function ProfileDetailModal({
       .getUserAchievements(application.user_id)
       .then((res) => {
         if (cancelled) return;
-        setAuthorBadges(res.pinned.length > 0 ? res.pinned : res.unlocked.slice(0, 3));
+        setAuthorBadges(res.pinned.length > 0 ? res.pinned : res.unlocked.slice(0, 4));
       })
       .catch(() => {});
     return () => {

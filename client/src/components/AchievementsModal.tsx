@@ -53,7 +53,7 @@ export function AchievementsModal({ onClose }: Props) {
     let nextPinned: string[];
     if (item.pinned) {
       nextPinned = currentPinned.filter((id) => id !== item.id);
-    } else if (currentPinned.length >= 3) {
+    } else if (currentPinned.length >= 4) {
       nextPinned = [...currentPinned.slice(1), item.id];
     } else {
       nextPinned = [...currentPinned, item.id];
@@ -200,7 +200,7 @@ export function AchievementsModal({ onClose }: Props) {
                     }`}
                   >
                     <Pin className="w-3 h-3" />
-                    {selected.pinned ? `У профілі (${pinnedCount}/3)` : `Закріпити (${pinnedCount}/3)`}
+                    {selected.pinned ? `У профілі (${pinnedCount}/4)` : `Закріпити (${pinnedCount}/4)`}
                   </button>
                 </div>
               ) : (
