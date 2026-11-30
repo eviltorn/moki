@@ -303,7 +303,7 @@ export function createApiRoutes(): Hono<Env> {
              WHERE user_id = ? AND created_at > datetime('now', '-7 days')
            )
            AND a.id NOT IN (SELECT application_id FROM responses WHERE from_user_id = ?)
-         ORDER BY a.id DESC
+         ORDER BY RANDOM()
          LIMIT 50`
       )
       .all(user.id, user.id, user.id, user.id) as Record<string, unknown>[];
