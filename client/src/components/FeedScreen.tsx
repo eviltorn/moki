@@ -318,12 +318,12 @@ export function FeedScreen({
           </AnimatePresence>
         </div>
 
-        {/* Action Buttons Row (Undo / X / Star / Heart) */}
-        <div className="flex items-center justify-center gap-4 pt-3 shrink-0">
+        {/* Action Buttons Row (Undo / X / Star / Heart / Right Spacer for exact symmetry) */}
+        <div className="flex items-center justify-center gap-3.5 pt-3 shrink-0">
           <button
             onClick={() => onUndoSkip?.()}
             disabled={!canUndo}
-            className="w-11 h-11 rounded-full bg-[#EDE6F7] text-[#5B4196] shadow-[0_4px_12px_rgba(108,83,168,0.22)] flex items-center justify-center hover:brightness-95 active:scale-90 disabled:opacity-35 transition cursor-pointer"
+            className="w-11 h-11 rounded-full bg-white border border-[#E4DAD0] text-[#5B4196] shadow-[0_4px_12px_rgba(43,36,58,0.1)] flex items-center justify-center hover:border-[#6C53A8] active:scale-90 disabled:opacity-40 transition cursor-pointer shrink-0"
             title="Повернути попередню анкету"
           >
             <RotateCcw className="w-5 h-5" />
@@ -332,7 +332,7 @@ export function FeedScreen({
           <button
             onClick={triggerSkip}
             disabled={!current}
-            className="w-14 h-14 rounded-full bg-[#E47982] text-white shadow-[0_6px_16px_rgba(228,121,130,0.4)] flex items-center justify-center hover:brightness-105 active:scale-90 disabled:opacity-40 transition cursor-pointer"
+            className="w-14 h-14 rounded-full bg-[#E47982] text-white shadow-[0_6px_16px_rgba(228,121,130,0.4)] flex items-center justify-center hover:brightness-105 active:scale-90 disabled:opacity-40 transition cursor-pointer shrink-0"
             title="Далі"
           >
             <X className="w-7 h-7 stroke-[2.8]" />
@@ -345,7 +345,7 @@ export function FeedScreen({
               onToggleFavorite(current);
             }}
             disabled={!current}
-            className={`w-12 h-12 rounded-full shadow-[0_6px_16px_rgba(243,183,107,0.4)] flex items-center justify-center hover:brightness-105 active:scale-90 disabled:opacity-40 transition cursor-pointer ${
+            className={`w-12 h-12 rounded-full shadow-[0_6px_16px_rgba(243,183,107,0.4)] flex items-center justify-center hover:brightness-105 active:scale-90 disabled:opacity-40 transition cursor-pointer shrink-0 ${
               current?.is_favorited ? 'bg-[#F3B76B] text-white' : 'bg-[#F8E7CE] text-[#D28A2E]'
             }`}
             title="В обране"
@@ -356,11 +356,14 @@ export function FeedScreen({
           <button
             onClick={triggerRespond}
             disabled={!current}
-            className="w-14 h-14 rounded-full bg-[#7A5EB8] text-white shadow-[0_6px_16px_rgba(122,94,184,0.45)] flex items-center justify-center hover:brightness-105 active:scale-90 disabled:opacity-40 transition cursor-pointer"
+            className="w-14 h-14 rounded-full bg-[#7A5EB8] text-white shadow-[0_6px_16px_rgba(122,94,184,0.45)] flex items-center justify-center hover:brightness-105 active:scale-90 disabled:opacity-40 transition cursor-pointer shrink-0"
             title="Відгукнутися"
           >
             <Heart className="w-7 h-7 fill-current" />
           </button>
+
+          {/* Symmetric placeholder slot (reserved for future Follow button) */}
+          <div className="w-11 h-11 shrink-0" aria-hidden="true" />
         </div>
       </div>
       )}
