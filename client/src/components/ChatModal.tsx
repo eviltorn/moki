@@ -241,16 +241,16 @@ export function ChatModal({ response: initialResponse, currentUser, onClose, onO
             В Telegram
           </button>
         ) : !iSharedTg ? (
-          messages.length < 6 ? (
+          messages.length < 10 ? (
             <button
               onClick={() =>
-                setError(`Поспілкуйтеся трохи! Кнопка "Дати TG" відкриється після 6 повідомлень (зараз ${messages.length}/6).`)
+                setError(`Поспілкуйтеся трохи! Кнопка "Дати TG" відкриється після 10 повідомлень (зараз ${messages.length}/10).`)
               }
               className="px-2.5 py-1.5 rounded-xl bg-white/10 text-white/65 text-[11px] font-extrabold flex items-center gap-1 shrink-0 cursor-pointer"
-              title="Відкриється після 6 повідомлень у чаті"
+              title="Відкриється після 10 повідомлень у чаті"
             >
               <Lock className="w-3 h-3" />
-              TG {messages.length}/6
+              TG {messages.length}/10
             </button>
           ) : (
             <button

@@ -15,6 +15,7 @@ import {
   ChevronRight,
   Eye,
   Heart,
+  Puzzle,
   RotateCcw,
   SlidersHorizontal,
   Sparkles,
@@ -260,6 +261,7 @@ export function FeedScreen({
               <SwipeableLeafCard
                 key={current.id}
                 application={current}
+                viewer={user}
                 flyDirection={flyDirection}
                 onOpenProfile={() => onOpenProfile(current)}
                 onToggleFavorite={() => onToggleFavorite(current)}
@@ -373,6 +375,7 @@ export function FeedScreen({
 
 function SwipeableLeafCard({
   application,
+  viewer,
   flyDirection,
   onOpenProfile,
   onToggleFavorite,
@@ -380,6 +383,7 @@ function SwipeableLeafCard({
   onSwipeRight,
 }: {
   application: Application;
+  viewer: User;
   flyDirection: 'left' | 'right' | null;
   onOpenProfile: () => void;
   onToggleFavorite: () => void;
@@ -399,6 +403,26 @@ function SwipeableLeafCard({
   const safePhotoIndex = Math.min(photoIndex, artworks.length - 1);
   const genderShort = GENDER_OPTIONS.find((g) => g.value === application.author?.gender)?.short ?? '';
   const isBlurred = application.age_rating === '18+' && !revealedNsfw;
+
+  // Puzzle compatibility % based on shared creative tags & experience
+  const viewerTagSet = new Set((viewer.tags ?? []).map((t) => t.toLowerCase()));
+  const targetTags = Array.from(
+    new Set([...(application.tags ?? []), ...(application.author?.tags ?? [])].map((t) => t.toLowerCase()))
+  );
+  const commonCount = targetTags.filter((t) => viewerTagSet.has(t)).length;
+  const matchPct =
+    commonCount > 0 && viewerTagSet.size > 0
+      ? Math.min(
+          99,
+          Math.max(
+            20,
+            Math.round(
+              (commonCount / Math.min(viewerTagSet.size, targetTags.length)) * 85 +
+                (viewer.experience && viewer.experience === application.author?.experience ? 12 : 0)
+            )
+          )
+        )
+      : null;
 
   const handleDragEnd = (_: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
     const swipeThreshold = 95;
@@ -486,6 +510,17 @@ function SwipeableLeafCard({
             </span>
           )}
         </div>
+
+        {/* Puzzle Compatibility Badge */}
+        {matchPct !== null && (
+          <div
+            title={`Спільних інтересів: ${commonCount}`}
+            className="absolute top-5 right-3 z-10 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#2B243A]/75 backdrop-blur-sm text-white text-[11px] font-extrabold shadow border border-white/15"
+          >
+            <Puzzle className="w-3.5 h-3.5 text-[#D7BFE8]" />
+            <span>{matchPct}%</span>
+          </div>
+        )}
 
         {/* 18+ Blur Overlay */}
         {isBlurred && (

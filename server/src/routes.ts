@@ -1104,7 +1104,7 @@ export function createApiRoutes(): Hono<Env> {
     const msgCount = (
       db.prepare('SELECT COUNT(*) as c FROM chat_messages WHERE response_id = ?').get(responseId) as { c: number }
     ).c;
-    const MIN_MESSAGES_FOR_TG = 6;
+    const MIN_MESSAGES_FOR_TG = 10;
     if (msgCount < MIN_MESSAGES_FOR_TG) {
       return c.json(
         {
