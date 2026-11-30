@@ -251,7 +251,7 @@ export function createApiRoutes(): Hono<Env> {
 
     const displayName = typeof body.display_name === 'string' ? body.display_name.trim().slice(0, 60) : user.display_name;
     const username = typeof body.username === 'string' ? body.username.replace(/^@/, '').trim().slice(0, 40) : user.username;
-    const ageRaw = body.age === null || body.age === '' ? null : Number(body.age);
+    const ageRaw = body.age === undefined || body.age === null || body.age === '' ? null : Number(body.age);
     if (ageRaw !== null && (!Number.isFinite(ageRaw) || ageRaw < 12 || ageRaw > 99)) {
       return c.json({ error: 'Користуватися MOKI дозволено з 12 років (вкажіть вік від 12 до 99).' }, 400);
     }
@@ -981,8 +981,17 @@ export function createApiRoutes(): Hono<Env> {
     }
 
     const peerId = fromId === me.id ? toId : fromId;
+    const peerLastReadId =
+      fromId === me.id ? Number(respRow.to_last_read_msg_id ?? 0) : Number(respRow.from_last_read_msg_id ?? 0);
+    const prevUnreadForPeer = (
+      db
+        .prepare('SELECT COUNT(*) as c FROM chat_messages WHERE response_id = ? AND sender_id != ? AND id > ? AND id < ?')
+        .get(responseId, peerId, peerLastReadId, newMsgId) as { c: number }
+    ).c;
+
     const peer = getUserById(peerId);
-    if (peer && peer.notifications_enabled) {
+    // Send Telegram push ONLY if the recipient doesn't already have unread messages in this chat
+    if (peer && peer.notifications_enabled && prevUnreadForPeer === 0) {
       const preview = text
         ? text.slice(0, 140)
         : imageUrl.startsWith('/stickers/')

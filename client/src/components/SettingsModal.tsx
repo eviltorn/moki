@@ -36,6 +36,7 @@ export function SettingsModal({
 }: Props) {
   const [uploadingCover, setUploadingCover] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [uploadError, setUploadError] = useState('');
   const [showNsfw, setShowNsfw] = useState(user.show_nsfw);
   const [isOnline, setIsOnline] = useState(user.is_online);
   const [notificationsEnabled, setNotificationsEnabled] = useState(user.notifications_enabled ?? true);
@@ -45,9 +46,12 @@ export function SettingsModal({
     const file = e.target.files?.[0];
     if (!file) return;
     setUploadingCover(true);
+    setUploadError('');
     try {
       const res = await api.uploadImage(file);
       await onUpdateUser({ cover_url: res.url });
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : 'Не вдалося оновити шапку');
     } finally {
       setUploadingCover(false);
       e.target.value = '';
@@ -58,9 +62,12 @@ export function SettingsModal({
     const file = e.target.files?.[0];
     if (!file) return;
     setUploadingAvatar(true);
+    setUploadError('');
     try {
       const res = await api.uploadImage(file);
       await onUpdateUser({ avatar_url: res.url });
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : 'Не вдалося оновити аватар');
     } finally {
       setUploadingAvatar(false);
       e.target.value = '';
@@ -123,6 +130,11 @@ export function SettingsModal({
           <h3 className="text-xs font-extrabold text-[#6F6680] uppercase tracking-wider">
             Вигляд профілю
           </h3>
+          {uploadError && (
+            <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold">
+              {uploadError}
+            </div>
+          )}
 
           {/* Live mini preview of cover + avatar */}
           <div className="rounded-2xl overflow-hidden border border-[#E4DAD0] bg-white">
