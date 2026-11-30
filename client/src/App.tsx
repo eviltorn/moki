@@ -412,7 +412,21 @@ export function App() {
                 active={tab === 'responses'}
                 icon={<MessageSquareHeart className="w-5 h-5" />}
                 label="Відгуки"
-                badge={me.stats.incoming_pending + (me.stats.unread_messages ?? 0)}
+                badge={(() => {
+                  const seen = new Set<number>();
+                  let visibleUnread = 0;
+                  const allAccepted = [
+                    ...responses.incoming.filter((r) => r.status === 'accepted').map((r) => ({ r, peerId: r.from_user_id })),
+                    ...responses.outgoing.filter((r) => r.status === 'accepted').map((r) => ({ r, peerId: r.to_user_id })),
+                  ].sort((a, b) => a.r.id - b.r.id);
+                  for (const { r, peerId } of allAccepted) {
+                    if (seen.has(peerId)) continue;
+                    seen.add(peerId);
+                    visibleUnread += r.unread_count ?? 0;
+                  }
+                  const pendingIn = responses.incoming.filter((r) => r.status === 'pending').length;
+                  return pendingIn + visibleUnread;
+                })()}
                 onClick={() => {
                   haptic('light');
                   setTab('responses');

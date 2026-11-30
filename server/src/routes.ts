@@ -880,21 +880,32 @@ export function createApiRoutes(): Hono<Env> {
       created_at: String(m.created_at ?? ''),
     }));
 
-    // Mark all currently loaded messages as read for the viewer
-    if (messages.length > 0) {
-      const latestId = messages[messages.length - 1].id;
+    // Mark all currently loaded messages as read for the viewer (and clear any legacy duplicate match rows with same peer)
+    const peerId = Number(respRow.from_user_id) === me.id ? Number(respRow.to_user_id) : Number(respRow.from_user_id);
+    const maxPeerMsg = (
+      db
+        .prepare(
+          `SELECT COALESCE(MAX(m.id), 0) as mid
+           FROM chat_messages m
+           JOIN responses r ON r.id = m.response_id
+           WHERE r.status = 'accepted'
+             AND ((r.from_user_id = ? AND r.to_user_id = ?) OR (r.from_user_id = ? AND r.to_user_id = ?))`
+        )
+        .get(me.id, peerId, peerId, me.id) as { mid: number }
+    ).mid;
+    if (maxPeerMsg > 0) {
+      db.prepare(
+        `UPDATE responses SET from_last_read_msg_id = MAX(from_last_read_msg_id, ?)
+         WHERE status = 'accepted' AND from_user_id = ? AND to_user_id = ?`
+      ).run(maxPeerMsg, me.id, peerId);
+      db.prepare(
+        `UPDATE responses SET to_last_read_msg_id = MAX(to_last_read_msg_id, ?)
+         WHERE status = 'accepted' AND to_user_id = ? AND from_user_id = ?`
+      ).run(maxPeerMsg, me.id, peerId);
       if (Number(respRow.from_user_id) === me.id) {
-        db.prepare('UPDATE responses SET from_last_read_msg_id = MAX(from_last_read_msg_id, ?) WHERE id = ?').run(
-          latestId,
-          responseId
-        );
-        respRow.from_last_read_msg_id = Math.max(Number(respRow.from_last_read_msg_id ?? 0), latestId);
+        respRow.from_last_read_msg_id = Math.max(Number(respRow.from_last_read_msg_id ?? 0), maxPeerMsg);
       } else {
-        db.prepare('UPDATE responses SET to_last_read_msg_id = MAX(to_last_read_msg_id, ?) WHERE id = ?').run(
-          latestId,
-          responseId
-        );
-        respRow.to_last_read_msg_id = Math.max(Number(respRow.to_last_read_msg_id ?? 0), latestId);
+        respRow.to_last_read_msg_id = Math.max(Number(respRow.to_last_read_msg_id ?? 0), maxPeerMsg);
       }
     }
 
