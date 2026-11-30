@@ -189,13 +189,15 @@ export function ProfileDetailModal({
                           type="button"
                           onClick={() => setActiveBadgeId(isActive ? null : b.id)}
                           title={b.title}
-                          className={`w-8 h-8 rounded-full flex items-center justify-center p-1 transition cursor-pointer ${
-                            isActive
-                              ? 'bg-[#6C53A8] ring-2 ring-[#6C53A8]/40 scale-105'
-                              : 'bg-[#EDE6F7] hover:scale-105'
+                          className={`w-8 h-8 rounded-full bg-transparent flex items-center justify-center transition cursor-pointer ${
+                            isActive ? 'scale-115 drop-shadow-md' : 'hover:scale-110'
                           }`}
                         >
-                          <img src={b.badge_icon} alt={b.title} className="w-5 h-5 object-contain" />
+                          <img
+                            src={b.badge_icon}
+                            alt={b.title}
+                            className="w-7 h-7 object-contain drop-shadow-[0_1px_2px_rgba(43,36,58,0.22)]"
+                          />
                         </button>
                       );
                     })}

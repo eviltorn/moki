@@ -573,14 +573,14 @@ function SwipeableLeafCard({
                 {application.author?.age ? `, ${application.author.age}` : ''}
               </h2>
               {application.author?.display_badges && application.author.display_badges.length > 0 && (
-                <div className="inline-flex items-center gap-0.5 shrink-0">
+                <div className="inline-flex items-center gap-1 shrink-0">
                   {application.author.display_badges.slice(0, 5).map((b) => (
                     <img
                       key={b.id}
                       src={b.badge_icon}
                       alt={b.title}
                       title={b.title}
-                      className="w-4 h-4 object-contain drop-shadow-xs"
+                      className="w-5 h-5 object-contain drop-shadow-[0_1px_2px_rgba(43,36,58,0.22)]"
                     />
                   ))}
                 </div>
