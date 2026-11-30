@@ -147,6 +147,8 @@ export const api = {
     }),
   shareTelegramInChat: (responseId: number) =>
     request<{ response: AppResponse }>(`/chats/${responseId}/share-telegram`, { method: 'POST' }),
+  togglePinChat: (peerUserId: number) =>
+    request<{ is_pinned: boolean }>(`/chats/${peerUserId}/pin`, { method: 'POST' }),
   reactToChatMessage: (responseId: number, msgId: number, emoji: string) =>
     request<{ reactions: Record<string, string> }>(`/chats/${responseId}/messages/${msgId}/react`, {
       method: 'POST',

@@ -1,5 +1,5 @@
 ﻿import { useState } from 'react';
-import { Check, MessageCircle, User as UserIcon, X } from 'lucide-react';
+import { Check, MessageCircle, Star, User as UserIcon, X } from 'lucide-react';
 import type { AppResponse } from '../types';
 
 interface Props {
@@ -8,9 +8,17 @@ interface Props {
   onDecision: (id: number, status: 'accepted' | 'rejected') => void;
   onOpenUserProfile: (userId: number) => void;
   onOpenChat: (resp: AppResponse) => void;
+  onTogglePinChat: (peerUserId: number) => void;
 }
 
-export function ResponsesScreen({ incoming, outgoing, onDecision, onOpenUserProfile, onOpenChat }: Props) {
+export function ResponsesScreen({
+  incoming,
+  outgoing,
+  onDecision,
+  onOpenUserProfile,
+  onOpenChat,
+  onTogglePinChat,
+}: Props) {
   // Deduplicate active chats by peer user ID so the same person never appears twice
   const rawChats = [
     ...incoming.filter((r) => r.status === 'accepted').map((r) => ({ resp: r, side: 'incoming' as const })),
@@ -26,6 +34,8 @@ export function ResponsesScreen({ incoming, outgoing, onDecision, onOpenUserProf
       return true;
     })
     .sort((a, b) => {
+      const pinnedDiff = Number(Boolean(b.resp.is_pinned)) - Number(Boolean(a.resp.is_pinned));
+      if (pinnedDiff !== 0) return pinnedDiff;
       const unreadDiff = (b.resp.unread_count ?? 0) - (a.resp.unread_count ?? 0);
       if (unreadDiff !== 0) return unreadDiff;
       const timeA = a.resp.last_message_at || a.resp.created_at || '';
@@ -114,7 +124,9 @@ export function ResponsesScreen({ incoming, outgoing, onDecision, onOpenUserProf
           ) : (
             chats.map(({ resp, side }) => {
               const peer = side === 'incoming' ? resp.from_user : resp.to_user;
+              const peerId = side === 'incoming' ? resp.from_user_id : resp.to_user_id;
               const unread = resp.unread_count ?? 0;
+              const isPinned = Boolean(resp.is_pinned);
               return (
                 <div
                   key={resp.id}
@@ -122,6 +134,8 @@ export function ResponsesScreen({ incoming, outgoing, onDecision, onOpenUserProf
                   className={`rounded-2xl p-3.5 border shadow-[0_2px_10px_rgba(43,36,58,0.04)] flex items-center gap-3 cursor-pointer transition ${
                     unread > 0
                       ? 'bg-[#F3ECFC] border-[#8B6FC9] hover:border-[#6C53A8]'
+                      : isPinned
+                      ? 'bg-[#FFFBF4] border-[#F3B76B]/70 hover:border-[#E29F4C]'
                       : 'bg-white border-[#EAE1D7] hover:border-[#6C53A8]/50'
                   }`}
                 >
@@ -144,15 +158,32 @@ export function ResponsesScreen({ incoming, outgoing, onDecision, onOpenUserProf
                       <span className="font-extrabold text-[#2B243A] text-sm truncate">
                         {peer?.display_name ?? 'Митець'}
                       </span>
-                      {unread > 0 ? (
-                        <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#FF4F79] text-white shrink-0">
-                          Нові ({unread > 9 ? '9+' : unread})
-                        </span>
-                      ) : (
-                        <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 shrink-0">
-                          ✨ Метч
-                        </span>
-                      )}
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {unread > 0 ? (
+                          <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#FF4F79] text-white">
+                            Нові ({unread > 9 ? '9+' : unread})
+                          </span>
+                        ) : (
+                          <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">
+                            ✨ Метч
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onTogglePinChat(peerId);
+                          }}
+                          title={isPinned ? 'Прибрати з обраних чатів' : 'Закріпити чат нагорі'}
+                          className={`p-1 rounded-lg transition cursor-pointer ${
+                            isPinned
+                              ? 'text-[#E59E35] hover:bg-[#F8E7CE]'
+                              : 'text-[#B5ACBF] hover:text-[#E59E35] hover:bg-[#EFE8F6]'
+                          }`}
+                        >
+                          <Star className={`w-4 h-4 ${isPinned ? 'fill-current' : ''}`} />
+                        </button>
+                      </div>
                     </div>
                     {resp.last_message ? (
                       <p

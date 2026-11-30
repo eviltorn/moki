@@ -288,6 +288,24 @@ export function App() {
     setContacts(contactsData.contacts);
   };
 
+  const handleTogglePinChat = async (peerUserId: number) => {
+    haptic('light');
+    try {
+      const res = await api.togglePinChat(peerUserId);
+      setResponses((prev) => ({
+        incoming: prev.incoming.map((r) =>
+          r.from_user_id === peerUserId ? { ...r, is_pinned: res.is_pinned } : r
+        ),
+        outgoing: prev.outgoing.map((r) =>
+          r.to_user_id === peerUserId ? { ...r, is_pinned: res.is_pinned } : r
+        ),
+      }));
+      showToast(res.is_pinned ? '⭐ Чат закріплено нагорі' : 'Чат відкріплено');
+    } catch {
+      showToast('Не вдалося оновити чат');
+    }
+  };
+
   const handleToggleBlock = async (userId: number) => {
     const res = await api.toggleBlock(userId);
     haptic('medium');
@@ -456,6 +474,7 @@ export function App() {
                   onDecision={handleDecision}
                   onOpenUserProfile={handleOpenUserProfile}
                   onOpenChat={(resp) => setActiveChat(resp)}
+                  onTogglePinChat={handleTogglePinChat}
                 />
               )}
 

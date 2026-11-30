@@ -1245,6 +1245,24 @@ export function createApiRoutes(): Hono<Env> {
     return c.json({ response: enrichResponse(updated, me.id) });
   });
 
+  // Pin / unpin favorite chat to top
+  api.post('/chats/:peerUserId/pin', (c) => {
+    const me = c.get('user');
+    const peerUserId = Number(c.req.param('peerUserId'));
+    if (!peerUserId || peerUserId === me.id) {
+      return c.json({ error: 'Некоректний співрозмовник' }, 400);
+    }
+    const existing = db
+      .prepare('SELECT id FROM pinned_chats WHERE user_id = ? AND peer_user_id = ?')
+      .get(me.id, peerUserId);
+    if (existing) {
+      db.prepare('DELETE FROM pinned_chats WHERE user_id = ? AND peer_user_id = ?').run(me.id, peerUserId);
+      return c.json({ is_pinned: false });
+    }
+    db.prepare('INSERT OR IGNORE INTO pinned_chats (user_id, peer_user_id) VALUES (?, ?)').run(me.id, peerUserId);
+    return c.json({ is_pinned: true });
+  });
+
   // --- User Profile Preview (for Responses / Contacts / All User Applications) ---
   api.get('/users/:id/profile', (c) => {
     const me = c.get('user');

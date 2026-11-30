@@ -180,6 +180,14 @@ db.exec(`
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     UNIQUE(poll_id, user_id)
   );
+
+  CREATE TABLE IF NOT EXISTS pinned_chats (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    peer_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE(user_id, peer_user_id)
+  );
 `);
 
 // Safe incremental migrations for existing databases
@@ -504,6 +512,16 @@ export function enrichResponse(row: Record<string, unknown>, viewerUserId?: numb
     }
   }
 
+  let isPinned = false;
+  if (viewerUserId && (viewerUserId === fromUserId || viewerUserId === toUserId)) {
+    const peerUserId = viewerUserId === fromUserId ? toUserId : fromUserId;
+    isPinned = Boolean(
+      db
+        .prepare('SELECT 1 FROM pinned_chats WHERE user_id = ? AND peer_user_id = ?')
+        .get(viewerUserId, peerUserId)
+    );
+  }
+
   return {
     id: responseId,
     application_id: Number(row.application_id),
@@ -517,6 +535,7 @@ export function enrichResponse(row: Record<string, unknown>, viewerUserId?: numb
     unread_count: unreadCount,
     last_message: lastMessage,
     last_message_at: lastMessageAt,
+    is_pinned: isPinned,
     created_at: String(row.created_at ?? ''),
     from_user: fromUser,
     to_user: toUser,

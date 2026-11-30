@@ -107,6 +107,7 @@ export interface AppResponse {
   unread_count?: number;
   last_message?: string;
   last_message_at?: string;
+  is_pinned?: boolean;
   created_at: string;
   from_user?: User;
   to_user?: User;
