@@ -209,6 +209,7 @@ ensureColumn('applications', 'age_rating_locked', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('applications', 'rate_amount', "TEXT NOT NULL DEFAULT ''");
 ensureColumn('applications', 'rate_currency', "TEXT NOT NULL DEFAULT 'UAH'");
 ensureColumn('applications', 'details', "TEXT NOT NULL DEFAULT '[]'");
+ensureColumn('applications', 'moderation_note', "TEXT NOT NULL DEFAULT ''");
 ensureColumn('feedback', 'is_read', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('responses', 'kind', "TEXT NOT NULL DEFAULT 'response'");
 ensureColumn('responses', 'from_shared_tg', 'INTEGER NOT NULL DEFAULT 0');
@@ -313,6 +314,7 @@ export function mapApplication(row: Record<string, unknown>): Application {
       ? String(row.rate_currency)
       : 'UAH') as Application['rate_currency'],
     status: row.status as Application['status'],
+    moderation_note: String(row.moderation_note ?? ''),
     created_at: String(row.created_at ?? ''),
   };
 }

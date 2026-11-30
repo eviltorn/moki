@@ -1,6 +1,6 @@
 ﻿import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowLeft, Bot, Eye, Flag, ShieldAlert, Star, Trash2 } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Bot, Eye, Flag, ShieldAlert, Star, Trash2 } from 'lucide-react';
 import { api } from '../api';
 import { CATEGORY_META, GENDER_OPTIONS } from '../constants';
 import type { AchievementItem, Application } from '../types';
@@ -33,6 +33,8 @@ export function ProfileDetailModal({
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [showReport, setShowReport] = useState(false);
   const [reportReason, setReportReason] = useState('');
+  const [showRevision, setShowRevision] = useState(false);
+  const [revisionNote, setRevisionNote] = useState('');
   const [revealedNsfw, setRevealedNsfw] = useState(false);
   const [showAllTags, setShowAllTags] = useState(false);
   const [modBusy, setModBusy] = useState(false);
@@ -75,12 +77,13 @@ export function ProfileDetailModal({
     is_ai?: boolean;
     remove_artwork_index?: number;
     delete_app?: boolean;
+    revision_note?: string;
   }) => {
     if (modBusy || appState.id <= 0) return;
     setModBusy(true);
     try {
       await api.updateAppFlags(appState.id, patch);
-      if (patch.delete_app) {
+      if (patch.delete_app || patch.revision_note) {
         onAdminUpdated?.();
         onClose();
         return;
@@ -358,11 +361,21 @@ export function ProfileDetailModal({
         )}
 
         {/* Application Title & Description */}
-        <div className="bg-white rounded-2xl p-3.5 border border-[#EAE1D7]">
-          <h3 className="font-extrabold text-[#2B243A] text-base">{appState.title}</h3>
+        <div className="relative bg-white rounded-2xl p-3.5 border border-[#EAE1D7]">
+          <h3 className="font-extrabold text-[#2B243A] text-base pr-8">{appState.title}</h3>
           <p className="text-sm text-[#4A415D] mt-1.5 leading-relaxed whitespace-pre-line">
             {appState.description}
           </p>
+          {canModerate && appState.id > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowRevision(true)}
+              title="Відправити анкету на доопрацювання з коментарем"
+              className="absolute bottom-2.5 right-2.5 w-8 h-8 rounded-full bg-amber-100 hover:bg-amber-200 border border-amber-300 text-amber-700 flex items-center justify-center shadow-xs cursor-pointer transition"
+            >
+              <AlertTriangle className="w-4 h-4" />
+            </button>
+          )}
         </div>
 
         {/* About Author */}
@@ -475,6 +488,67 @@ export function ProfileDetailModal({
           initialIndex={lightboxIndex}
           onClose={() => setLightboxIndex(null)}
         />
+      )}
+
+      {/* Moderator Send-to-Revision Dialog */}
+      {showRevision && (
+        <div className="absolute inset-0 z-50 bg-[#2B243A]/70 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-sm bg-[#FBF7F2] rounded-3xl p-5 shadow-xl space-y-3">
+            <div className="flex items-center gap-2 text-amber-700">
+              <AlertTriangle className="w-5 h-5 shrink-0" />
+              <h3 className="text-base font-extrabold text-[#2B243A]">На доопрацювання</h3>
+            </div>
+            <p className="text-xs text-[#6F6680] leading-snug">
+              Анкета одразу зникне зі стрічки й пошуку, а автор отримає сповіщення з вашим коментарем. Повернеться в чергу премодерації після редагування.
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                'Чисто рекламні анкети заборонені. Змініть опис, MOKI - не біржа замовлень.',
+                'Приберіть сторонні посилання та нікнейми соцмереж із тексту анкети.',
+                'Опишіть детальніше, кого саме шукаєте для знайомства або колабу.',
+              ].map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => setRevisionNote(preset)}
+                  className="text-left px-2.5 py-1.5 rounded-xl bg-white border border-[#E4DAD0] hover:border-[#6C53A8] text-[11px] font-bold text-[#4A415D] cursor-pointer"
+                >
+                  {preset}
+                </button>
+              ))}
+            </div>
+            <textarea
+              value={revisionNote}
+              onChange={(e) => setRevisionNote(e.target.value)}
+              placeholder="Напишіть причину та що саме потрібно змінити..."
+              rows={3}
+              maxLength={400}
+              className="w-full rounded-2xl bg-white border border-[#E4DAD0] p-3 text-xs focus:outline-none focus:border-[#6C53A8]"
+            />
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setShowRevision(false)}
+                className="flex-1 py-2.5 rounded-xl bg-[#EDE6F7] text-[#4E3B7D] font-bold text-xs cursor-pointer"
+              >
+                Скасувати
+              </button>
+              <button
+                type="button"
+                disabled={modBusy || !revisionNote.trim()}
+                onClick={() => {
+                  const clean = revisionNote.trim();
+                  if (!clean) return;
+                  setShowRevision(false);
+                  handleAdminFlags({ revision_note: clean });
+                }}
+                className="flex-1 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-xs cursor-pointer disabled:opacity-50"
+              >
+                Відправити
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Report Dialog */}

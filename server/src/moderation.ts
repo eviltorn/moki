@@ -80,7 +80,7 @@ const EMAIL_REGEX = /[a-zA-Z0-9._%+-]+\s*(@|\[at\]|\(at\))\s*[a-zA-Z0-9.-]+\.[a-
 const PHONE_REGEX = /(\+?\d[\d\s\-().]{8,}\d)/;
 
 const SOCIAL_HANDLE_REGEX =
-  /(?:^|[\s,.;:!?()\-])(tgk|tg|тгк|тгшка|тгшку|тг|telegram|телеграм|inst|інст|інста|инст|инста|instagram|discord|діскорд|дискорд|дс|tiktok|тікток|тикток|viber|вайбер|whatsapp|ватсап)(?:\s*[:=\-]\s*|\s+)[a-zA-Z0-9_.-]{3,}/i;
+  /(?:^|[\s,.;:!?()\-–—])(tgk|tg|тгк|тгшка|тгшку|тг|telegram|телеграм|inst|інст|інста|инст|инста|instagram|discord|діскорд|дискорд|дс|tiktok|тікток|тикток|viber|вайбер|whatsapp|ватсап)(?:\s*[:=\-–—]\s*|\s+)[a-zA-Z0-9_.-]{3,}/i;
 
 /**
  * Blocks external links, URLs, @mentions, email addresses, phone numbers, and external contact handles

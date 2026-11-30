@@ -1,5 +1,5 @@
 export type AppCategory = 'art_friend' | 'collab' | 'team' | 'join_project' | 'showcase';
-export type AppStatus = 'pending' | 'active' | 'rejected' | 'archived';
+export type AppStatus = 'pending' | 'active' | 'rejected' | 'archived' | 'revision';
 export type ResponseStatus = 'pending' | 'accepted' | 'rejected';
 export type GenderOption = 'unspecified' | 'female' | 'male' | 'nonbinary' | 'other';
 export type AgeRating = 'all' | '16+' | '18+';
@@ -53,6 +53,7 @@ export interface ContactItem {
   is_friend: boolean;
   is_blocked: boolean;
   is_matched: boolean;
+  is_favorited?: boolean;
   is_liked: boolean;
   is_skipped: boolean;
 }
@@ -72,6 +73,7 @@ export interface Application {
   rate_amount?: string;
   rate_currency?: 'UAH' | 'USD' | 'EUR';
   status: AppStatus;
+  moderation_note?: string;
   created_at: string;
   author?: User;
   is_favorited?: boolean;

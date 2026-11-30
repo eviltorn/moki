@@ -630,9 +630,10 @@ export function createApiRoutes(): Hono<Env> {
         ? '16+'
         : 'all';
 
+    const nextStatus = existing.status === 'revision' ? 'pending' : String(existing.status);
     db.prepare(
       `UPDATE applications
-       SET title = ?, description = ?, tags = ?, details = ?, artworks = ?, is_ai = ?, age_rating = ?, rate_amount = ?, rate_currency = ?
+       SET title = ?, description = ?, tags = ?, details = ?, artworks = ?, is_ai = ?, age_rating = ?, rate_amount = ?, rate_currency = ?, status = ?, moderation_note = ?
        WHERE id = ?`
     ).run(
       title,
@@ -644,6 +645,8 @@ export function createApiRoutes(): Hono<Env> {
       ageRating,
       rateAmount,
       rateCurrency,
+      nextStatus,
+      existing.status === 'revision' ? '' : String(existing.moderation_note ?? ''),
       id
     );
 
@@ -1171,6 +1174,7 @@ export function createApiRoutes(): Hono<Env> {
           is_friend: friendSet.has(uid),
           is_blocked: blockSet.has(uid),
           is_matched: matchedSet.has(uid),
+          is_favorited: favUserSet.has(uid),
           is_liked: likedSet.has(uid) || favUserSet.has(uid),
           is_skipped: skippedSet.has(uid),
         };
@@ -1490,6 +1494,20 @@ export function createApiRoutes(): Hono<Env> {
         curArtworks.splice(body.remove_artwork_index, 1);
         db.prepare('UPDATE applications SET artworks = ? WHERE id = ?').run(JSON.stringify(curArtworks), id);
       }
+    }
+    if (typeof body.revision_note === 'string' && body.revision_note.trim()) {
+      const note = body.revision_note.trim().slice(0, 400);
+      db.prepare("UPDATE applications SET status = 'revision', moderation_note = ? WHERE id = ?").run(note, id);
+      const author = getUserById(Number(row.user_id));
+      if (author && author.notifications_enabled) {
+        await notifyUser(
+          author.telegram_id,
+          `⚠️ <b>Анкету "${String(row.title)}" відправлено на доопрацювання</b>\n\nКоментар модератора: ${note}\n\nВідредагуйте опис у розділі "Профіль -> Мої заявки", і вона повернеться на перевірку.`,
+          process.env.WEBAPP_URL
+        );
+      }
+      addModerationLog(admin.id, admin.display_name, 'Відправлено на доопрацювання', `Заявка #${id}: ${note.slice(0, 80)}`);
+      return c.json({ ok: true, sent_to_revision: true });
     }
     if (body.delete_app === true) {
       db.prepare("UPDATE applications SET status = 'archived' WHERE id = ?").run(id);

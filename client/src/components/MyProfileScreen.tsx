@@ -38,7 +38,7 @@ export function MyProfileScreen({
   onOpenFeedback,
 }: Props) {
   const [subTab, setSubTab] = useState<'apps' | 'contacts' | 'stats'>('apps');
-  const [contactFilter, setContactFilter] = useState<'all' | 'friends' | 'liked' | 'skipped' | 'blocked'>('all');
+  const [contactFilter, setContactFilter] = useState<'all' | 'favorites' | 'friends' | 'liked' | 'skipped' | 'blocked'>('all');
   const [editing, setEditing] = useState(false);
   const [showRules, setShowRules] = useState(false);
   const [showAchieves, setShowAchieves] = useState(false);
@@ -172,10 +172,17 @@ export function MyProfileScreen({
             <div className="text-lg font-extrabold text-[#2B243A]">{me.stats.responses}</div>
             <div className="text-[11px] font-semibold text-[#6F6680]">Відгуки</div>
           </div>
-          <div className="border-x border-[#F0E7DC]">
+          <button
+            type="button"
+            onClick={() => {
+              setSubTab('contacts');
+              setContactFilter('favorites');
+            }}
+            className="border-x border-[#F0E7DC] cursor-pointer hover:opacity-80 transition"
+          >
             <div className="text-lg font-extrabold text-[#2B243A]">{me.stats.favorites}</div>
-            <div className="text-[11px] font-semibold text-[#6F6680]">В обраному</div>
-          </div>
+            <div className="text-[11px] font-semibold text-[#6C53A8]">В обраному ›</div>
+          </button>
           <div>
             <div className="text-lg font-extrabold text-[#2B243A]">{me.stats.collaborations}</div>
             <div className="text-[11px] font-semibold text-[#6F6680]">Колаборації</div>
@@ -247,12 +254,20 @@ export function MyProfileScreen({
                       )}
                     </div>
                     <div className="flex items-center justify-between mt-1.5">
-                      <span className="text-[11px] font-bold flex items-center gap-1 text-emerald-600">
+                      <span
+                        className={`text-[11px] font-bold flex items-center gap-1 ${
+                          app.status === 'revision'
+                            ? 'text-amber-600'
+                            : app.status === 'pending'
+                            ? 'text-amber-600'
+                            : 'text-emerald-600'
+                        }`}
+                      >
                         <span
                           className={`w-1.5 h-1.5 rounded-full ${
                             app.status === 'active'
                               ? 'bg-emerald-500'
-                              : app.status === 'pending'
+                              : app.status === 'pending' || app.status === 'revision'
                               ? 'bg-amber-500'
                               : 'bg-stone-400'
                           }`}
@@ -261,6 +276,8 @@ export function MyProfileScreen({
                           ? 'Активна'
                           : app.status === 'pending'
                           ? 'На модерації'
+                          : app.status === 'revision'
+                          ? 'Потребує змін'
                           : app.status}
                       </span>
                       <div className="flex items-center gap-1">
@@ -286,6 +303,11 @@ export function MyProfileScreen({
                         </button>
                       </div>
                     </div>
+                    {app.status === 'revision' && app.moderation_note && (
+                      <div className="mt-2 p-2 rounded-xl bg-amber-50 border border-amber-200 text-[11px] font-bold text-amber-800 leading-snug">
+                        ⚠️ Модератор: {app.moderation_note}
+                      </div>
+                    )}
                   </div>
                 </div>
               ))
@@ -297,6 +319,7 @@ export function MyProfileScreen({
               <div className="flex gap-1.5 overflow-x-auto pb-1">
                 {[
                   { id: 'all', label: 'Усі' },
+                  { id: 'favorites', label: '🔖 Обране' },
                   { id: 'friends', label: '⭐ Друзі' },
                   { id: 'liked', label: '💜 Лайки' },
                   { id: 'skipped', label: '⏭️ Відсіяні' },
@@ -318,6 +341,7 @@ export function MyProfileScreen({
 
               {(() => {
                 const filtered = contacts.filter((c) => {
+                  if (contactFilter === 'favorites') return Boolean(c.is_favorited) && !c.is_blocked;
                   if (contactFilter === 'friends') return c.is_friend && !c.is_blocked;
                   if (contactFilter === 'liked') return (c.is_liked || c.is_matched) && !c.is_blocked;
                   if (contactFilter === 'skipped') return c.is_skipped && !c.is_blocked;
