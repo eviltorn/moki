@@ -35,6 +35,7 @@ type Env = {
 
 export function createApiRoutes(): Hono<Env> {
   const api = new Hono<Env>();
+  const lastSeenCache = new Map<number, number>();
 
   // Auth middleware
   api.use('*', async (c: Context<Env>, next: Next) => {
@@ -89,6 +90,15 @@ export function createApiRoutes(): Hono<Env> {
     if (user.is_banned) {
       return c.json({ error: 'Ваш акаунт заблоковано модерацією' }, 403);
     }
+
+    // Track real online status (throttled to 1 DB write per 60s per user)
+    const nowMs = Date.now();
+    const prevSeen = lastSeenCache.get(user.id) ?? 0;
+    if (nowMs - prevSeen > 60_000) {
+      lastSeenCache.set(user.id, nowMs);
+      db.prepare("UPDATE users SET last_seen_at = datetime('now') WHERE id = ?").run(user.id);
+    }
+    user.is_online = true;
 
     c.set('user', user);
     await next();

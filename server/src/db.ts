@@ -201,6 +201,7 @@ ensureColumn('users', 'is_patron', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('users', 'was_reincarnated', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('users', 'read_news', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('users', 'read_rules', 'INTEGER NOT NULL DEFAULT 0');
+ensureColumn('users', 'last_seen_at', "TEXT NOT NULL DEFAULT ''");
 ensureColumn('users', 'pinned_badges', "TEXT NOT NULL DEFAULT '[]'");
 ensureColumn('applications', 'is_ai', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('applications', 'ai_detected_reason', "TEXT NOT NULL DEFAULT ''");
@@ -225,6 +226,14 @@ db.exec("UPDATE users SET role = 'owner' WHERE is_admin = 1 AND role = 'user'");
 
 export function mapUser(row: Record<string, unknown>): User {
   const role = (row.role as User['role']) || (row.is_admin ? 'owner' : 'user');
+  const lastSeenRaw = String(row.last_seen_at ?? '');
+  let isOnline = false;
+  if (lastSeenRaw) {
+    const ts = Date.parse(lastSeenRaw.includes('T') ? lastSeenRaw : `${lastSeenRaw.replace(' ', 'T')}Z`);
+    if (Number.isFinite(ts) && Date.now() - ts <= 10 * 60_000) {
+      isOnline = true;
+    }
+  }
   return {
     id: Number(row.id),
     telegram_id: String(row.telegram_id),
@@ -241,7 +250,7 @@ export function mapUser(row: Record<string, unknown>): User {
     experience: String(row.experience ?? 'Середній'),
     timezone: String(row.timezone ?? 'Київ (UTC+2)'),
     portfolio_url: String(row.portfolio_url ?? ''),
-    is_online: Boolean(row.is_online),
+    is_online: isOnline,
     role,
     is_admin: role === 'owner' || role === 'moderator',
     is_banned: Boolean(row.is_banned),

@@ -178,11 +178,12 @@ export function SearchScreen({ onSelectApp, onOpenFilters }: Props) {
                       {app.author?.display_name}
                       {app.author?.age ? `, ${app.author.age}` : ''}
                     </span>
-                    <span
-                      className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                        app.author?.is_online ? 'bg-emerald-500' : 'bg-stone-300'
-                      }`}
-                    />
+                    {app.author?.is_online && (
+                      <span
+                        className="w-1.5 h-1.5 rounded-full shrink-0 bg-emerald-500"
+                        title="Онлайн"
+                      />
+                    )}
                   </div>
                 </button>
               ))}
