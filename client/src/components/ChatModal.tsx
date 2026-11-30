@@ -43,6 +43,7 @@ export function ChatModal({ response: initialResponse, currentUser, onClose, onO
   const modalRef = useRef<HTMLDivElement | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const sendingRef = useRef(false);
   const longPressTimer = useRef<number | null>(null);
   const lastTapRef = useRef<{ msgId: number; time: number }>({ msgId: 0, time: 0 });
   const didLongPress = useRef(false);
@@ -175,27 +176,31 @@ export function ChatModal({ response: initialResponse, currentUser, onClose, onO
   };
 
   const handleSendSticker = async (stickerUrl: string) => {
-    if (sending) return;
+    if (sendingRef.current || sending) return;
+    sendingRef.current = true;
     setSending(true);
     setShowStickers(false);
     setError('');
     try {
       const res = await api.sendChatMessage(resp.id, '', stickerUrl);
-      setMessages((prev) => [...prev, res.message]);
+      setMessages((prev) => (prev.some((m) => m.id === res.message.id) ? prev : [...prev, res.message]));
       haptic('light');
       scrollToBottom(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не вдалося надіслати стікер');
     } finally {
+      sendingRef.current = false;
       setSending(false);
     }
   };
 
   const handleSend = async (e?: React.FormEvent) => {
     e?.preventDefault();
+    if (sendingRef.current || sending) return;
     const clean = text.trim();
     if (editingMsg) {
-      if (!clean || sending) return;
+      if (!clean) return;
+      sendingRef.current = true;
       setSending(true);
       setError('');
       try {
@@ -207,24 +212,30 @@ export function ChatModal({ response: initialResponse, currentUser, onClose, onO
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Не вдалося відредагувати');
       } finally {
+        sendingRef.current = false;
         setSending(false);
       }
       return;
     }
 
-    if ((!clean && !attachedImage) || sending) return;
+    if (!clean && !attachedImage) return;
+    const imgToSend = attachedImage;
+    sendingRef.current = true;
     setSending(true);
+    setText('');
+    setAttachedImage('');
     setError('');
     try {
-      const res = await api.sendChatMessage(resp.id, clean, attachedImage || undefined);
-      setMessages((prev) => [...prev, res.message]);
-      setText('');
-      setAttachedImage('');
+      const res = await api.sendChatMessage(resp.id, clean, imgToSend || undefined);
+      setMessages((prev) => (prev.some((m) => m.id === res.message.id) ? prev : [...prev, res.message]));
       haptic('light');
       scrollToBottom(true);
     } catch (err) {
+      setText(clean);
+      setAttachedImage(imgToSend);
       setError(err instanceof Error ? err.message : 'Не вдалося надіслати');
     } finally {
+      sendingRef.current = false;
       setSending(false);
     }
   };

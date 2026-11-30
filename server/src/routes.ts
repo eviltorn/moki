@@ -1065,6 +1065,33 @@ export function createApiRoutes(): Hono<Env> {
     const toId = Number(respRow.to_user_id);
     if (fromId !== me.id && toId !== me.id) return c.json({ error: 'Немає доступу' }, 403);
 
+    // Server-side idempotency guard: prevent accidental double-sends within 3 seconds
+    const recentDup = db
+      .prepare(
+        `SELECT * FROM chat_messages
+         WHERE response_id = ? AND sender_id = ? AND text = ? AND image_url = ?
+           AND created_at >= datetime('now', '-3 seconds')
+         ORDER BY id DESC LIMIT 1`
+      )
+      .get(responseId, me.id, text, imageUrl) as Record<string, unknown> | undefined;
+    if (recentDup) {
+      return c.json(
+        {
+          message: {
+            id: Number(recentDup.id),
+            response_id: Number(recentDup.response_id),
+            sender_id: Number(recentDup.sender_id),
+            text: String(recentDup.text ?? ''),
+            image_url: String(recentDup.image_url ?? ''),
+            edited_at: String(recentDup.edited_at ?? ''),
+            reactions: JSON.parse(String(recentDup.reactions || '{}')) as Record<string, string>,
+            created_at: String(recentDup.created_at ?? ''),
+          },
+        },
+        200
+      );
+    }
+
     const info = db
       .prepare('INSERT INTO chat_messages (response_id, sender_id, text, image_url) VALUES (?, ?, ?, ?)')
       .run(responseId, me.id, text, imageUrl);
