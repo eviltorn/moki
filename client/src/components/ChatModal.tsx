@@ -425,7 +425,7 @@ export function ChatModal({ response: initialResponse, currentUser, onClose, onO
                         />
                       )}
                       {m.text && (
-                        <div className={m.image_url ? 'px-2 pt-1.5 pb-0.5' : ''}>
+                        <div className={`whitespace-pre-wrap ${m.image_url ? 'px-2 pt-1.5 pb-0.5' : ''}`}>
                           {m.text}
                         </div>
                       )}
@@ -575,13 +575,25 @@ export function ChatModal({ response: initialResponse, currentUser, onClose, onO
             </label>
           </>
         )}
-        <input
+        <textarea
+          rows={1}
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            setText(e.target.value);
+            e.target.style.height = 'auto';
+            e.target.style.height = `${Math.min(e.target.scrollHeight, 112)}px`;
+          }}
+          onKeyDown={(e) => {
+            // Desktop: Enter sends, Shift+Enter inserts newline; mobile touch keyboards keep Enter as newline
+            if (e.key === 'Enter' && !e.shiftKey && window.matchMedia('(pointer: fine)').matches) {
+              e.preventDefault();
+              handleSend();
+            }
+          }}
           onFocus={() => scrollToBottom(true)}
           placeholder={editingMsg ? 'Змінити текст...' : attachedImage ? 'Додати підпис...' : 'Написати повідомлення...'}
           maxLength={600}
-          className="flex-1 px-3.5 py-2.5 rounded-2xl bg-[#FBF7F2] border border-[#E4DAD0] text-sm focus:outline-none focus:border-[#6C53A8]"
+          className="flex-1 px-3.5 py-2.5 rounded-2xl bg-[#FBF7F2] border border-[#E4DAD0] text-sm leading-snug resize-none overflow-y-auto max-h-28 focus:outline-none focus:border-[#6C53A8]"
         />
         <button
           type="submit"
