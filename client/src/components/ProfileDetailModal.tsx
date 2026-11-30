@@ -11,6 +11,7 @@ interface Props {
   isOwn?: boolean;
   canModerate?: boolean;
   onAdminUpdated?: () => void;
+  onOpenChat?: (userId: number) => void;
   onClose: () => void;
   onRespond: (app: Application) => void;
   onToggleFavorite: (app: Application) => void;
@@ -22,6 +23,7 @@ export function ProfileDetailModal({
   isOwn = false,
   canModerate = false,
   onAdminUpdated,
+  onOpenChat,
   onClose,
   onRespond,
   onToggleFavorite,
@@ -30,6 +32,7 @@ export function ProfileDetailModal({
   const [appState, setAppState] = useState<Application>(application);
   const [authorApps, setAuthorApps] = useState<Application[]>(application.id > 0 ? [application] : []);
   const [authorBadges, setAuthorBadges] = useState<AchievementItem[]>([]);
+  const [activeBadgeId, setActiveBadgeId] = useState<string | null>(null);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [showReport, setShowReport] = useState(false);
   const [reportReason, setReportReason] = useState('');
@@ -64,7 +67,7 @@ export function ProfileDetailModal({
       .getUserAchievements(application.user_id)
       .then((res) => {
         if (cancelled) return;
-        setAuthorBadges(res.pinned.length > 0 ? res.pinned : res.unlocked.slice(0, 4));
+        setAuthorBadges(res.pinned.length > 0 ? res.pinned.slice(0, 5) : res.unlocked.slice(0, 3));
       })
       .catch(() => {});
     return () => {
@@ -167,23 +170,46 @@ export function ProfileDetailModal({
                   </span>
                 )}
               </div>
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#6F6680] mt-0.5">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#6F6680] mt-0.5 flex-wrap">
                 <span className={`w-2 h-2 rounded-full ${author?.is_online ? 'bg-emerald-500' : 'bg-stone-400'}`} />
                 <span>{author?.is_online ? 'Онлайн' : 'Офлайн'}</span>
                 {author?.experience && <span>· {author.experience}</span>}
+                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-rose-500/12 text-[#E45D78] text-[10px] font-extrabold">
+                  ❤️ {author?.likes_received ?? 0}
+                </span>
               </div>
               {authorBadges.length > 0 && (
-                <div className="flex flex-wrap gap-1 mt-1.5">
-                  {authorBadges.map((b) => (
-                    <span
-                      key={b.id}
-                      title={b.description}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#EDE6F7] text-[#4E3B7D] text-[10px] font-extrabold"
-                    >
-                      <img src={b.badge_icon} alt="" className="w-3.5 h-3.5 object-contain" />
-                      {b.title}
-                    </span>
-                  ))}
+                <div className="mt-1.5 space-y-1">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {authorBadges.slice(0, 5).map((b) => {
+                      const isActive = activeBadgeId === b.id;
+                      return (
+                        <button
+                          key={b.id}
+                          type="button"
+                          onClick={() => setActiveBadgeId(isActive ? null : b.id)}
+                          title={b.title}
+                          className={`w-8 h-8 rounded-full flex items-center justify-center p-1 transition cursor-pointer ${
+                            isActive
+                              ? 'bg-[#6C53A8] ring-2 ring-[#6C53A8]/40 scale-105'
+                              : 'bg-[#EDE6F7] hover:scale-105'
+                          }`}
+                        >
+                          <img src={b.badge_icon} alt={b.title} className="w-5 h-5 object-contain" />
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {activeBadgeId && (() => {
+                    const activeBadge = authorBadges.find((b) => b.id === activeBadgeId);
+                    if (!activeBadge) return null;
+                    return (
+                      <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#2B243A] text-white text-[11px] font-bold shadow-sm">
+                        <img src={activeBadge.badge_icon} alt="" className="w-3.5 h-3.5 object-contain" />
+                        <span>{activeBadge.title}</span>
+                      </div>
+                    );
+                  })()}
                 </div>
               )}
             </div>
@@ -192,12 +218,21 @@ export function ProfileDetailModal({
           {/* Action buttons */}
           {!isOwn && (
             <div className="grid grid-cols-2 gap-2.5 mt-3">
-              <button
-                onClick={() => onRespond(appState)}
-                className="py-2.5 rounded-xl bg-[#6C53A8] hover:bg-[#5D4696] text-white font-bold text-sm shadow-sm active:scale-95 transition cursor-pointer"
-              >
-                Відгукнутися
-              </button>
+              {appState.has_chat && onOpenChat ? (
+                <button
+                  onClick={() => onOpenChat(appState.user_id)}
+                  className="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-sm active:scale-95 transition cursor-pointer"
+                >
+                  💬 Повідомлення
+                </button>
+              ) : (
+                <button
+                  onClick={() => onRespond(appState)}
+                  className="py-2.5 rounded-xl bg-[#6C53A8] hover:bg-[#5D4696] text-white font-bold text-sm shadow-sm active:scale-95 transition cursor-pointer"
+                >
+                  Відгукнутися
+                </button>
+              )}
               <button
                 onClick={() => onToggleFavorite(appState)}
                 className={`py-2.5 rounded-xl font-bold text-sm flex items-center justify-center gap-1.5 border transition active:scale-95 cursor-pointer ${

@@ -1,5 +1,5 @@
 import { db } from './db.js';
-import type { AchievementItem, User } from './types.js';
+import type { AchievementItem, BadgePreview, User } from './types.js';
 
 export function computeUserAchievements(user: User): AchievementItem[] {
   const isFemale = user.gender === 'female';
@@ -384,4 +384,15 @@ export function computeUserAchievements(user: User): AchievementItem[] {
       pinned: pinnable && unlocked && pinnedSet.has(item.id),
     };
   });
+}
+
+export function getUserDisplayBadges(user: User, max = 5): BadgePreview[] {
+  const all = computeUserAchievements(user).filter((a) => a.unlocked && a.pinnable !== false);
+  const pinned = all.filter((a) => a.pinned);
+  const chosen = (pinned.length > 0 ? pinned : all.slice(0, Math.min(3, max))).slice(0, max);
+  return chosen.map((b) => ({
+    id: b.id,
+    title: b.title,
+    badge_icon: b.badge_icon,
+  }));
 }

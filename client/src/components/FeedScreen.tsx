@@ -572,6 +572,19 @@ function SwipeableLeafCard({
                 {application.author?.display_name ?? 'Митець'}
                 {application.author?.age ? `, ${application.author.age}` : ''}
               </h2>
+              {application.author?.display_badges && application.author.display_badges.length > 0 && (
+                <div className="inline-flex items-center gap-0.5 shrink-0">
+                  {application.author.display_badges.slice(0, 5).map((b) => (
+                    <img
+                      key={b.id}
+                      src={b.badge_icon}
+                      alt={b.title}
+                      title={b.title}
+                      className="w-4 h-4 object-contain drop-shadow-xs"
+                    />
+                  ))}
+                </div>
+              )}
               {genderShort && (
                 <span className="px-2 py-0.5 rounded-full bg-[#EDE6F7] text-[#5B4196] text-[10px] font-bold">
                   {genderShort}

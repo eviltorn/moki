@@ -344,9 +344,37 @@ function safeJsonArray(val: unknown): string[] {
   }
 }
 
+export function getUserLikesReceived(userId: number): number {
+  const respLikes = (
+    db.prepare('SELECT COUNT(*) as c FROM responses WHERE to_user_id = ?').get(userId) as { c: number }
+  ).c;
+  const favLikes = (
+    db
+      .prepare(
+        `SELECT COUNT(*) as c FROM favorites f
+         JOIN applications a ON a.id = f.application_id
+         WHERE a.user_id = ?`
+      )
+      .get(userId) as { c: number }
+  ).c;
+  const challengeLikes = (
+    db
+      .prepare(
+        `SELECT COUNT(*) as c FROM challenge_votes v
+         JOIN challenge_entries e ON e.id = v.entry_id
+         WHERE e.user_id = ?`
+      )
+      .get(userId) as { c: number }
+  ).c;
+  return respLikes + favLikes + challengeLikes;
+}
+
 export function getUserById(id: number): User | null {
   const row = db.prepare('SELECT * FROM users WHERE id = ?').get(id) as Record<string, unknown> | undefined;
-  return row ? mapUser(row) : null;
+  if (!row) return null;
+  const u = mapUser(row);
+  u.likes_received = getUserLikesReceived(u.id);
+  return u;
 }
 
 export function getUserByTelegramId(telegramId: string): User | null {

@@ -9,12 +9,13 @@ import {
   getSetting,
   getUserById,
   getUserByTelegramId,
+  getUserLikesReceived,
   mapApplication,
   mapUser,
   recordDailyVisit,
   setSetting,
 } from './db.js';
-import { computeUserAchievements } from './achievements.js';
+import { computeUserAchievements, getUserDisplayBadges } from './achievements.js';
 import { verifyTelegramInitData } from './auth.js';
 import { storage } from './storage.js';
 import { notifyUser } from './bot.js';
@@ -166,7 +167,11 @@ export function createApiRoutes(): Hono<Env> {
 
     return rows.map((r) => {
       const app = mapApplication(r);
-      app.author = getUserById(app.user_id) ?? undefined;
+      const author = getUserById(app.user_id) ?? undefined;
+      if (author) {
+        author.display_badges = getUserDisplayBadges(author, 5);
+      }
+      app.author = author;
       // Honor 18+/16+ tags from the application itself unless an admin explicitly locked the rating
       if (app.age_rating === 'all' && !Number(r.age_rating_locked) && app.tags.length > 0) {
         const inferred = detectAgeRatingFromTags(app.tags);
@@ -185,6 +190,8 @@ export function createApiRoutes(): Hono<Env> {
     const streakInfo = recordDailyVisit(user.id);
     user.visit_streak = streakInfo.visit_streak;
     user.max_streak = streakInfo.max_streak;
+    user.likes_received = getUserLikesReceived(user.id);
+    user.display_badges = getUserDisplayBadges(user, 5);
     const incomingCount = (
       db
         .prepare("SELECT COUNT(*) as c FROM responses WHERE to_user_id = ? AND status = 'pending'")
@@ -460,7 +467,7 @@ export function createApiRoutes(): Hono<Env> {
   api.get('/applications/mine', (c) => {
     const user = c.get('user');
     const rows = db
-      .prepare('SELECT * FROM applications WHERE user_id = ? ORDER BY id DESC')
+      .prepare("SELECT * FROM applications WHERE user_id = ? AND status != 'archived' ORDER BY id DESC")
       .all(user.id) as Record<string, unknown>[];
     return c.json({ applications: enrichApps(rows, user.id) });
   });
@@ -681,7 +688,8 @@ export function createApiRoutes(): Hono<Env> {
     if (Number(app.user_id) !== user.id && !user.is_admin) {
       return c.json({ error: 'Немає прав' }, 403);
     }
-    db.prepare('DELETE FROM applications WHERE id = ?').run(id);
+    // Soft-delete (archive) so active chats & responses bound to user profiles are NEVER deleted
+    db.prepare("UPDATE applications SET status = 'archived' WHERE id = ?").run(id);
     return c.json({ ok: true });
   });
 
@@ -1839,7 +1847,7 @@ export function createApiRoutes(): Hono<Env> {
     const raw = Array.isArray(body.badges) ? body.badges.map(String) : [];
     const all = computeUserAchievements(user);
     const unlockedIds = new Set(all.filter((a) => a.unlocked && a.pinnable !== false).map((a) => a.id));
-    const valid = Array.from(new Set(raw.filter((id: string) => unlockedIds.has(id)))).slice(0, 4);
+    const valid = Array.from(new Set(raw.filter((id: string) => unlockedIds.has(id)))).slice(0, 5);
     db.prepare('UPDATE users SET pinned_badges = ? WHERE id = ?').run(JSON.stringify(valid), user.id);
     return c.json({ pinned_badges: valid });
   });

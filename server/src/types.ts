@@ -5,6 +5,12 @@ export type GenderOption = 'unspecified' | 'female' | 'male' | 'nonbinary' | 'ot
 export type AgeRating = 'all' | '16+' | '18+';
 export type UserRole = 'user' | 'moderator' | 'owner';
 
+export interface BadgePreview {
+  id: string;
+  title: string;
+  badge_icon: string;
+}
+
 export interface User {
   id: number;
   telegram_id: string;
@@ -34,6 +40,8 @@ export interface User {
   read_news?: boolean;
   read_rules?: boolean;
   pinned_badges?: string[];
+  likes_received?: number;
+  display_badges?: BadgePreview[];
   created_at: string;
 }
 

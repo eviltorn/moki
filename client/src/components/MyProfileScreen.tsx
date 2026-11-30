@@ -155,7 +155,25 @@ export function MyProfileScreen({
                 <Pencil className="w-4 h-4" />
               </button>
             </div>
-            {me.user.username && <p className="text-xs font-bold text-[#8C829E]">@{me.user.username}</p>}
+            <div className="flex items-center gap-2 flex-wrap">
+              {me.user.username && <p className="text-xs font-bold text-[#8C829E]">@{me.user.username}</p>}
+              <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-rose-500/12 text-[#E45D78] text-[10px] font-extrabold">
+                ❤️ {me.user.likes_received ?? 0}
+              </span>
+            </div>
+            {me.user.display_badges && me.user.display_badges.length > 0 && (
+              <div className="flex items-center gap-1 mt-1.5">
+                {me.user.display_badges.slice(0, 5).map((b) => (
+                  <span
+                    key={b.id}
+                    title={b.title}
+                    className="w-7 h-7 rounded-full bg-[#EDE6F7] flex items-center justify-center p-1"
+                  >
+                    <img src={b.badge_icon} alt={b.title} className="w-full h-full object-contain" />
+                  </span>
+                ))}
+              </div>
+            )}
             <div className="flex flex-wrap gap-1 mt-1.5">
               {me.user.tags.slice(0, 3).map((tag) => (
                 <span key={tag} className="px-2 py-0.5 rounded-full bg-[#EDE6F7] text-[#5B4196] text-[10px] font-bold">

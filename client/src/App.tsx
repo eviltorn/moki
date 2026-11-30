@@ -254,6 +254,29 @@ export function App() {
     }
   };
 
+  const handleOpenChatWithUser = async (userId: number) => {
+    const findMatch = (list: { incoming: AppResponse[]; outgoing: AppResponse[] }) =>
+      list.incoming.find((r) => r.status === 'accepted' && r.from_user_id === userId) ??
+      list.outgoing.find((r) => r.status === 'accepted' && r.to_user_id === userId);
+
+    let match = findMatch(responses);
+    if (!match) {
+      try {
+        const fresh = await api.getResponses();
+        setResponses(fresh);
+        match = findMatch(fresh);
+      } catch {
+        // Ignore
+      }
+    }
+    if (match) {
+      setSelectedApp(null);
+      setActiveChat(match);
+    } else {
+      showToast('Чат із цим користувачем не знайдено');
+    }
+  };
+
   const handleToggleFriend = async (userId: number) => {
     const res = await api.toggleFriend(userId);
     haptic('light');
@@ -642,6 +665,7 @@ export function App() {
                   isOwn={selectedApp.user_id === me.user.id || Boolean(activeChat)}
                   canModerate={me.user.is_admin}
                   onAdminUpdated={() => refreshAll()}
+                  onOpenChat={handleOpenChatWithUser}
                   onClose={() => setSelectedApp(null)}
                   onRespond={(app) => setRespondTarget(app)}
                   onToggleFavorite={handleToggleFavorite}
