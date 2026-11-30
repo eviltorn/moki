@@ -138,9 +138,7 @@ export function ChatModal({ response: initialResponse, currentUser, onClose, onO
     };
   }, []);
 
-  const handleUploadImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const uploadImageFile = async (file: File) => {
     setUploadingImg(true);
     setError('');
     try {
@@ -150,7 +148,29 @@ export function ChatModal({ response: initialResponse, currentUser, onClose, onO
       setError(err instanceof Error ? err.message : 'Не вдалося завантажити фото');
     } finally {
       setUploadingImg(false);
-      e.target.value = '';
+    }
+  };
+
+  const handleUploadImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    await uploadImageFile(file);
+    e.target.value = '';
+  };
+
+  const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    if (editingMsg || uploadingImg) return;
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    for (const item of Array.from(items)) {
+      if (item.type.startsWith('image/')) {
+        const file = item.getAsFile();
+        if (file) {
+          e.preventDefault();
+          uploadImageFile(file);
+          return;
+        }
+      }
     }
   };
 
@@ -590,6 +610,7 @@ export function ChatModal({ response: initialResponse, currentUser, onClose, onO
           ref={textareaRef}
           rows={1}
           value={text}
+          onPaste={handlePaste}
           onChange={(e) => {
             setText(e.target.value);
             e.target.style.height = 'auto';
