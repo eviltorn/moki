@@ -122,9 +122,14 @@ export const api = {
   // Minor In-App Chat
   getChatMessages: (responseId: number) =>
     request<{ response: AppResponse; messages: ChatMessage[] }>(`/chats/${responseId}/messages`),
-  sendChatMessage: (responseId: number, text: string) =>
+  sendChatMessage: (responseId: number, text: string, image_url?: string) =>
     request<{ message: ChatMessage }>(`/chats/${responseId}/messages`, {
       method: 'POST',
+      body: JSON.stringify({ text, image_url }),
+    }),
+  editChatMessage: (responseId: number, msgId: number, text: string) =>
+    request<{ message: ChatMessage }>(`/chats/${responseId}/messages/${msgId}`, {
+      method: 'PATCH',
       body: JSON.stringify({ text }),
     }),
   shareTelegramInChat: (responseId: number) =>

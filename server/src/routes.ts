@@ -887,6 +887,8 @@ export function createApiRoutes(): Hono<Env> {
       response_id: Number(m.response_id),
       sender_id: Number(m.sender_id),
       text: String(m.text ?? ''),
+      image_url: String(m.image_url ?? ''),
+      edited_at: String(m.edited_at ?? ''),
       reactions: JSON.parse(String(m.reactions || '{}')) as Record<string, string>,
       created_at: String(m.created_at ?? ''),
     }));
@@ -931,8 +933,9 @@ export function createApiRoutes(): Hono<Env> {
     const responseId = Number(c.req.param('responseId'));
     const body = await c.req.json();
     const text = String(body.text ?? '').trim().slice(0, 600);
-    if (!text) return c.json({ error: 'Повідомлення порожнє' }, 400);
-    if (containsLinksOrMentions(text)) {
+    const imageUrl = String(body.image_url ?? '').trim().slice(0, 300);
+    if (!text && !imageUrl) return c.json({ error: 'Повідомлення порожнє' }, 400);
+    if (text && containsLinksOrMentions(text)) {
       return c.json(
         {
           error:
@@ -951,8 +954,8 @@ export function createApiRoutes(): Hono<Env> {
     if (fromId !== me.id && toId !== me.id) return c.json({ error: 'Немає доступу' }, 403);
 
     const info = db
-      .prepare('INSERT INTO chat_messages (response_id, sender_id, text) VALUES (?, ?, ?)')
-      .run(responseId, me.id, text);
+      .prepare('INSERT INTO chat_messages (response_id, sender_id, text, image_url) VALUES (?, ?, ?, ?)')
+      .run(responseId, me.id, text, imageUrl);
 
     const newMsgId = Number(info.lastInsertRowid);
     if (fromId === me.id) {
@@ -970,14 +973,15 @@ export function createApiRoutes(): Hono<Env> {
     const peerId = fromId === me.id ? toId : fromId;
     const peer = getUserById(peerId);
     if (peer && peer.notifications_enabled) {
+      const preview = text ? text.slice(0, 140) : '🖼️ Зображення';
       await notifyUser(
         peer.telegram_id,
-        `💬 <b>У вас нове повідомлення в MOKI від ${me.display_name}:</b>\n${text.slice(0, 140)}`,
+        `💬 <b>У вас нове повідомлення в MOKI від ${me.display_name}:</b>\n${preview}`,
         process.env.WEBAPP_URL
       );
     }
 
-    const row = db.prepare('SELECT * FROM chat_messages WHERE id = ?').get(Number(info.lastInsertRowid)) as Record<
+    const row = db.prepare('SELECT * FROM chat_messages WHERE id = ?').get(newMsgId) as Record<
       string,
       unknown
     >;
@@ -987,13 +991,55 @@ export function createApiRoutes(): Hono<Env> {
           id: Number(row.id),
           response_id: Number(row.response_id),
           sender_id: Number(row.sender_id),
-          text: String(row.text),
+          text: String(row.text ?? ''),
+          image_url: String(row.image_url ?? ''),
+          edited_at: String(row.edited_at ?? ''),
           reactions: {},
           created_at: String(row.created_at),
         },
       },
       201
     );
+  });
+
+  // Edit own chat message
+  api.patch('/chats/:responseId/messages/:msgId', async (c) => {
+    const me = c.get('user');
+    const responseId = Number(c.req.param('responseId'));
+    const msgId = Number(c.req.param('msgId'));
+    const body = await c.req.json();
+    const text = String(body.text ?? '').trim().slice(0, 600);
+    if (!text) return c.json({ error: 'Текст повідомлення не може бути порожнім' }, 400);
+    if (containsLinksOrMentions(text)) {
+      return c.json(
+        {
+          error:
+            'Передача контактів, посилань, пошти та номерів телефону заборонена. Для обміну Telegram скористайтеся кнопкою "Дати TG" зверху.',
+        },
+        400
+      );
+    }
+
+    const msgRow = db
+      .prepare('SELECT * FROM chat_messages WHERE id = ? AND response_id = ?')
+      .get(msgId, responseId) as Record<string, unknown> | undefined;
+    if (!msgRow) return c.json({ error: 'Повідомлення не знайдено' }, 404);
+    if (Number(msgRow.sender_id) !== me.id) return c.json({ error: 'Можна редагувати лише власні повідомлення' }, 403);
+
+    db.prepare("UPDATE chat_messages SET text = ?, edited_at = datetime('now') WHERE id = ?").run(text, msgId);
+    const updated = db.prepare('SELECT * FROM chat_messages WHERE id = ?').get(msgId) as Record<string, unknown>;
+    return c.json({
+      message: {
+        id: Number(updated.id),
+        response_id: Number(updated.response_id),
+        sender_id: Number(updated.sender_id),
+        text: String(updated.text ?? ''),
+        image_url: String(updated.image_url ?? ''),
+        edited_at: String(updated.edited_at ?? ''),
+        reactions: JSON.parse(String(updated.reactions || '{}')) as Record<string, string>,
+        created_at: String(updated.created_at ?? ''),
+      },
+    });
   });
 
   // Toggle emoji reaction on a chat message

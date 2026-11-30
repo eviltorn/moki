@@ -104,6 +104,8 @@ export interface ChatMessage {
   response_id: number;
   sender_id: number;
   text: string;
+  image_url?: string;
+  edited_at?: string;
   reactions?: Record<string, string>;
   created_at: string;
 }

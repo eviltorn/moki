@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowLeft, ExternalLink, Lock, Send, Share2 } from 'lucide-react';
+import { ArrowLeft, ExternalLink, ImagePlus, Lock, Pencil, Send, Share2, X } from 'lucide-react';
 import { api } from '../api';
 import { haptic, hapticSuccess, openTelegramChat } from '../telegram';
 import type { AppResponse, ChatMessage, User } from '../types';
+import { ZoomableLightbox } from './ZoomableLightbox';
 
 interface Props {
   response: AppResponse;
@@ -18,6 +19,10 @@ export function ChatModal({ response: initialResponse, currentUser, onClose, onO
   const [resp, setResp] = useState<AppResponse>(initialResponse);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [text, setText] = useState('');
+  const [attachedImage, setAttachedImage] = useState('');
+  const [uploadingImg, setUploadingImg] = useState(false);
+  const [editingMsg, setEditingMsg] = useState<ChatMessage | null>(null);
+  const [lightboxImg, setLightboxImg] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [error, setError] = useState('');
@@ -111,16 +116,51 @@ export function ChatModal({ response: initialResponse, currentUser, onClose, onO
     };
   }, []);
 
+  const handleUploadImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingImg(true);
+    setError('');
+    try {
+      const res = await api.uploadImage(file);
+      setAttachedImage(res.url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Не вдалося завантажити фото');
+    } finally {
+      setUploadingImg(false);
+      e.target.value = '';
+    }
+  };
+
   const handleSend = async (e?: React.FormEvent) => {
     e?.preventDefault();
     const clean = text.trim();
-    if (!clean || sending) return;
+    if (editingMsg) {
+      if (!clean || sending) return;
+      setSending(true);
+      setError('');
+      try {
+        const res = await api.editChatMessage(resp.id, editingMsg.id, clean);
+        setMessages((prev) => prev.map((m) => (m.id === editingMsg.id ? res.message : m)));
+        setEditingMsg(null);
+        setText('');
+        haptic('light');
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Не вдалося відредагувати');
+      } finally {
+        setSending(false);
+      }
+      return;
+    }
+
+    if ((!clean && !attachedImage) || sending) return;
     setSending(true);
     setError('');
     try {
-      const res = await api.sendChatMessage(resp.id, clean);
+      const res = await api.sendChatMessage(resp.id, clean, attachedImage || undefined);
       setMessages((prev) => [...prev, res.message]);
       setText('');
+      setAttachedImage('');
       haptic('light');
       scrollToBottom(true);
     } catch (err) {
@@ -293,6 +333,21 @@ export function ChatModal({ response: initialResponse, currentUser, onClose, onO
                         {emoji}
                       </button>
                     ))}
+                    {mine && m.text && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingMsg(m);
+                          setText(m.text);
+                          setAttachedImage('');
+                          setActiveReactionMsgId(null);
+                        }}
+                        title="Редагувати повідомлення"
+                        className="ml-0.5 pl-1.5 border-l border-white/15 w-8 h-7 flex items-center justify-center text-[#D7BFE8] hover:text-white cursor-pointer"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                   </div>
                 )}
 
@@ -308,13 +363,39 @@ export function ChatModal({ response: initialResponse, currentUser, onClose, onO
                     setActiveReactionMsgId(m.id);
                   }}
                   onClick={(e) => e.stopPropagation()}
-                  className={`max-w-[82%] select-none text-left rounded-2xl px-3.5 py-2 text-sm leading-snug break-words cursor-pointer transition active:scale-[0.98] ${
+                  className={`max-w-[82%] select-none text-left rounded-2xl text-sm leading-snug break-words cursor-pointer transition active:scale-[0.98] overflow-hidden ${
+                    m.image_url ? 'p-1.5' : 'px-3.5 py-2'
+                  } ${
                     mine
                       ? 'bg-[#6C53A8] text-white rounded-br-md'
                       : 'bg-white border border-[#E6DDD2] text-[#2B243A] rounded-bl-md'
                   }`}
                 >
-                  {m.text}
+                  {m.image_url && (
+                    <img
+                      src={m.image_url}
+                      alt="Chat attachment"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setLightboxImg(m.image_url!);
+                      }}
+                      className="rounded-xl max-h-60 w-full object-cover cursor-zoom-in"
+                    />
+                  )}
+                  {m.text && (
+                    <div className={m.image_url ? 'px-2 pt-1.5 pb-0.5' : ''}>
+                      {m.text}
+                    </div>
+                  )}
+                  {m.edited_at && (
+                    <div
+                      className={`text-[9px] mt-0.5 text-right ${
+                        mine ? 'text-white/65' : 'text-[#8C829E]'
+                      } ${m.image_url ? 'px-2' : ''}`}
+                    >
+                      (ред.)
+                    </div>
+                  )}
                 </div>
 
                 {/* Active Reaction Pills */}
@@ -353,24 +434,72 @@ export function ChatModal({ response: initialResponse, currentUser, onClose, onO
         </div>
       )}
 
+      {/* Editing banner or Attached Image preview */}
+      {editingMsg && (
+        <div className="px-3 py-1.5 bg-[#EDE6F7] border-t border-[#EAE1D7] flex items-center justify-between gap-2 text-xs shrink-0">
+          <span className="font-bold text-[#5B4196] truncate">✏️ Редагування повідомлення</span>
+          <button
+            type="button"
+            onClick={() => {
+              setEditingMsg(null);
+              setText('');
+            }}
+            className="p-1 rounded-full hover:bg-white/50 text-[#5B4196] cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+      {attachedImage && !editingMsg && (
+        <div className="px-3 py-2 bg-[#FBF7F2] border-t border-[#EAE1D7] flex items-center gap-2 shrink-0">
+          <div className="relative w-14 h-14 rounded-xl overflow-hidden border border-[#E4DAD0]">
+            <img src={attachedImage} alt="" className="w-full h-full object-cover" />
+            <button
+              type="button"
+              onClick={() => setAttachedImage('')}
+              className="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-black/70 text-white flex items-center justify-center cursor-pointer"
+            >
+              <X className="w-3 h-3" />
+            </button>
+          </div>
+          <span className="text-xs font-bold text-[#6F6680]">Зображення прикріплено (можна додати підпис)</span>
+        </div>
+      )}
+
       {/* Input */}
-      <form onSubmit={handleSend} className="p-3 bg-white border-t border-[#EAE1D7] flex gap-2 shrink-0">
+      <form onSubmit={handleSend} className="p-3 bg-white border-t border-[#EAE1D7] flex gap-2 items-center shrink-0">
+        {!editingMsg && (
+          <label
+            title="Надіслати картинку / арт"
+            className={`w-10 h-10 rounded-2xl bg-[#EFE8F6] hover:bg-[#E4D8F4] text-[#5B4196] flex items-center justify-center shrink-0 cursor-pointer transition ${
+              uploadingImg ? 'opacity-50 pointer-events-none' : ''
+            }`}
+          >
+            <ImagePlus className="w-5 h-5" />
+            <input type="file" accept="image/*" onChange={handleUploadImage} className="sr-only" />
+          </label>
+        )}
         <input
           value={text}
           onChange={(e) => setText(e.target.value)}
           onFocus={() => scrollToBottom(true)}
-          placeholder="Написати повідомлення..."
+          placeholder={editingMsg ? 'Змінити текст...' : attachedImage ? 'Додати підпис...' : 'Написати повідомлення...'}
           maxLength={600}
           className="flex-1 px-3.5 py-2.5 rounded-2xl bg-[#FBF7F2] border border-[#E4DAD0] text-sm focus:outline-none focus:border-[#6C53A8]"
         />
         <button
           type="submit"
-          disabled={!text.trim() || sending}
+          disabled={(!text.trim() && !attachedImage) || sending || uploadingImg}
           className="w-11 h-11 rounded-2xl bg-[#6C53A8] hover:bg-[#5B4394] text-white flex items-center justify-center shrink-0 cursor-pointer disabled:opacity-40"
         >
           <Send className="w-4 h-4" />
         </button>
       </form>
+
+      {lightboxImg && (
+        <ZoomableLightbox artworks={[lightboxImg]} initialIndex={0} onClose={() => setLightboxImg(null)} />
+      )}
     </motion.div>
   );
 }

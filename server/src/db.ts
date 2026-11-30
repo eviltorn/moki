@@ -217,6 +217,8 @@ ensureColumn('responses', 'to_shared_tg', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('responses', 'from_last_read_msg_id', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('responses', 'to_last_read_msg_id', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('chat_messages', 'reactions', "TEXT NOT NULL DEFAULT '{}'");
+ensureColumn('chat_messages', 'image_url', "TEXT NOT NULL DEFAULT ''");
+ensureColumn('chat_messages', 'edited_at', "TEXT NOT NULL DEFAULT ''");
 
 // Promote existing is_admin=1 users to owner if role is still default
 db.exec("UPDATE users SET role = 'owner' WHERE is_admin = 1 AND role = 'user'");
