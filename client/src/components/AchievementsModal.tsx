@@ -176,8 +176,12 @@ export function AchievementsModal({ onClose }: Props) {
           <div className="px-3.5 pb-3.5 pt-2 shrink-0 border-t border-[#EAE1D7]">
             <div className="rounded-2xl bg-white border border-[#EAE1D7] p-3 text-center space-y-1.5">
               <div className="flex items-center justify-center gap-1.5">
-                {selected.unlocked && selected.pinnable !== false && (
-                  <img src={selected.badge_icon} alt="" className="w-4 h-4 object-contain" />
+                {selected.pinnable !== false && (
+                  <img
+                    src={selected.badge_icon}
+                    alt=""
+                    className={`w-5 h-5 object-contain ${selected.unlocked ? '' : 'opacity-60'}`}
+                  />
                 )}
                 <h3 className="text-sm font-extrabold text-[#5B4196]">{selected.title}</h3>
               </div>
