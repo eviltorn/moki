@@ -40,6 +40,7 @@ export function ChatModal({ response: initialResponse, currentUser, onClose, onO
   const [error, setError] = useState('');
   const [activeReactionMsgId, setActiveReactionMsgId] = useState<number | null>(null);
   const [keyboardPad, setKeyboardPad] = useState(0);
+  const modalRef = useRef<HTMLDivElement | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const longPressTimer = useRef<number | null>(null);
@@ -116,14 +117,16 @@ export function ChatModal({ response: initialResponse, currentUser, onClose, onO
     }
   }, [text]);
 
-  // Lift chat smoothly above mobile virtual keyboard using VisualViewport API
+  // Lift chat smoothly above mobile virtual keyboard ONLY by actual overlap (prevents iOS double-lift!)
   useEffect(() => {
     const vv = window.visualViewport;
     if (!vv) return;
     const onResize = () => {
-      const diff = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
-      setKeyboardPad(diff);
-      if (diff > 80) {
+      const rect = modalRef.current?.getBoundingClientRect();
+      const visibleBottom = vv.height + vv.offsetTop;
+      const overlap = rect ? Math.max(0, Math.round(rect.bottom - visibleBottom)) : 0;
+      setKeyboardPad(overlap);
+      if (overlap > 60) {
         scrollToBottom(false);
       }
     };
@@ -234,6 +237,7 @@ export function ChatModal({ response: initialResponse, currentUser, onClose, onO
 
   return (
     <motion.div
+      ref={modalRef}
       initial={{ x: '100%' }}
       animate={{ x: 0 }}
       exit={{ x: '100%' }}

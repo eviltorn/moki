@@ -167,9 +167,9 @@ export function createApiRoutes(): Hono<Env> {
     return rows.map((r) => {
       const app = mapApplication(r);
       app.author = getUserById(app.user_id) ?? undefined;
-      // Also honor 18+/16+ tags from author's profile unless an admin explicitly locked the rating
-      if (app.age_rating === 'all' && !Number(r.age_rating_locked) && app.author?.tags?.length) {
-        const inferred = detectAgeRatingFromTags([...app.tags, ...app.author.tags]);
+      // Honor 18+/16+ tags from the application itself unless an admin explicitly locked the rating
+      if (app.age_rating === 'all' && !Number(r.age_rating_locked) && app.tags.length > 0) {
+        const inferred = detectAgeRatingFromTags(app.tags);
         if (inferred !== 'all') app.age_rating = inferred;
       }
       app.is_favorited = favSet.has(app.id);
@@ -552,7 +552,7 @@ export function createApiRoutes(): Hono<Env> {
     const rateCurrency = ['UAH', 'USD', 'EUR'].includes(String(body.rate_currency))
       ? String(body.rate_currency)
       : 'UAH';
-    const tagRating = detectAgeRatingFromTags([...tags, ...user.tags]);
+    const tagRating = detectAgeRatingFromTags(tags);
     const ageRating =
       body.age_rating === '18+' || tagRating === '18+'
         ? '18+'
@@ -640,13 +640,14 @@ export function createApiRoutes(): Hono<Env> {
     const rateCurrency = ['UAH', 'USD', 'EUR'].includes(String(body.rate_currency))
       ? String(body.rate_currency)
       : String(existing.rate_currency ?? 'UAH');
-    const tagRating = detectAgeRatingFromTags([...tags, ...user.tags]);
-    const ageRating =
-      body.age_rating === '18+' || tagRating === '18+'
-        ? '18+'
-        : body.age_rating === '16+' || tagRating === '16+'
-        ? '16+'
-        : 'all';
+    const tagRating = detectAgeRatingFromTags(tags);
+    const ageRating = Number(existing.age_rating_locked)
+      ? String(existing.age_rating ?? 'all')
+      : body.age_rating === '18+' || tagRating === '18+'
+      ? '18+'
+      : body.age_rating === '16+' || tagRating === '16+'
+      ? '16+'
+      : 'all';
 
     const nextStatus = existing.status === 'revision' ? 'pending' : String(existing.status);
     db.prepare(
