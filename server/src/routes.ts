@@ -1330,7 +1330,8 @@ export function createApiRoutes(): Hono<Env> {
     const logs = getModerationLogs();
     const feedbackRows = db
       .prepare(
-        `SELECT f.*, u.display_name AS user_name, u.username AS user_username
+        `SELECT f.*, u.display_name AS user_name, u.username AS user_username,
+                (SELECT COUNT(*) FROM applications a WHERE a.user_id = u.id) AS apps_count
          FROM feedback f
          JOIN users u ON u.id = f.user_id
          ORDER BY f.id DESC LIMIT 50`
@@ -1339,8 +1340,10 @@ export function createApiRoutes(): Hono<Env> {
 
     const feedback = feedbackRows.map((r) => ({
       id: Number(r.id),
+      user_id: Number(r.user_id),
       user_name: String(r.user_name ?? ''),
       user_username: String(r.user_username ?? ''),
+      apps_count: Number(r.apps_count ?? 0),
       functionality: Number(r.functionality),
       usability: Number(r.usability),
       usefulness: Number(r.usefulness),

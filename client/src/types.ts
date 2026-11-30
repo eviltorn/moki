@@ -154,8 +154,10 @@ export interface AdminOverview {
   }[];
   feedback: {
     id: number;
+    user_id?: number;
     user_name: string;
     user_username: string;
+    apps_count?: number;
     functionality: number;
     usability: number;
     usefulness: number;

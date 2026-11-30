@@ -318,11 +318,31 @@ export function AdminPanelScreen({ currentUser, onClose }: Props) {
           ) : (
             data.feedback.map((f) => (
               <div key={f.id} className="rounded-2xl bg-[#342C47] p-3.5 border border-white/10 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-extrabold text-[#FF859D]">
-                    {f.user_name} {f.user_username ? `(@${f.user_username})` : ''}
-                  </span>
-                  <span className="text-[10px] text-white/50">{f.created_at}</span>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={() => f.user_id && handleOpenUserProfile(f.user_id)}
+                      className="text-xs font-extrabold text-[#FF859D] hover:underline truncate cursor-pointer text-left"
+                      title="Відкрити профіль користувача"
+                    >
+                      {f.user_name} {f.user_username ? `(@${f.user_username})` : ''}
+                    </button>
+                    <span className="px-1.5 py-0.5 rounded-md bg-white/10 text-[10px] font-bold text-white/70 shrink-0">
+                      Анкет: {f.apps_count ?? 0}
+                    </span>
+                    {currentUser.role === 'owner' && f.user_username && (
+                      <button
+                        type="button"
+                        onClick={() => openTelegramChat(f.user_username)}
+                        className="p-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 cursor-pointer shrink-0"
+                        title={`Відкрити @${f.user_username} у Telegram`}
+                      >
+                        <ExternalLink className="w-3 h-3" />
+                      </button>
+                    )}
+                  </div>
+                  <span className="text-[10px] text-white/50 shrink-0">{f.created_at}</span>
                 </div>
                 <div className="grid grid-cols-2 gap-1 text-[11px] text-white/85">
                   <div>Функціонал: {f.functionality}/5 ★</div>
