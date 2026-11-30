@@ -32,6 +32,16 @@ export const api = {
   getMe: () => request<MePayload>('/me'),
   updateMe: (payload: Partial<User>) =>
     request<{ user: User }>('/me', { method: 'PUT', body: JSON.stringify(payload) }),
+  catchPony: () =>
+    request<{
+      ok: boolean;
+      cooldown?: boolean;
+      caught: number;
+      target: number;
+      unlocked: boolean;
+      already_complete?: boolean;
+      last_pony_caught_at: string;
+    }>('/me/catch-pony', { method: 'POST' }),
 
   getFeed: (filters: FilterState) => {
     const params = new URLSearchParams();

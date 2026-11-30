@@ -203,6 +203,9 @@ ensureColumn('users', 'is_idea_maker', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('users', 'was_reincarnated', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('users', 'read_news', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('users', 'read_rules', 'INTEGER NOT NULL DEFAULT 0');
+ensureColumn('users', 'visited_new_year', 'INTEGER NOT NULL DEFAULT 0');
+ensureColumn('users', 'ponies_caught', 'INTEGER NOT NULL DEFAULT 0');
+ensureColumn('users', 'last_pony_caught_at', "TEXT NOT NULL DEFAULT ''");
 ensureColumn('users', 'last_seen_at', "TEXT NOT NULL DEFAULT ''");
 ensureColumn('users', 'pinned_badges', "TEXT NOT NULL DEFAULT '[]'");
 ensureColumn('applications', 'is_ai', 'INTEGER NOT NULL DEFAULT 0');
@@ -264,6 +267,9 @@ export function mapUser(row: Record<string, unknown>): User {
     was_reincarnated: Boolean(row.was_reincarnated),
     read_news: Boolean(row.read_news),
     read_rules: Boolean(row.read_rules),
+    visited_new_year: Boolean(row.visited_new_year),
+    ponies_caught: Number(row.ponies_caught ?? 0),
+    last_pony_caught_at: String(row.last_pony_caught_at ?? ''),
     pinned_badges: safeJsonArray(row.pinned_badges),
     created_at: String(row.created_at ?? ''),
   };
@@ -274,6 +280,11 @@ export function recordDailyVisit(userId: number): { visit_streak: number; max_st
   const fmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Kyiv' });
   const today = fmt.format(now);
   const yesterday = fmt.format(new Date(now.getTime() - 86_400_000));
+
+  // New Year seasonal achievement: Dec 31 or Jan 1 (Kyiv time)
+  if (today.endsWith('-12-31') || today.endsWith('-01-01')) {
+    db.prepare('UPDATE users SET visited_new_year = 1 WHERE id = ? AND visited_new_year = 0').run(userId);
+  }
 
   const row = db
     .prepare('SELECT last_visit_date, visit_streak, max_streak FROM users WHERE id = ?')

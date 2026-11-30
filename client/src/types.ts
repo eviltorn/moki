@@ -37,6 +37,9 @@ export interface User {
   is_patron?: boolean;
   is_bug_hunter?: boolean;
   is_idea_maker?: boolean;
+  visited_new_year?: boolean;
+  ponies_caught?: number;
+  last_pony_caught_at?: string;
   pinned_badges?: string[];
   likes_received?: number;
   display_badges?: BadgePreview[];

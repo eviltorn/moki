@@ -19,6 +19,7 @@ import { InviteFriendsModal } from './components/InviteFriendsModal';
 import { FeedbackModal } from './components/FeedbackModal';
 import { ChatModal } from './components/ChatModal';
 import { QuickAppWizardModal } from './components/QuickAppWizardModal';
+import { GhostPonyOverlay } from './components/GhostPonyOverlay';
 
 type Tab = 'feed' | 'search' | 'create' | 'responses' | 'profile';
 
@@ -674,6 +675,33 @@ export function App() {
               )}
             </AnimatePresence>
           </>
+        )}
+
+        {/* Ghost Pony Easter Egg (never appears in Admin Panel) */}
+        {me && (
+          <GhostPonyOverlay
+            poniesCaught={me.user.ponies_caught ?? 0}
+            lastPonyCaughtAt={me.user.last_pony_caught_at}
+            disabled={showAdmin || showOnboarding}
+            onCaught={(caught, lastCaughtAt, unlocked) => {
+              hapticSuccess();
+              setMe((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      user: {
+                        ...prev.user,
+                        ponies_caught: caught,
+                        last_pony_caught_at: lastCaughtAt,
+                      },
+                    }
+                  : prev
+              );
+              if (unlocked) {
+                refreshAll();
+              }
+            }}
+          />
         )}
 
         {/* Toast Notification */}

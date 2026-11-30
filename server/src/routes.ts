@@ -252,6 +252,55 @@ export function createApiRoutes(): Hono<Env> {
     return c.json({ ok: true });
   });
 
+  api.post('/me/catch-pony', (c) => {
+    const user = c.get('user');
+    const TARGET = 9;
+    const COOLDOWN_MS = 3 * 60 * 60 * 1000; // 3 hours between catches
+
+    const current = Number(user.ponies_caught ?? 0);
+    if (current >= TARGET) {
+      return c.json({
+        ok: true,
+        caught: TARGET,
+        target: TARGET,
+        unlocked: true,
+        already_complete: true,
+        last_pony_caught_at: user.last_pony_caught_at ?? '',
+      });
+    }
+
+    const lastRaw = String(user.last_pony_caught_at ?? '');
+    if (lastRaw) {
+      const lastTs = Date.parse(lastRaw);
+      if (Number.isFinite(lastTs) && Date.now() - lastTs < COOLDOWN_MS) {
+        return c.json({
+          ok: false,
+          cooldown: true,
+          caught: current,
+          target: TARGET,
+          unlocked: false,
+          last_pony_caught_at: lastRaw,
+        });
+      }
+    }
+
+    const nextCaught = Math.min(TARGET, current + 1);
+    const nowIso = new Date().toISOString();
+    db.prepare('UPDATE users SET ponies_caught = ?, last_pony_caught_at = ? WHERE id = ?').run(
+      nextCaught,
+      nowIso,
+      user.id
+    );
+
+    return c.json({
+      ok: true,
+      caught: nextCaught,
+      target: TARGET,
+      unlocked: nextCaught >= TARGET,
+      last_pony_caught_at: nowIso,
+    });
+  });
+
   api.put('/me', async (c) => {
     const user = c.get('user');
     const body = await c.req.json();

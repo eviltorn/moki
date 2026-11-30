@@ -39,6 +39,9 @@ export interface User {
   was_reincarnated?: boolean;
   read_news?: boolean;
   read_rules?: boolean;
+  visited_new_year?: boolean;
+  ponies_caught?: number;
+  last_pony_caught_at?: string;
   pinned_badges?: string[];
   likes_received?: number;
   display_badges?: BadgePreview[];
