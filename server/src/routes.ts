@@ -1386,6 +1386,53 @@ export function createApiRoutes(): Hono<Env> {
     const activeChats = (
       db.prepare('SELECT COUNT(DISTINCT response_id) as c FROM chat_messages').get() as { c: number }
     ).c;
+
+    const now = new Date();
+    const kyivFmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Kyiv' });
+    const todayStr = kyivFmt.format(now);
+    const weekAgoStr = kyivFmt.format(new Date(now.getTime() - 6 * 86_400_000));
+
+    const new24h = (
+      db.prepare("SELECT COUNT(*) as c FROM users WHERE created_at >= datetime('now', '-1 day')").get() as { c: number }
+    ).c;
+    const new7d = (
+      db.prepare("SELECT COUNT(*) as c FROM users WHERE created_at >= datetime('now', '-7 days')").get() as { c: number }
+    ).c;
+    const active24h = (
+      db
+        .prepare("SELECT COUNT(*) as c FROM users WHERE last_visit_date = ? OR created_at >= datetime('now', '-1 day')")
+        .get(todayStr) as { c: number }
+    ).c;
+    const active7d = (
+      db
+        .prepare(
+          "SELECT COUNT(*) as c FROM users WHERE last_visit_date >= ? OR created_at >= datetime('now', '-7 days')"
+        )
+        .get(weekAgoStr) as { c: number }
+    ).c;
+    const filledProfiles = (
+      db
+        .prepare("SELECT COUNT(*) as c FROM users WHERE (bio != '' OR age IS NOT NULL OR (tags != '[]' AND tags != ''))")
+        .get() as { c: number }
+    ).c;
+    const usersWhoResponded = (
+      db.prepare('SELECT COUNT(DISTINCT from_user_id) as c FROM responses').get() as { c: number }
+    ).c;
+    const ageUnder18 = (
+      db.prepare('SELECT COUNT(*) as c FROM users WHERE age IS NOT NULL AND age < 18').get() as { c: number }
+    ).c;
+    const age18Plus = (
+      db.prepare('SELECT COUNT(*) as c FROM users WHERE age IS NOT NULL AND age >= 18').get() as { c: number }
+    ).c;
+    const ageUnknown = (
+      db.prepare('SELECT COUNT(*) as c FROM users WHERE age IS NULL').get() as { c: number }
+    ).c;
+    const genderFemale = (
+      db.prepare("SELECT COUNT(*) as c FROM users WHERE gender = 'female'").get() as { c: number }
+    ).c;
+    const genderMale = (
+      db.prepare("SELECT COUNT(*) as c FROM users WHERE gender = 'male'").get() as { c: number }
+    ).c;
     const twoWayChats = (
       db
         .prepare(
@@ -1456,6 +1503,17 @@ export function createApiRoutes(): Hono<Env> {
         two_way_chats: twoWayChats,
         long_chats: longChats,
         tg_shared_chats: tgSharedChats,
+        new_24h: new24h,
+        new_7d: new7d,
+        active_24h: active24h,
+        active_7d: active7d,
+        filled_profiles: filledProfiles,
+        users_who_responded: usersWhoResponded,
+        age_under_18: ageUnder18,
+        age_18_plus: age18Plus,
+        age_unknown: ageUnknown,
+        gender_female: genderFemale,
+        gender_male: genderMale,
       },
       rules: getSetting('rules', ''),
       premoderation: getSetting('premoderation', 'false') === 'true',
@@ -1968,6 +2026,80 @@ export function createApiRoutes(): Hono<Env> {
     db.prepare('UPDATE polls SET is_active = ? WHERE id = ?').run(nextActive, pid);
     addModerationLog(admin.id, admin.display_name, nextActive ? 'Активував опитування' : 'Закрив опитування', `#${pid}`);
     return c.json({ is_active: Boolean(nextActive) });
+  });
+
+  // --- Owner-only Chat Organicity Audit ---
+  api.get('/admin/chat-audit', (c) => {
+    const admin = c.get('user');
+    if (admin.role !== 'owner') {
+      return c.json({ error: 'Доступ лише для власника' }, 403);
+    }
+
+    const rows = db
+      .prepare(
+        `SELECT r.id, r.from_user_id, r.to_user_id, r.from_shared_tg, r.to_shared_tg,
+                ua.display_name AS from_name, ub.display_name AS to_name,
+                COUNT(m.id) AS msg_count,
+                COUNT(DISTINCT m.sender_id) AS senders_count,
+                ROUND(AVG(LENGTH(m.text))) AS avg_len,
+                MAX(m.created_at) AS last_msg_at
+         FROM responses r
+         JOIN chat_messages m ON m.response_id = r.id
+         JOIN users ua ON ua.id = r.from_user_id
+         JOIN users ub ON ub.id = r.to_user_id
+         WHERE r.status = 'accepted'
+         GROUP BY r.id
+         ORDER BY MAX(m.id) DESC
+         LIMIT 60`
+      )
+      .all() as Record<string, unknown>[];
+
+    const chats = rows.map((r) => {
+      const msgCount = Number(r.msg_count ?? 0);
+      const avgLen = Number(r.avg_len ?? 0);
+      const tgShared = Boolean(r.from_shared_tg) || Boolean(r.to_shared_tg);
+      return {
+        id: Number(r.id),
+        from_name: String(r.from_name ?? ''),
+        to_name: String(r.to_name ?? ''),
+        msg_count: msgCount,
+        senders_count: Number(r.senders_count ?? 0),
+        avg_len: avgLen,
+        tg_shared: tgShared,
+        is_suspicious: tgShared && msgCount <= 8 && avgLen < 12,
+        last_msg_at: String(r.last_msg_at ?? ''),
+      };
+    });
+
+    return c.json({ chats });
+  });
+
+  api.get('/admin/chat-audit/:responseId', (c) => {
+    const admin = c.get('user');
+    if (admin.role !== 'owner') {
+      return c.json({ error: 'Доступ лише для власника' }, 403);
+    }
+    const responseId = Number(c.req.param('responseId'));
+    const rows = db
+      .prepare(
+        `SELECT m.id, m.sender_id, u.display_name AS sender_name, m.text, m.created_at
+         FROM chat_messages m
+         JOIN users u ON u.id = m.sender_id
+         WHERE m.response_id = ?
+         ORDER BY m.id ASC
+         LIMIT 100`
+      )
+      .all(responseId) as Record<string, unknown>[];
+
+    return c.json({
+      messages: rows.map((r) => ({
+        id: Number(r.id),
+        sender_id: Number(r.sender_id),
+        sender_name: String(r.sender_name ?? ''),
+        text: String(r.text ?? ''),
+        created_at: String(r.created_at ?? ''),
+      })),
+    });
   });
 
   return api;

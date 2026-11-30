@@ -2,6 +2,7 @@
 import {
   AlertTriangle,
   ArrowLeft,
+  BarChart3,
   Bell,
   Bot,
   Check,
@@ -9,6 +10,7 @@ import {
   ExternalLink,
   Eye,
   FileText,
+  MessageCircle,
   MessageSquareHeart,
   Search,
   Settings,
@@ -27,7 +29,7 @@ interface Props {
   onClose: () => void;
 }
 
-type Section = 'menu' | 'premod' | 'reports' | 'feedback' | 'users' | 'logs' | 'rules';
+type Section = 'menu' | 'stats' | 'chat_audit' | 'premod' | 'reports' | 'feedback' | 'users' | 'logs' | 'rules';
 
 export function AdminPanelScreen({ currentUser, onClose }: Props) {
   const [data, setData] = useState<AdminOverview | null>(null);
@@ -35,6 +37,26 @@ export function AdminPanelScreen({ currentUser, onClose }: Props) {
   const [rulesDraft, setRulesDraft] = useState('');
   const [premodEnabled, setPremodEnabled] = useState(false);
   const [previewApp, setPreviewApp] = useState<Application | null>(null);
+
+  // Owner-only chat audit state
+  const [auditChats, setAuditChats] = useState<
+    {
+      id: number;
+      from_name: string;
+      to_name: string;
+      msg_count: number;
+      senders_count: number;
+      avg_len: number;
+      tg_shared: boolean;
+      is_suspicious: boolean;
+      last_msg_at: string;
+    }[]
+  >([]);
+  const [expandedChatId, setExpandedChatId] = useState<number | null>(null);
+  const [expandedMessages, setExpandedMessages] = useState<
+    { id: number; sender_id: number; sender_name: string; text: string; created_at: string }[]
+  >([]);
+  const [loadingAudit, setLoadingAudit] = useState(false);
 
   // Users search & filters
   const [userSearch, setUserSearch] = useState('');
@@ -204,6 +226,29 @@ export function AdminPanelScreen({ currentUser, onClose }: Props) {
             )}
 
             <AdminMenuButton
+              icon={<BarChart3 className="w-5 h-5 text-emerald-300" />}
+              label="Повна статистика"
+              onClick={() => setSection('stats')}
+            />
+            {currentUser.role === 'owner' && (
+              <AdminMenuButton
+                icon={<MessageCircle className="w-5 h-5 text-[#F3B76B]" />}
+                label="Аудит чатів (тільки Власник)"
+                onClick={async () => {
+                  setSection('chat_audit');
+                  setLoadingAudit(true);
+                  try {
+                    const res = await api.getAdminChatAudit();
+                    setAuditChats(res.chats);
+                  } catch {
+                    // Ignore
+                  } finally {
+                    setLoadingAudit(false);
+                  }
+                }}
+              />
+            )}
+            <AdminMenuButton
               icon={<ClipboardCheck className="w-5 h-5 text-[#D7BFE8]" />}
               label="Премодерація анкет"
               badge={data.pending_applications.length}
@@ -237,6 +282,152 @@ export function AdminPanelScreen({ currentUser, onClose }: Props) {
               onClick={() => setSection('rules')}
             />
           </>
+        ) : section === 'stats' && data.analytics ? (
+          (() => {
+            const a = data.analytics;
+            const pct = (val: number, total: number) => (total > 0 ? Math.round((val / total) * 100) : 0);
+            const ageTotal = (a.age_under_18 ?? 0) + (a.age_18_plus ?? 0);
+            return (
+              <div className="space-y-3">
+                <div className="rounded-2xl bg-[#342C47] p-4 border border-white/10 space-y-2 text-xs leading-relaxed">
+                  <div className="text-sm font-extrabold text-[#FBF7F2] mb-1">👥 Люди та активність</div>
+                  <div>
+                    Запустили бот: <strong>{a.total_users}</strong> · за добу{' '}
+                    <span className="text-emerald-300 font-bold">+{a.new_24h ?? 0}</span> · за тиждень{' '}
+                    <span className="text-emerald-300 font-bold">+{a.new_7d ?? 0}</span>
+                  </div>
+                  <div>
+                    Заповнили профіль: <strong>{a.filled_profiles ?? 0}</strong> -{' '}
+                    <span className="text-[#D7BFE8] font-bold">{pct(a.filled_profiles ?? 0, a.total_users)}%</span>
+                  </div>
+                  <div>
+                    Створили заявку: <strong>{a.users_with_apps}</strong> ({pct(a.users_with_apps, a.total_users)}%) ·
+                    Відгукнулися: <strong>{a.users_who_responded ?? 0}</strong>
+                  </div>
+                  <div>
+                    Заходили за добу (DAU): <strong className="text-[#F3B76B]">{a.active_24h ?? 0}</strong> · за тиждень
+                    (WAU): <strong className="text-[#F3B76B]">{a.active_7d ?? 0}</strong>
+                  </div>
+                </div>
+
+                <div className="rounded-2xl bg-[#342C47] p-4 border border-white/10 space-y-2 text-xs leading-relaxed">
+                  <div className="text-sm font-extrabold text-[#FBF7F2] mb-1">🎂 Вік та стать</div>
+                  <div>
+                    Вік 12-17:{' '}
+                    <strong className="text-[#FF859D]">
+                      {a.age_under_18 ?? 0} ({pct(a.age_under_18 ?? 0, ageTotal)}%)
+                    </strong>{' '}
+                    · 18+:{' '}
+                    <strong className="text-emerald-300">
+                      {a.age_18_plus ?? 0} ({pct(a.age_18_plus ?? 0, ageTotal)}%)
+                    </strong>
+                  </div>
+                  <div className="text-white/60">Не вказали вік: {a.age_unknown ?? 0}</div>
+                  <div>
+                    Жінки: <strong>{a.gender_female ?? 0}</strong> · Чоловіки: <strong>{a.gender_male ?? 0}</strong> ·
+                    Інше/не вказано:{' '}
+                    <strong>{Math.max(0, a.total_users - (a.gender_female ?? 0) - (a.gender_male ?? 0))}</strong>
+                  </div>
+                </div>
+
+                <div className="rounded-2xl bg-[#342C47] p-4 border border-white/10 space-y-2 text-xs leading-relaxed">
+                  <div className="text-sm font-extrabold text-[#FBF7F2] mb-1">💬 Взаємодії та чати</div>
+                  <div>
+                    Активних анкет: <strong>{a.active_apps}</strong> · Усього відгуків/лайків:{' '}
+                    <strong>{a.total_responses}</strong> (з них тихих лайків: {a.total_likes})
+                  </div>
+                  <div>
+                    Взаємних метчів: <strong className="text-emerald-300">{a.total_matches}</strong> · Усього
+                    повідомлень: <strong>{a.total_messages}</strong>
+                  </div>
+                  <div>
+                    Чатів з 1+ пов.: <strong>{a.active_chats ?? 0}</strong> · Живі діалоги (6+):{' '}
+                    <strong className="text-emerald-300">{a.two_way_chats ?? 0}</strong> · Довгі (15+):{' '}
+                    <strong className="text-[#F3B76B]">{a.long_chats ?? 0}</strong>
+                  </div>
+                  <div>
+                    Поділилися Telegram: <strong className="text-[#D7BFE8]">{a.tg_shared_chats ?? 0}</strong>
+                  </div>
+                </div>
+              </div>
+            );
+          })()
+        ) : section === 'chat_audit' && currentUser.role === 'owner' ? (
+          loadingAudit ? (
+            <div className="text-center py-10 text-xs text-white/60">Завантаження чатів...</div>
+          ) : auditChats.length === 0 ? (
+            <div className="text-center py-10 text-xs text-white/60">Чатів із повідомленнями поки немає</div>
+          ) : (
+            <div className="space-y-2.5">
+              <div className="text-[11px] text-white/60 px-1">
+                Натисни на чат, щоб перевірити органічність діалогу (видно лише власнику).
+              </div>
+              {auditChats.map((ch) => {
+                const isOpen = expandedChatId === ch.id;
+                return (
+                  <div key={ch.id} className="rounded-2xl bg-[#342C47] border border-white/10 overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (isOpen) {
+                          setExpandedChatId(null);
+                          return;
+                        }
+                        setExpandedChatId(ch.id);
+                        setExpandedMessages([]);
+                        try {
+                          const res = await api.getAdminChatMessages(ch.id);
+                          setExpandedMessages(res.messages);
+                        } catch {
+                          // Ignore
+                        }
+                      }}
+                      className="w-full p-3 text-left flex items-center justify-between gap-2 cursor-pointer hover:bg-white/5"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-xs font-extrabold text-[#FBF7F2] truncate">
+                          {ch.from_name} ↔ {ch.to_name}
+                        </div>
+                        <div className="text-[10px] text-white/65 flex flex-wrap gap-2 mt-0.5">
+                          <span>Пов.: {ch.msg_count}</span>
+                          <span>· Сер. довжина: {ch.avg_len} симв.</span>
+                          <span>· Учасників писали: {ch.senders_count}/2</span>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        {ch.is_suspicious && (
+                          <span className="px-2 py-0.5 rounded-md bg-amber-500/25 text-amber-300 text-[10px] font-extrabold">
+                            ⚠️ Короткі
+                          </span>
+                        )}
+                        {ch.tg_shared && (
+                          <span className="px-2 py-0.5 rounded-md bg-[#8B6FC9]/35 text-[#D7BFE8] text-[10px] font-extrabold">
+                            ✈️ TG
+                          </span>
+                        )}
+                      </div>
+                    </button>
+
+                    {isOpen && (
+                      <div className="px-3 pb-3 pt-1 border-t border-white/10 space-y-1.5 max-h-64 overflow-y-auto bg-[#262034]">
+                        {expandedMessages.length === 0 ? (
+                          <div className="text-[11px] text-white/50 py-2">Завантаження...</div>
+                        ) : (
+                          expandedMessages.map((m) => (
+                            <div key={m.id} className="text-[11px] leading-snug">
+                              <span className="font-extrabold text-[#D7BFE8]">{m.sender_name}: </span>
+                              <span className="text-white/85">{m.text}</span>
+                              <span className="text-[9px] text-white/40 ml-1.5">{m.created_at.slice(11, 16)}</span>
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )
         ) : section === 'premod' ? (
           data.pending_applications.length === 0 ? (
             <p className="text-center py-10 text-sm text-white/60">Черга премодерації порожня ✅</p>

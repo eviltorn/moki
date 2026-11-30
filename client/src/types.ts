@@ -193,6 +193,17 @@ export interface AdminOverview {
     two_way_chats?: number;
     long_chats?: number;
     tg_shared_chats?: number;
+    new_24h?: number;
+    new_7d?: number;
+    active_24h?: number;
+    active_7d?: number;
+    filled_profiles?: number;
+    users_who_responded?: number;
+    age_under_18?: number;
+    age_18_plus?: number;
+    age_unknown?: number;
+    gender_female?: number;
+    gender_male?: number;
   };
   rules: string;
   premoderation: boolean;

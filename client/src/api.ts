@@ -279,4 +279,22 @@ export const api = {
     }),
   toggleAdminPoll: (id: number) =>
     request<{ is_active: boolean }>(`/admin/polls/${id}/toggle`, { method: 'POST' }),
+  getAdminChatAudit: () =>
+    request<{
+      chats: {
+        id: number;
+        from_name: string;
+        to_name: string;
+        msg_count: number;
+        senders_count: number;
+        avg_len: number;
+        tg_shared: boolean;
+        is_suspicious: boolean;
+        last_msg_at: string;
+      }[];
+    }>('/admin/chat-audit'),
+  getAdminChatMessages: (responseId: number) =>
+    request<{
+      messages: { id: number; sender_id: number; sender_name: string; text: string; created_at: string }[];
+    }>(`/admin/chat-audit/${responseId}`),
 };
