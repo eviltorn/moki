@@ -39,6 +39,8 @@ interface Props {
   onOpenProfile: (app: Application) => void;
   onOpenUserProfile: (userId: number) => void;
   onSkip: (app: Application) => void;
+  canUndo?: boolean;
+  onUndoSkip?: () => void;
   onToggleFavorite: (app: Application) => void;
   onRespond: (app: Application) => void;
   onResetSkips: () => void;
@@ -60,6 +62,8 @@ export function FeedScreen({
   onOpenProfile,
   onOpenUserProfile,
   onSkip,
+  canUndo = false,
+  onUndoSkip,
   onToggleFavorite,
   onRespond,
   onResetSkips,
@@ -314,8 +318,17 @@ export function FeedScreen({
           </AnimatePresence>
         </div>
 
-        {/* Action Buttons Row (X / Star / Heart) */}
-        <div className="flex items-center justify-center gap-5 pt-3 shrink-0">
+        {/* Action Buttons Row (Undo / X / Star / Heart) */}
+        <div className="flex items-center justify-center gap-4 pt-3 shrink-0">
+          <button
+            onClick={() => onUndoSkip?.()}
+            disabled={!canUndo}
+            className="w-11 h-11 rounded-full bg-[#EDE6F7] text-[#5B4196] shadow-[0_4px_12px_rgba(108,83,168,0.22)] flex items-center justify-center hover:brightness-95 active:scale-90 disabled:opacity-35 transition cursor-pointer"
+            title="Повернути попередню анкету"
+          >
+            <RotateCcw className="w-5 h-5" />
+          </button>
+
           <button
             onClick={triggerSkip}
             disabled={!current}

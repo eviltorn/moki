@@ -388,6 +388,14 @@ export function createApiRoutes(): Hono<Env> {
     return c.json({ ok: true });
   });
 
+  // Undo last skip
+  api.delete('/applications/:id/skip', (c) => {
+    const user = c.get('user');
+    const appId = Number(c.req.param('id'));
+    db.prepare('DELETE FROM skips WHERE user_id = ? AND application_id = ?').run(user.id, appId);
+    return c.json({ ok: true });
+  });
+
   // --- Search / Catalog ---
   api.get('/search', (c) => {
     const user = c.get('user');

@@ -56,6 +56,7 @@ export const api = {
   },
   resetSkips: () => request<{ ok: boolean }>('/feed/reset-skips', { method: 'POST' }),
   skipApp: (id: number) => request<{ ok: boolean }>(`/applications/${id}/skip`, { method: 'POST' }),
+  unskipApp: (id: number) => request<{ ok: boolean }>(`/applications/${id}/skip`, { method: 'DELETE' }),
 
   searchApps: (q: string, category: string, tag: string) => {
     const params = new URLSearchParams();

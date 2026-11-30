@@ -65,6 +65,7 @@ export function App() {
   const [activePoll, setActivePoll] = useState<CommunityPoll | null>(null);
   const [pollDismissed, setPollDismissed] = useState(false);
   const [pollJustVoted, setPollJustVoted] = useState(false);
+  const [skippedHistory, setSkippedHistory] = useState<Application[]>([]);
   const [swipeCount, setSwipeCount] = useState(0);
   const [theme, setTheme] = useState<'light' | 'dark'>(() =>
     localStorage.getItem('artlink_theme') === 'dark' ? 'dark' : 'light'
@@ -215,11 +216,21 @@ export function App() {
       setShowQuickWizard(true);
       return;
     }
+    setSkippedHistory((prev) => [...prev.slice(-19), app]);
     setFeed((prev) => prev.filter((a) => a.id !== app.id));
     registerSwipe();
     await api.skipApp(app.id);
     const contactsData = await api.getContacts();
     setContacts(contactsData.contacts);
+  };
+
+  const handleUndoSkip = async () => {
+    if (skippedHistory.length === 0) return;
+    const last = skippedHistory[skippedHistory.length - 1];
+    setSkippedHistory((prev) => prev.slice(0, -1));
+    setFeed((prev) => [last, ...prev.filter((a) => a.id !== last.id)]);
+    haptic('light');
+    await api.unskipApp(last.id).catch(() => {});
   };
 
   const handleToggleFavorite = async (app: Application) => {
@@ -373,6 +384,8 @@ export function App() {
                   onOpenProfile={(app) => setSelectedApp(app)}
                   onOpenUserProfile={handleOpenUserProfile}
                   onSkip={handleSkip}
+                  canUndo={skippedHistory.length > 0}
+                  onUndoSkip={handleUndoSkip}
                   onToggleFavorite={handleToggleFavorite}
                   onRespond={(app) => {
                     if (!me.user.is_admin && myApps.length === 0 && previewSwipes >= 5) {
