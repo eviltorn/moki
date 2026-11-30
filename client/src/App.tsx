@@ -546,6 +546,8 @@ export function App() {
                 <AdminPanelScreen
                   key="admin-modal"
                   currentUser={me.user}
+                  onRespondApp={(app) => setRespondTarget(app)}
+                  onToggleFavorite={handleToggleFavorite}
                   onClose={() => {
                     setShowAdmin(false);
                     refreshAll();
