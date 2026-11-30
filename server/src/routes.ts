@@ -146,10 +146,14 @@ export function createApiRoutes(): Hono<Env> {
 
   // Helper to attach author, is_favorited, has_chat, is_friend
   function enrichApps(rows: Record<string, unknown>[], currentUserId: number): Application[] {
-    const favRows = db
-      .prepare('SELECT application_id FROM favorites WHERE user_id = ?')
-      .all(currentUserId) as { application_id: number }[];
-    const favSet = new Set(favRows.map((f) => Number(f.application_id)));
+    const favAuthorRows = db
+      .prepare(
+        `SELECT DISTINCT a.user_id FROM favorites f
+         JOIN applications a ON a.id = f.application_id
+         WHERE f.user_id = ?`
+      )
+      .all(currentUserId) as { user_id: number }[];
+    const favAuthorSet = new Set(favAuthorRows.map((f) => Number(f.user_id)));
 
     const friendRows = db
       .prepare('SELECT friend_user_id FROM user_friends WHERE user_id = ?')
@@ -177,7 +181,7 @@ export function createApiRoutes(): Hono<Env> {
         const inferred = detectAgeRatingFromTags(app.tags);
         if (inferred !== 'all') app.age_rating = inferred;
       }
-      app.is_favorited = favSet.has(app.id);
+      app.is_favorited = favAuthorSet.has(app.user_id);
       app.has_chat = chatSet.has(app.user_id);
       app.is_friend = friendSet.has(app.user_id);
       return app;
@@ -201,7 +205,14 @@ export function createApiRoutes(): Hono<Env> {
       db.prepare('SELECT COUNT(*) as c FROM responses WHERE to_user_id = ?').get(user.id) as { c: number }
     ).c;
     const favCount = (
-      db.prepare('SELECT COUNT(*) as c FROM favorites WHERE user_id = ?').get(user.id) as { c: number }
+      db
+        .prepare(
+          `SELECT COUNT(DISTINCT a.user_id) as c
+           FROM favorites f
+           JOIN applications a ON a.id = f.application_id
+           WHERE f.user_id = ?`
+        )
+        .get(user.id) as { c: number }
     ).c;
     const matchesCount = (
       db
@@ -756,9 +767,42 @@ export function createApiRoutes(): Hono<Env> {
     return c.json({ applications: enrichApps(rows, user.id) });
   });
 
-  api.post('/favorites/:appId/toggle', (c) => {
+  api.post('/favorites/:appId/toggle', async (c) => {
     const user = c.get('user');
     const appId = Number(c.req.param('appId'));
+    const body = await c.req.json().catch(() => ({} as Record<string, unknown>));
+
+    const appRow = appId > 0
+      ? (db.prepare('SELECT id, user_id FROM applications WHERE id = ?').get(appId) as
+          | { id: number; user_id: number }
+          | undefined)
+      : undefined;
+    const targetUserId = appRow ? Number(appRow.user_id) : Number(body.target_user_id || 0);
+
+    if (targetUserId > 0) {
+      const existingAny = db
+        .prepare(
+          `SELECT f.id FROM favorites f
+           JOIN applications a ON a.id = f.application_id
+           WHERE f.user_id = ? AND a.user_id = ?
+           LIMIT 1`
+        )
+        .get(user.id, targetUserId);
+
+      if (existingAny) {
+        db.prepare(
+          `DELETE FROM favorites
+           WHERE user_id = ? AND application_id IN (SELECT id FROM applications WHERE user_id = ?)`
+        ).run(user.id, targetUserId);
+        return c.json({ is_favorited: false });
+      }
+      if (appRow) {
+        db.prepare('INSERT OR IGNORE INTO favorites (user_id, application_id) VALUES (?, ?)').run(user.id, appRow.id);
+        return c.json({ is_favorited: true });
+      }
+      return c.json({ is_favorited: false });
+    }
+
     const existing = db
       .prepare('SELECT id FROM favorites WHERE user_id = ? AND application_id = ?')
       .get(user.id, appId);
@@ -767,7 +811,7 @@ export function createApiRoutes(): Hono<Env> {
       db.prepare('DELETE FROM favorites WHERE user_id = ? AND application_id = ?').run(user.id, appId);
       return c.json({ is_favorited: false });
     }
-    db.prepare('INSERT INTO favorites (user_id, application_id) VALUES (?, ?)').run(user.id, appId);
+    db.prepare('INSERT OR IGNORE INTO favorites (user_id, application_id) VALUES (?, ?)').run(user.id, appId);
     return c.json({ is_favorited: true });
   });
 
@@ -1236,7 +1280,16 @@ export function createApiRoutes(): Hono<Env> {
         status: 'active',
         created_at: targetUser.created_at,
         author: targetUser,
-        is_favorited: false,
+        is_favorited: Boolean(
+          db
+            .prepare(
+              `SELECT 1 FROM favorites f
+               JOIN applications a ON a.id = f.application_id
+               WHERE f.user_id = ? AND a.user_id = ?
+               LIMIT 1`
+            )
+            .get(me.id, targetUser.id)
+        ),
       };
     }
 

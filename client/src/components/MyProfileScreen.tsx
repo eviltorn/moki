@@ -139,14 +139,28 @@ export function MyProfileScreen({
 
       {/* Scrollable Body */}
       <div className="flex-1 overflow-y-auto px-4 pb-6">
+        {/* User Cover Banner */}
+        <div
+          onClick={onOpenSettings}
+          title="Змінити шапку в налаштуваннях"
+          className="relative h-28 rounded-2xl overflow-hidden bg-[#2B243A] mt-1 shadow-xs border border-[#EAE1D7] cursor-pointer group"
+        >
+          <img
+            src={me.user.cover_url || '/uploads/covers/cover_3.png'}
+            alt="Обкладинка профілю"
+            className="w-full h-full object-cover group-hover:scale-[1.02] transition duration-300"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#2B243A]/45 via-transparent to-transparent" />
+        </div>
+
         {/* User Summary */}
-        <div className="flex items-center gap-3.5 mt-2">
+        <div className="flex items-start gap-3.5 -mt-8 px-1 relative z-10">
           <img
             src={me.user.avatar_url || '/artlink_logo.svg'}
             alt={me.user.display_name}
-            className="w-20 h-20 rounded-full object-cover border-3 border-[#D7BFE8] shadow-sm shrink-0"
+            className="w-20 h-20 rounded-full object-cover border-4 border-[#FBF7F2] shadow-md bg-[#2B243A] shrink-0"
           />
-          <div className="flex-1 min-w-0">
+          <div className="flex-1 min-w-0 pt-9">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-lg font-extrabold text-[#2B243A] truncate">{me.user.display_name}</h2>
               <button

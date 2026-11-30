@@ -235,9 +235,11 @@ export function App() {
   };
 
   const handleToggleFavorite = async (app: Application) => {
-    const res = await api.toggleFavorite(app.id);
-    setFeed((prev) => prev.map((a) => (a.id === app.id ? { ...a, is_favorited: res.is_favorited } : a)));
-    if (selectedApp?.id === app.id) {
+    const res = await api.toggleFavorite(app.id, app.user_id);
+    setFeed((prev) =>
+      prev.map((a) => (a.id === app.id || a.user_id === app.user_id ? { ...a, is_favorited: res.is_favorited } : a))
+    );
+    if (selectedApp && (selectedApp.id === app.id || selectedApp.user_id === app.user_id)) {
       setSelectedApp({ ...selectedApp, is_favorited: res.is_favorited });
     }
     showToast(res.is_favorited ? '⭐ Додано в обране' : 'Видалено з обраного');

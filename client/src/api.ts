@@ -114,8 +114,11 @@ export const api = {
   deleteApp: (id: number) => request<{ ok: boolean }>(`/applications/${id}`, { method: 'DELETE' }),
 
   getFavorites: () => request<{ applications: Application[] }>('/favorites'),
-  toggleFavorite: (appId: number) =>
-    request<{ is_favorited: boolean }>(`/favorites/${appId}/toggle`, { method: 'POST' }),
+  toggleFavorite: (appId: number, targetUserId?: number) =>
+    request<{ is_favorited: boolean }>(`/favorites/${appId}/toggle`, {
+      method: 'POST',
+      body: JSON.stringify(targetUserId ? { target_user_id: targetUserId } : {}),
+    }),
 
   getResponses: () => request<{ incoming: AppResponse[]; outgoing: AppResponse[] }>('/responses'),
   sendResponse: (application_id: number, message: string, kind: 'like' | 'response' = 'response') =>
