@@ -422,15 +422,19 @@ export function enrichResponse(row: Record<string, unknown>, viewerUserId?: numb
 
   let unreadCount = 0;
   let lastMessage = '';
+  let lastMessageAt = String(row.created_at ?? '');
   const responseId = Number(row.id);
   const fromUserId = Number(row.from_user_id);
   const toUserId = Number(row.to_user_id);
 
   if (row.status === 'accepted') {
     const lastRow = db
-      .prepare('SELECT text FROM chat_messages WHERE response_id = ? ORDER BY id DESC LIMIT 1')
-      .get(responseId) as { text?: string } | undefined;
-    lastMessage = String(lastRow?.text ?? '');
+      .prepare('SELECT text, image_url, created_at FROM chat_messages WHERE response_id = ? ORDER BY id DESC LIMIT 1')
+      .get(responseId) as { text?: string; image_url?: string; created_at?: string } | undefined;
+    if (lastRow) {
+      lastMessage = String(lastRow.text ?? '').trim() || (lastRow.image_url ? '🖼️ Зображення' : '');
+      if (lastRow.created_at) lastMessageAt = String(lastRow.created_at);
+    }
 
     if (viewerUserId && (viewerUserId === fromUserId || viewerUserId === toUserId)) {
       const lastReadId =
@@ -457,6 +461,7 @@ export function enrichResponse(row: Record<string, unknown>, viewerUserId?: numb
     to_shared_tg: toShared,
     unread_count: unreadCount,
     last_message: lastMessage,
+    last_message_at: lastMessageAt,
     created_at: String(row.created_at ?? ''),
     from_user: fromUser,
     to_user: toUser,

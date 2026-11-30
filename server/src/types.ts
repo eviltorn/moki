@@ -84,6 +84,7 @@ export interface AppResponse {
   to_shared_tg: boolean;
   unread_count?: number;
   last_message?: string;
+  last_message_at?: string;
   created_at: string;
   from_user?: User;
   to_user?: User;

@@ -25,8 +25,14 @@ export function ResponsesScreen({ incoming, outgoing, onDecision, onOpenUserProf
       seenPeers.add(peerId);
       return true;
     })
-    .reverse()
-    .sort((a, b) => (b.resp.unread_count ?? 0) - (a.resp.unread_count ?? 0));
+    .sort((a, b) => {
+      const unreadDiff = (b.resp.unread_count ?? 0) - (a.resp.unread_count ?? 0);
+      if (unreadDiff !== 0) return unreadDiff;
+      const timeA = a.resp.last_message_at || a.resp.created_at || '';
+      const timeB = b.resp.last_message_at || b.resp.created_at || '';
+      if (timeA !== timeB) return timeB.localeCompare(timeA);
+      return b.resp.id - a.resp.id;
+    });
 
   const totalUnread = chats.reduce((sum, item) => sum + (item.resp.unread_count ?? 0), 0);
   const pendingIncoming = incoming.filter((r) => r.status !== 'accepted');
