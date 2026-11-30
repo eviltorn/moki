@@ -60,7 +60,7 @@ export function AdminPanelScreen({ currentUser, onClose }: Props) {
 
   // Users search & filters
   const [userSearch, setUserSearch] = useState('');
-  const [userAppFilter, setUserAppFilter] = useState<'all' | 'with' | 'without'>('all');
+  const [userAppFilter, setUserAppFilter] = useState<'all' | 'with' | 'without' | 'banned'>('all');
   const [userAgeFilter, setUserAgeFilter] = useState<'all' | '18+' | 'under18' | 'none'>('all');
   const [userGenderFilter, setUserGenderFilter] = useState<'all' | 'female' | 'male' | 'nonbinary'>('all');
 
@@ -631,6 +631,7 @@ export function AdminPanelScreen({ currentUser, onClose }: Props) {
                   <option value="all">Анкети: усі</option>
                   <option value="with">Є анкета</option>
                   <option value="without">Без анкети</option>
+                  <option value="banned">🚫 Заблоковані</option>
                 </select>
 
                 <select
@@ -667,6 +668,7 @@ export function AdminPanelScreen({ currentUser, onClose }: Props) {
                 const appsCount = u.apps_count ?? 0;
                 if (userAppFilter === 'with' && appsCount === 0) return false;
                 if (userAppFilter === 'without' && appsCount > 0) return false;
+                if (userAppFilter === 'banned' && !u.is_banned) return false;
                 if (userAgeFilter === '18+' && (u.age === null || u.age < 18)) return false;
                 if (userAgeFilter === 'under18' && (u.age === null || u.age >= 18)) return false;
                 if (userAgeFilter === 'none' && u.age !== null) return false;
