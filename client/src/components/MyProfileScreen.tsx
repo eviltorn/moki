@@ -42,6 +42,7 @@ export function MyProfileScreen({
   const [editing, setEditing] = useState(false);
   const [showRules, setShowRules] = useState(false);
   const [showAchieves, setShowAchieves] = useState(false);
+  const [activeBadgeId, setActiveBadgeId] = useState<string | null>(null);
 
   const [displayName, setDisplayName] = useState(me.user.display_name);
   const [username, setUsername] = useState(me.user.username);
@@ -162,16 +163,41 @@ export function MyProfileScreen({
               </span>
             </div>
             {me.user.display_badges && me.user.display_badges.length > 0 && (
-              <div className="flex items-center gap-1 mt-1.5">
-                {me.user.display_badges.slice(0, 5).map((b) => (
-                  <span
-                    key={b.id}
-                    title={b.title}
-                    className="w-7 h-7 rounded-full bg-[#EDE6F7] flex items-center justify-center p-1"
-                  >
-                    <img src={b.badge_icon} alt={b.title} className="w-full h-full object-contain" />
-                  </span>
-                ))}
+              <div className="relative mt-1.5">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {me.user.display_badges.slice(0, 5).map((b) => {
+                    const isActive = activeBadgeId === b.id;
+                    return (
+                      <button
+                        key={b.id}
+                        type="button"
+                        onClick={() => setActiveBadgeId(isActive ? null : b.id)}
+                        title={b.title}
+                        className={`w-7 h-7 rounded-full flex items-center justify-center p-1 transition cursor-pointer ${
+                          isActive
+                            ? 'bg-[#6C53A8] ring-2 ring-[#6C53A8]/40 scale-105'
+                            : 'bg-[#EDE6F7] hover:scale-105'
+                        }`}
+                      >
+                        <img src={b.badge_icon} alt={b.title} className="w-full h-full object-contain" />
+                      </button>
+                    );
+                  })}
+                </div>
+                {activeBadgeId && (() => {
+                  const activeBadge = me.user.display_badges?.find((b) => b.id === activeBadgeId);
+                  if (!activeBadge) return null;
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => setActiveBadgeId(null)}
+                      className="absolute left-0 top-full mt-1.5 z-40 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#2B243A] text-white text-[11px] font-bold shadow-lg border border-white/10 whitespace-nowrap cursor-pointer"
+                    >
+                      <img src={activeBadge.badge_icon} alt="" className="w-3.5 h-3.5 object-contain" />
+                      <span>{activeBadge.title}</span>
+                    </button>
+                  );
+                })()}
               </div>
             )}
             <div className="flex flex-wrap gap-1 mt-1.5">

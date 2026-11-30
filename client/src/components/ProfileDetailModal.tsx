@@ -179,7 +179,7 @@ export function ProfileDetailModal({
                 </span>
               </div>
               {authorBadges.length > 0 && (
-                <div className="mt-1.5 space-y-1">
+                <div className="relative mt-1.5">
                   <div className="flex items-center gap-1.5 flex-wrap">
                     {authorBadges.slice(0, 5).map((b) => {
                       const isActive = activeBadgeId === b.id;
@@ -204,10 +204,14 @@ export function ProfileDetailModal({
                     const activeBadge = authorBadges.find((b) => b.id === activeBadgeId);
                     if (!activeBadge) return null;
                     return (
-                      <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#2B243A] text-white text-[11px] font-bold shadow-sm">
+                      <button
+                        type="button"
+                        onClick={() => setActiveBadgeId(null)}
+                        className="absolute left-0 top-full mt-1.5 z-40 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#2B243A] text-white text-[11px] font-bold shadow-lg border border-white/10 whitespace-nowrap cursor-pointer"
+                      >
                         <img src={activeBadge.badge_icon} alt="" className="w-3.5 h-3.5 object-contain" />
                         <span>{activeBadge.title}</span>
-                      </div>
+                      </button>
                     );
                   })()}
                 </div>
