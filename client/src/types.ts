@@ -169,6 +169,15 @@ export interface AdminOverview {
     is_read: boolean;
     created_at: string;
   }[];
+  polls?: {
+    id: number;
+    question: string;
+    options: string[];
+    counts: number[];
+    total_votes: number;
+    is_active: boolean;
+    created_at: string;
+  }[];
   analytics: {
     total_users: number;
     users_with_apps: number;
@@ -213,4 +222,13 @@ export interface ChallengeEntry {
   is_voted: boolean;
   created_at: string;
   author?: User;
+}
+
+export interface CommunityPoll {
+  id: number;
+  question: string;
+  options: string[];
+  counts: number[];
+  total_votes: number;
+  my_vote: number | null;
 }

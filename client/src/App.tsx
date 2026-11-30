@@ -3,7 +3,7 @@ import { AnimatePresence } from 'framer-motion';
 import { Home, MessageSquareHeart, PlusSquare, Search, User as UserIcon } from 'lucide-react';
 import { api } from './api';
 import { haptic, hapticSuccess, initTelegramApp, shareAppInvite } from './telegram';
-import type { Application, AppResponse, ContactItem, FilterState, MePayload, User } from './types';
+import type { Application, AppResponse, CommunityPoll, ContactItem, FilterState, MePayload, User } from './types';
 import { OnboardingScreen } from './components/OnboardingScreen';
 import { FeedScreen } from './components/FeedScreen';
 import { SearchScreen } from './components/SearchScreen';
@@ -18,6 +18,7 @@ import { SettingsModal } from './components/SettingsModal';
 import { InviteFriendsModal } from './components/InviteFriendsModal';
 import { FeedbackModal } from './components/FeedbackModal';
 import { ChatModal } from './components/ChatModal';
+import { QuickAppWizardModal } from './components/QuickAppWizardModal';
 
 type Tab = 'feed' | 'search' | 'create' | 'responses' | 'profile';
 
@@ -56,6 +57,14 @@ export function App() {
   const [showSettings, setShowSettings] = useState(false);
   const [showInvite, setShowInvite] = useState(false);
   const [showFeedback, setShowFeedback] = useState(false);
+  const [showQuickWizard, setShowQuickWizard] = useState(false);
+  const [wizardInitDone, setWizardInitDone] = useState(false);
+  const [previewSwipes, setPreviewSwipes] = useState<number>(() =>
+    Number(localStorage.getItem('moki_preview_swipes') || '0')
+  );
+  const [activePoll, setActivePoll] = useState<CommunityPoll | null>(null);
+  const [pollDismissed, setPollDismissed] = useState(false);
+  const [pollJustVoted, setPollJustVoted] = useState(false);
   const [swipeCount, setSwipeCount] = useState(0);
   const [theme, setTheme] = useState<'light' | 'dark'>(() =>
     localStorage.getItem('artlink_theme') === 'dark' ? 'dark' : 'light'
@@ -71,12 +80,13 @@ export function App() {
   const refreshAll = useCallback(
     async (activeFilters: FilterState = filters) => {
       try {
-        const [meData, feedData, myAppsData, contactsData, respData] = await Promise.all([
+        const [meData, feedData, myAppsData, contactsData, respData, pollData] = await Promise.all([
           api.getMe(),
           api.getFeed(activeFilters),
           api.getMyApps(),
           api.getContacts(),
           api.getResponses(),
+          api.getActivePoll().catch(() => ({ poll: null })),
         ]);
         setBlockedError(null);
         setMe(meData);
@@ -84,6 +94,13 @@ export function App() {
         setMyApps(myAppsData.applications);
         setContacts(contactsData.contacts);
         setResponses(respData);
+        setActivePoll(pollData.poll);
+        if (!wizardInitDone) {
+          setWizardInitDone(true);
+          if (myAppsData.applications.length === 0 && !meData.user.is_admin) {
+            setShowQuickWizard(true);
+          }
+        }
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Помилка підключення до сервера';
         if (msg.includes('заблоковано')) {
@@ -150,6 +167,16 @@ export function App() {
     (filters.showNsfw ? 1 : 0);
 
   const registerSwipe = () => {
+    if (me && !me.user.is_admin && myApps.length === 0) {
+      setPreviewSwipes((prev) => {
+        const nextPreview = prev + 1;
+        localStorage.setItem('moki_preview_swipes', String(nextPreview));
+        if (nextPreview >= 5) {
+          setShowQuickWizard(true);
+        }
+        return nextPreview;
+      });
+    }
     setSwipeCount((prev) => {
       const next = prev + 1;
       if (next === 6 || (next > 6 && (next - 6) % 10 === 0)) {
@@ -157,6 +184,18 @@ export function App() {
       }
       return next;
     });
+  };
+
+  const handleVotePoll = async (optionIndex: number) => {
+    if (!activePoll) return;
+    try {
+      const res = await api.votePoll(activePoll.id, optionIndex);
+      setActivePoll(res.poll);
+      setPollJustVoted(true);
+      hapticSuccess();
+    } catch {
+      showToast('Не вдалося зберегти голос');
+    }
   };
 
   const handleShareInvite = () => {
@@ -172,6 +211,10 @@ export function App() {
   };
 
   const handleSkip = async (app: Application) => {
+    if (me && !me.user.is_admin && myApps.length === 0 && previewSwipes >= 5) {
+      setShowQuickWizard(true);
+      return;
+    }
     setFeed((prev) => prev.filter((a) => a.id !== app.id));
     registerSwipe();
     await api.skipApp(app.id);
@@ -315,12 +358,29 @@ export function App() {
                   user={me.user}
                   applications={feed}
                   activeFiltersCount={activeFiltersCount}
+                  activePoll={activePoll}
+                  showPollCard={Boolean(
+                    activePoll &&
+                      !pollDismissed &&
+                      (pollJustVoted || (activePoll.my_vote === null && (swipeCount >= 2 || feed.length === 0)))
+                  )}
+                  onVotePoll={handleVotePoll}
+                  onDismissPoll={() => {
+                    setPollDismissed(true);
+                    setPollJustVoted(false);
+                  }}
                   onOpenFilters={() => setShowFilters(true)}
                   onOpenProfile={(app) => setSelectedApp(app)}
                   onOpenUserProfile={handleOpenUserProfile}
                   onSkip={handleSkip}
                   onToggleFavorite={handleToggleFavorite}
-                  onRespond={(app) => setRespondTarget(app)}
+                  onRespond={(app) => {
+                    if (!me.user.is_admin && myApps.length === 0 && previewSwipes >= 5) {
+                      setShowQuickWizard(true);
+                      return;
+                    }
+                    setRespondTarget(app);
+                  }}
                   onResetSkips={handleResetSkips}
                   onGoMyProfile={() => setTab('profile')}
                   onCreateApp={() => setTab('create')}
@@ -511,6 +571,20 @@ export function App() {
                   onShare={handleShareInvite}
                   onOpenFeedback={() => setShowFeedback(true)}
                   onClose={() => setShowInvite(false)}
+                />
+              )}
+
+              {showQuickWizard && myApps.length === 0 && !me.user.is_admin && (
+                <QuickAppWizardModal
+                  key="quick-app-wizard"
+                  canPreview={previewSwipes < 5}
+                  remainingPreview={Math.max(0, 5 - previewSwipes)}
+                  onPreview={() => setShowQuickWizard(false)}
+                  onCreated={() => {
+                    setShowQuickWizard(false);
+                    showToast('🎨 Базову анкету створено! Ласкаво просимо в MOKI');
+                    refreshAll();
+                  }}
                 />
               )}
 

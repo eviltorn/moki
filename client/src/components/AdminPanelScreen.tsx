@@ -156,6 +156,50 @@ export function AdminPanelScreen({ currentUser, onClose }: Props) {
                     </span>
                   </div>
                 </div>
+
+                {/* Live Community Polls Summary */}
+                {data.polls && data.polls.length > 0 && (
+                  <div className="rounded-2xl bg-[#342C47] p-3 border border-white/10 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-extrabold text-[#D7BFE8]">📊 Опитування спільноти</span>
+                      <button
+                        onClick={async () => {
+                          await api.toggleAdminPoll(data.polls![0].id);
+                          load();
+                        }}
+                        className={`px-2 py-0.5 rounded-lg text-[10px] font-extrabold cursor-pointer ${
+                          data.polls[0].is_active
+                            ? 'bg-emerald-500/20 text-emerald-300'
+                            : 'bg-white/10 text-white/60'
+                        }`}
+                      >
+                        {data.polls[0].is_active ? 'Активне (закрити)' : 'Закрите (відкрити)'}
+                      </button>
+                    </div>
+                    <div className="text-xs font-bold text-white/90 leading-snug">{data.polls[0].question}</div>
+                    <div className="space-y-1.5">
+                      {data.polls[0].options.map((opt, idx) => {
+                        const cnt = data.polls![0].counts[idx] ?? 0;
+                        const total = data.polls![0].total_votes;
+                        const pct = total > 0 ? Math.round((cnt / total) * 100) : 0;
+                        return (
+                          <div key={idx} className="space-y-0.5">
+                            <div className="flex justify-between text-[10px] text-white/80">
+                              <span>{opt}</span>
+                              <span className="font-extrabold">
+                                {cnt} ({pct}%)
+                              </span>
+                            </div>
+                            <div className="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
+                              <div className="h-full bg-[#8B6FC9] rounded-full" style={{ width: `${pct}%` }} />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <div className="text-[10px] text-white/50">Усього голосів: {data.polls[0].total_votes}</div>
+                  </div>
+                )}
               </div>
             )}
 

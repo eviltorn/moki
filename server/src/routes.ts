@@ -1404,12 +1404,33 @@ export function createApiRoutes(): Hono<Env> {
         .get() as { c: number }
     ).c;
 
+    const pollRows = db.prepare('SELECT * FROM polls ORDER BY id DESC LIMIT 10').all() as Record<string, unknown>[];
+    const polls = pollRows.map((p) => {
+      const pid = Number(p.id);
+      const opts: string[] = JSON.parse(String(p.options || '[]'));
+      const voteRows = db
+        .prepare('SELECT option_index, COUNT(*) as c FROM poll_votes WHERE poll_id = ? GROUP BY option_index')
+        .all(pid) as { option_index: number; c: number }[];
+      const counts = opts.map((_, idx) => voteRows.find((v) => Number(v.option_index) === idx)?.c ?? 0);
+      const total = counts.reduce((s, n) => s + n, 0);
+      return {
+        id: pid,
+        question: String(p.question ?? ''),
+        options: opts,
+        counts,
+        total_votes: total,
+        is_active: Boolean(p.is_active),
+        created_at: String(p.created_at ?? ''),
+      };
+    });
+
     return c.json({
       pending_applications: enrichApps(pendingRows, c.get('user').id),
       reports,
       users: usersRows.map((r) => ({ ...mapUser(r), apps_count: Number(r.apps_count ?? 0) })),
       logs,
       feedback,
+      polls,
       analytics: {
         total_users: totalUsers,
         users_with_apps: usersWithApps,
@@ -1839,6 +1860,88 @@ export function createApiRoutes(): Hono<Env> {
     ).c;
 
     return c.json({ is_voted: !existing, votes_count: votesCount });
+  });
+
+  // --- Community Polls (shown inside Swipe Carousel) ---
+  api.get('/polls/active', (c) => {
+    const me = c.get('user');
+    const pollRow = db
+      .prepare('SELECT * FROM polls WHERE is_active = 1 ORDER BY id DESC LIMIT 1')
+      .get() as Record<string, unknown> | undefined;
+    if (!pollRow) return c.json({ poll: null });
+
+    const pid = Number(pollRow.id);
+    const opts: string[] = JSON.parse(String(pollRow.options || '[]'));
+    const myVote = db
+      .prepare('SELECT option_index FROM poll_votes WHERE poll_id = ? AND user_id = ?')
+      .get(pid, me.id) as { option_index: number } | undefined;
+
+    const voteRows = db
+      .prepare('SELECT option_index, COUNT(*) as c FROM poll_votes WHERE poll_id = ? GROUP BY option_index')
+      .all(pid) as { option_index: number; c: number }[];
+    const counts = opts.map((_, idx) => voteRows.find((v) => Number(v.option_index) === idx)?.c ?? 0);
+    const total = counts.reduce((s, n) => s + n, 0);
+
+    return c.json({
+      poll: {
+        id: pid,
+        question: String(pollRow.question ?? ''),
+        options: opts,
+        counts,
+        total_votes: total,
+        my_vote: myVote ? Number(myVote.option_index) : null,
+      },
+    });
+  });
+
+  api.post('/polls/:id/vote', async (c) => {
+    const me = c.get('user');
+    const pid = Number(c.req.param('id'));
+    const body = await c.req.json();
+    const optionIndex = Number(body.option_index);
+
+    const pollRow = db.prepare('SELECT * FROM polls WHERE id = ? AND is_active = 1').get(pid) as
+      | Record<string, unknown>
+      | undefined;
+    if (!pollRow) return c.json({ error: 'Опитування не знайдено або вже завершене' }, 404);
+
+    const opts: string[] = JSON.parse(String(pollRow.options || '[]'));
+    if (!Number.isInteger(optionIndex) || optionIndex < 0 || optionIndex >= opts.length) {
+      return c.json({ error: 'Некоректний варіант відповіді' }, 400);
+    }
+
+    db.prepare(
+      `INSERT INTO poll_votes (poll_id, user_id, option_index) VALUES (?, ?, ?)
+       ON CONFLICT(poll_id, user_id) DO UPDATE SET option_index = excluded.option_index`
+    ).run(pid, me.id, optionIndex);
+
+    const voteRows = db
+      .prepare('SELECT option_index, COUNT(*) as c FROM poll_votes WHERE poll_id = ? GROUP BY option_index')
+      .all(pid) as { option_index: number; c: number }[];
+    const counts = opts.map((_, idx) => voteRows.find((v) => Number(v.option_index) === idx)?.c ?? 0);
+    const total = counts.reduce((s, n) => s + n, 0);
+
+    return c.json({
+      poll: {
+        id: pid,
+        question: String(pollRow.question ?? ''),
+        options: opts,
+        counts,
+        total_votes: total,
+        my_vote: optionIndex,
+      },
+    });
+  });
+
+  api.post('/admin/polls/:id/toggle', (c) => {
+    const admin = c.get('user');
+    const pid = Number(c.req.param('id'));
+    const row = db.prepare('SELECT * FROM polls WHERE id = ?').get(pid) as Record<string, unknown> | undefined;
+    if (!row) return c.json({ error: 'Опитування не знайдено' }, 404);
+    const nextActive = row.is_active ? 0 : 1;
+    db.prepare('UPDATE polls SET is_active = ? WHERE id = ?').run(nextActive, pid);
+    addModerationLog(admin.id, admin.display_name, nextActive ? 'Активував опитування' : 'Закрив опитування', `#${pid}`);
+    return c.json({ is_active: Boolean(nextActive) });
   });
 
   return api;

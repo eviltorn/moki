@@ -262,4 +262,14 @@ export const api = {
     }),
   togglePatronUser: (id: number) =>
     request<{ is_patron: boolean }>(`/admin/users/${id}/toggle-patron`, { method: 'POST' }),
+
+  // Community Polls
+  getActivePoll: () => request<{ poll: import('./types').CommunityPoll | null }>('/polls/active'),
+  votePoll: (id: number, option_index: number) =>
+    request<{ poll: import('./types').CommunityPoll }>(`/polls/${id}/vote`, {
+      method: 'POST',
+      body: JSON.stringify({ option_index }),
+    }),
+  toggleAdminPoll: (id: number) =>
+    request<{ is_active: boolean }>(`/admin/polls/${id}/toggle`, { method: 'POST' }),
 };

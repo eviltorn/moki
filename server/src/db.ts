@@ -163,6 +163,23 @@ db.exec(`
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     UNIQUE(entry_id, user_id)
   );
+
+  CREATE TABLE IF NOT EXISTS polls (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    question TEXT NOT NULL,
+    options TEXT NOT NULL DEFAULT '[]',
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS poll_votes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    poll_id INTEGER NOT NULL REFERENCES polls(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    option_index INTEGER NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE(poll_id, user_id)
+  );
 `);
 
 // Safe incremental migrations for existing databases
@@ -462,6 +479,14 @@ export function seedDatabase(): void {
   const existingPremod = db.prepare("SELECT key FROM settings WHERE key = 'premoderation'").get();
   if (!existingPremod) {
     setSetting('premoderation', 'false');
+  }
+
+  const pollsCount = (db.prepare('SELECT COUNT(*) as c FROM polls').get() as { c: number }).c;
+  if (pollsCount === 0) {
+    db.prepare('INSERT INTO polls (question, options, is_active) VALUES (?, ?, 1)').run(
+      'Додати окремий розділ для пошуку замовлень та замовників (поза основною каруселлю)?',
+      JSON.stringify(['Так, це корисно', 'Ні, залишити лише знайомства', 'Утримаюсь'])
+    );
   }
 
   const devMode = (process.env.DEV_MODE ?? 'true').toLowerCase() === 'true';

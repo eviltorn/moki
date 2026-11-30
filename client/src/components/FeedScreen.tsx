@@ -7,8 +7,10 @@ import {
   type PanInfo,
 } from 'framer-motion';
 import {
+  BarChart3,
   Bookmark,
   Bot,
+  Check,
   ChevronLeft,
   ChevronRight,
   Eye,
@@ -22,13 +24,17 @@ import {
 } from 'lucide-react';
 import { CATEGORY_META, GENDER_OPTIONS } from '../constants';
 import { haptic } from '../telegram';
-import type { Application, User } from '../types';
+import type { Application, CommunityPoll, User } from '../types';
 import { ChallengesPanel } from './ChallengesPanel';
 
 interface Props {
   user: User;
   applications: Application[];
   activeFiltersCount: number;
+  activePoll?: CommunityPoll | null;
+  showPollCard?: boolean;
+  onVotePoll?: (optionIndex: number) => Promise<void>;
+  onDismissPoll?: () => void;
   onOpenFilters: () => void;
   onOpenProfile: (app: Application) => void;
   onOpenUserProfile: (userId: number) => void;
@@ -46,6 +52,10 @@ export function FeedScreen({
   user,
   applications,
   activeFiltersCount,
+  activePoll,
+  showPollCard = false,
+  onVotePoll,
+  onDismissPoll,
   onOpenFilters,
   onOpenProfile,
   onOpenUserProfile,
@@ -158,9 +168,91 @@ export function FeedScreen({
             <div className="absolute inset-0 max-h-[540px] my-auto bg-white/60 rounded-[26px] border border-[#E8DFD3] scale-[0.95] translate-y-2.5 pointer-events-none" />
           )}
 
-          {/* Active Top Swipeable Leaf Card */}
+          {/* Active Top Swipeable Leaf Card or Community Poll Card */}
           <AnimatePresence initial={false} custom={flyDirection}>
-            {current ? (
+            {showPollCard && activePoll ? (
+              <motion.div
+                key={`poll-${activePoll.id}`}
+                initial={{ opacity: 0, scale: 0.94, y: 12 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.94, y: -12 }}
+                className="w-full max-h-[540px] bg-white rounded-[26px] border-2 border-[#6C53A8]/45 shadow-[0_14px_34px_rgba(43,36,58,0.14)] p-5 flex flex-col justify-between gap-4 z-10"
+              >
+                <div className="space-y-2.5">
+                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#EDE6F7] text-[#5B4196] text-[11px] font-extrabold tracking-wide">
+                    <BarChart3 className="w-3.5 h-3.5" />
+                    ОПИТУВАННЯ СПІЛЬНОТИ
+                  </div>
+                  <h3 className="text-base font-extrabold text-[#2B243A] leading-snug">
+                    {activePoll.question}
+                  </h3>
+                  <p className="text-xs text-[#6F6680]">
+                    Твій голос допоможе вирішити, куди розвивати MOKI далі.
+                  </p>
+                </div>
+
+                <div className="space-y-2">
+                  {activePoll.options.map((opt, idx) => {
+                    const voted = activePoll.my_vote !== null;
+                    const isMine = activePoll.my_vote === idx;
+                    const count = activePoll.counts[idx] ?? 0;
+                    const pct =
+                      activePoll.total_votes > 0 ? Math.round((count / activePoll.total_votes) * 100) : 0;
+
+                    return (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => {
+                          haptic('light');
+                          onVotePoll?.(idx);
+                        }}
+                        className={`relative w-full text-left rounded-2xl p-3 border overflow-hidden transition cursor-pointer ${
+                          isMine
+                            ? 'border-[#6C53A8] bg-[#F3ECFC]'
+                            : 'border-[#E4DAD0] bg-[#FBF7F2] hover:border-[#6C53A8]/60'
+                        }`}
+                      >
+                        {voted && (
+                          <div
+                            className={`absolute inset-y-0 left-0 transition-all duration-500 ${
+                              isMine ? 'bg-[#6C53A8]/20' : 'bg-[#6C53A8]/10'
+                            }`}
+                            style={{ width: `${pct}%` }}
+                          />
+                        )}
+                        <div className="relative flex items-center justify-between gap-2 text-xs font-extrabold text-[#2B243A]">
+                          <span className="flex items-center gap-1.5">
+                            {isMine && <Check className="w-3.5 h-3.5 text-[#6C53A8] shrink-0" />}
+                            {opt}
+                          </span>
+                          {voted && <span className="text-[#5B4196] shrink-0">{pct}%</span>}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex items-center justify-between pt-1">
+                  <span className="text-[11px] font-bold text-[#6F6680]">
+                    {activePoll.my_vote !== null
+                      ? `Усього голосів: ${activePoll.total_votes}`
+                      : 'Обери варіант відповіді'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onDismissPoll?.()}
+                    className={`px-4 py-2 rounded-full text-xs font-extrabold transition cursor-pointer ${
+                      activePoll.my_vote !== null
+                        ? 'bg-[#6C53A8] text-white shadow-sm'
+                        : 'text-[#8C829E] hover:text-[#2B243A]'
+                    }`}
+                  >
+                    {activePoll.my_vote !== null ? 'Продовжити →' : 'Пропустити'}
+                  </button>
+                </div>
+              </motion.div>
+            ) : current ? (
               <SwipeableLeafCard
                 key={current.id}
                 application={current}
