@@ -1768,6 +1768,44 @@ export function createApiRoutes(): Hono<Env> {
     return c.json({ is_patron: Boolean(nextVal) });
   });
 
+  api.post('/admin/users/:id/toggle-award', async (c) => {
+    const admin = c.get('user');
+    if (admin.role !== 'owner') {
+      return c.json({ error: 'Лише головний адмін може видавати спеціальні ачівки' }, 403);
+    }
+    const id = Number(c.req.param('id'));
+    const body = await c.req.json();
+    const award = String(body.award ?? '');
+    const map: Record<string, { col: string; label: string }> = {
+      patron: { col: 'is_patron', label: 'Меценат' },
+      bug_hunter: { col: 'is_bug_hunter', label: 'Багхантер' },
+      idea_maker: { col: 'is_idea_maker', label: 'Ідейник' },
+    };
+    const meta = map[award];
+    if (!meta) return c.json({ error: 'Невідома нагорода' }, 400);
+
+    const target = getUserById(id);
+    if (!target) return c.json({ error: 'Користувача не знайдено' }, 404);
+
+    const currentVal = Boolean((target as unknown as Record<string, unknown>)[meta.col]);
+    const nextVal = currentVal ? 0 : 1;
+    db.prepare(`UPDATE users SET ${meta.col} = ? WHERE id = ?`).run(nextVal, id);
+    addModerationLog(
+      admin.id,
+      admin.display_name,
+      nextVal ? `Видано ачівку ${meta.label}` : `Знято ачівку ${meta.label}`,
+      target.display_name
+    );
+    if (nextVal === 1 && target.notifications_enabled) {
+      await notifyUser(
+        target.telegram_id,
+        `🏅 <b>Вітаємо! Ви отримали особливу ачівку "${meta.label}" у MOKI!</b>\nЇї вже можна переглянути в розділі Ачівки та закріпити бейджем у профілі.`,
+        process.env.WEBAPP_URL
+      );
+    }
+    return c.json({ awarded: Boolean(nextVal) });
+  });
+
   // --- Achievements & Pinned Badges ---
   api.get('/achievements', (c) => {
     const user = c.get('user');

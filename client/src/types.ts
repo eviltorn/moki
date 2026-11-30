@@ -29,6 +29,8 @@ export interface User {
   visit_streak?: number;
   max_streak?: number;
   is_patron?: boolean;
+  is_bug_hunter?: boolean;
+  is_idea_maker?: boolean;
   pinned_badges?: string[];
   created_at: string;
 }

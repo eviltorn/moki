@@ -744,9 +744,9 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onToggleFavorite, 
                       </div>
 
                       {u.role !== 'owner' && (
-                        <div className="flex gap-1.5">
-                          {currentUser.role === 'owner' && (
-                            <>
+                        <div className="space-y-1.5">
+                          <div className="flex gap-1.5">
+                            {currentUser.role === 'owner' && (
                               <button
                                 onClick={() => handleToggleModerator(u)}
                                 className={`flex-1 py-1.5 rounded-xl text-[11px] font-extrabold cursor-pointer ${
@@ -757,32 +757,65 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onToggleFavorite, 
                               >
                                 {u.role === 'moderator' ? 'Зняти модера' : '+ Модер'}
                               </button>
+                            )}
+
+                            {(currentUser.role === 'owner' || u.role === 'user') && (
+                              <button
+                                onClick={() => handleToggleBan(u.id)}
+                                className={`px-3 py-1.5 rounded-xl text-[11px] font-extrabold cursor-pointer ${
+                                  u.is_banned ? 'bg-emerald-600 text-white' : 'bg-[#E47982]/25 text-[#F6A5AC]'
+                                }`}
+                              >
+                                {u.is_banned ? 'Розбан' : 'Бан'}
+                              </button>
+                            )}
+                          </div>
+
+                          {currentUser.role === 'owner' && (
+                            <div className="grid grid-cols-3 gap-1.5">
                               <button
                                 onClick={async () => {
-                                  await api.togglePatronUser(u.id);
+                                  await api.toggleUserAward(u.id, 'patron');
                                   load();
                                 }}
-                                className={`px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold cursor-pointer ${
+                                className={`py-1.5 rounded-xl text-[10px] font-extrabold cursor-pointer ${
                                   u.is_patron
                                     ? 'bg-amber-400/25 text-amber-200 border border-amber-400/40'
                                     : 'bg-white/10 text-white/75 hover:bg-white/15'
                                 }`}
-                                title="Видати/зняти ачівку Меценат"
+                                title="Ачівка Меценат"
                               >
-                                💖 {u.is_patron ? 'Меценат ✓' : 'Меценат'}
+                                💖 Меценат{u.is_patron ? ' ✓' : ''}
                               </button>
-                            </>
-                          )}
-
-                          {(currentUser.role === 'owner' || u.role === 'user') && (
-                            <button
-                              onClick={() => handleToggleBan(u.id)}
-                              className={`px-3 py-1.5 rounded-xl text-[11px] font-extrabold cursor-pointer ${
-                                u.is_banned ? 'bg-emerald-600 text-white' : 'bg-[#E47982]/25 text-[#F6A5AC]'
-                              }`}
-                            >
-                              {u.is_banned ? 'Розбан' : 'Бан'}
-                            </button>
+                              <button
+                                onClick={async () => {
+                                  await api.toggleUserAward(u.id, 'bug_hunter');
+                                  load();
+                                }}
+                                className={`py-1.5 rounded-xl text-[10px] font-extrabold cursor-pointer ${
+                                  u.is_bug_hunter
+                                    ? 'bg-emerald-500/25 text-emerald-200 border border-emerald-400/40'
+                                    : 'bg-white/10 text-white/75 hover:bg-white/15'
+                                }`}
+                                title="Ачівка Багхантер (за знайдені баги)"
+                              >
+                                🪲 Баг{u.is_bug_hunter ? ' ✓' : ''}
+                              </button>
+                              <button
+                                onClick={async () => {
+                                  await api.toggleUserAward(u.id, 'idea_maker');
+                                  load();
+                                }}
+                                className={`py-1.5 rounded-xl text-[10px] font-extrabold cursor-pointer ${
+                                  u.is_idea_maker
+                                    ? 'bg-[#8B6FC9]/40 text-[#EDE6F7] border border-[#D7BFE8]/50'
+                                    : 'bg-white/10 text-white/75 hover:bg-white/15'
+                                }`}
+                                title="Ачівка Ідейник (за гарні ідеї)"
+                              >
+                                🤖 Ідея{u.is_idea_maker ? ' ✓' : ''}
+                              </button>
+                            </div>
                           )}
                         </div>
                       )}

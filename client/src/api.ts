@@ -274,6 +274,11 @@ export const api = {
     }),
   togglePatronUser: (id: number) =>
     request<{ is_patron: boolean }>(`/admin/users/${id}/toggle-patron`, { method: 'POST' }),
+  toggleUserAward: (id: number, award: 'patron' | 'bug_hunter' | 'idea_maker') =>
+    request<{ awarded: boolean }>(`/admin/users/${id}/toggle-award`, {
+      method: 'POST',
+      body: JSON.stringify({ award }),
+    }),
 
   // Community Polls
   getActivePoll: () => request<{ poll: import('./types').CommunityPoll | null }>('/polls/active'),

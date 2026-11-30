@@ -198,6 +198,8 @@ ensureColumn('users', 'last_visit_date', "TEXT NOT NULL DEFAULT ''");
 ensureColumn('users', 'visit_streak', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('users', 'max_streak', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('users', 'is_patron', 'INTEGER NOT NULL DEFAULT 0');
+ensureColumn('users', 'is_bug_hunter', 'INTEGER NOT NULL DEFAULT 0');
+ensureColumn('users', 'is_idea_maker', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('users', 'was_reincarnated', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('users', 'read_news', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('users', 'read_rules', 'INTEGER NOT NULL DEFAULT 0');
@@ -257,6 +259,8 @@ export function mapUser(row: Record<string, unknown>): User {
     visit_streak: Number(row.visit_streak ?? 0),
     max_streak: Number(row.max_streak ?? 0),
     is_patron: Boolean(row.is_patron),
+    is_bug_hunter: Boolean(row.is_bug_hunter),
+    is_idea_maker: Boolean(row.is_idea_maker),
     was_reincarnated: Boolean(row.was_reincarnated),
     read_news: Boolean(row.read_news),
     read_rules: Boolean(row.read_rules),
