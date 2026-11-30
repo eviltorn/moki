@@ -139,15 +139,22 @@ export function AdminPanelScreen({ currentUser, onClose }: Props) {
                     </div>
                   </div>
                 </div>
-                <div className="rounded-2xl bg-[#342C47] px-3 py-2.5 border border-white/10 flex items-center justify-between text-[11px]">
-                  <span className="text-white/75">
-                    💬 Живих діалогів:{' '}
-                    <strong className="text-emerald-300">{data.analytics.two_way_chats ?? 0}</strong>{' '}
-                    <span className="text-white/50">(з {data.analytics.active_chats ?? 0} чатів)</span>
-                  </span>
-                  <span className="text-[#D7BFE8] font-bold">
-                    ✈️ Дали TG: {data.analytics.tg_shared_chats ?? 0}
-                  </span>
+                <div className="rounded-2xl bg-[#342C47] px-3 py-2.5 border border-white/10 space-y-1 text-[11px]">
+                  <div className="flex items-center justify-between">
+                    <span className="text-white/75">
+                      💬 Живі діалоги (6+ пов.):{' '}
+                      <strong className="text-emerald-300">{data.analytics.two_way_chats ?? 0}</strong>
+                    </span>
+                    <span className="text-[#F3B76B] font-bold">
+                      🔥 15+ пов.: {data.analytics.long_chats ?? 0}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-[10px] text-white/60">
+                    <span>Чатів із повідомленнями: {data.analytics.active_chats ?? 0}</span>
+                    <span className="text-[#D7BFE8] font-bold">
+                      ✈️ Дали TG: {data.analytics.tg_shared_chats ?? 0}
+                    </span>
+                  </div>
                 </div>
               </div>
             )}

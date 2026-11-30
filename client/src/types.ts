@@ -178,6 +178,7 @@ export interface AdminOverview {
     total_messages: number;
     active_chats?: number;
     two_way_chats?: number;
+    long_chats?: number;
     tg_shared_chats?: number;
   };
   rules: string;

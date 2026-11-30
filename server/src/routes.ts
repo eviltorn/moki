@@ -1364,7 +1364,20 @@ export function createApiRoutes(): Hono<Env> {
       db
         .prepare(
           `SELECT COUNT(*) as c FROM (
-             SELECT response_id FROM chat_messages GROUP BY response_id HAVING COUNT(DISTINCT sender_id) >= 2
+             SELECT response_id FROM chat_messages
+             GROUP BY response_id
+             HAVING COUNT(DISTINCT sender_id) >= 2 AND COUNT(*) >= 6
+           )`
+        )
+        .get() as { c: number }
+    ).c;
+    const longChats = (
+      db
+        .prepare(
+          `SELECT COUNT(*) as c FROM (
+             SELECT response_id FROM chat_messages
+             GROUP BY response_id
+             HAVING COUNT(DISTINCT sender_id) >= 2 AND COUNT(*) >= 15
            )`
         )
         .get() as { c: number }
@@ -1394,6 +1407,7 @@ export function createApiRoutes(): Hono<Env> {
         total_messages: totalMessages,
         active_chats: activeChats,
         two_way_chats: twoWayChats,
+        long_chats: longChats,
         tg_shared_chats: tgSharedChats,
       },
       rules: getSetting('rules', ''),
