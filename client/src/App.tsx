@@ -21,6 +21,7 @@ import { ChatModal } from './components/ChatModal';
 import { GroupChatModal } from './components/GroupChatModal';
 import { QuickAppWizardModal } from './components/QuickAppWizardModal';
 import { GhostPonyOverlay } from './components/GhostPonyOverlay';
+import { invalidateResumesCache } from './components/ResumePanel';
 
 type Tab = 'feed' | 'search' | 'create' | 'responses' | 'profile';
 
@@ -531,6 +532,7 @@ export function App() {
                   onCreated={(sentToMod) => {
                     const wasResume = initialCreateCategory === 'resume';
                     hapticSuccess();
+                    invalidateResumesCache();
                     setInitialCreateCategory(null);
                     showToast(sentToMod ? '⏳ Надіслано на премодерацію' : '🎨 Заявку опубліковано!');
                     if (wasResume) {
@@ -550,6 +552,18 @@ export function App() {
                   outgoing={responses.outgoing}
                   groups={groups}
                   isAdmin={me.user.is_admin}
+                  canAccessGroups={
+                    me.user.is_admin ||
+                    (me.user.age !== null &&
+                      me.user.age >= 12 &&
+                      me.user.bio.trim().length >= 3 &&
+                      myApps.length > 0)
+                  }
+                  onGoProfile={() => setTab('profile')}
+                  onGoCreateApp={() => {
+                    setInitialCreateCategory(null);
+                    setTab('create');
+                  }}
                   onDecision={handleDecision}
                   onOpenUserProfile={handleOpenUserProfile}
                   onOpenChat={(resp) => {
@@ -742,6 +756,7 @@ export function App() {
                     onCancel={() => setEditingApp(null)}
                     onCreated={() => {
                       hapticSuccess();
+                      invalidateResumesCache();
                       setEditingApp(null);
                       showToast('✨ Заявку оновлено!');
                       refreshAll();

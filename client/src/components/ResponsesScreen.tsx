@@ -1,5 +1,5 @@
 ﻿import { useState } from 'react';
-import { Briefcase, Check, MessageCircle, Plus, Shield, Star, User as UserIcon, Users, X } from 'lucide-react';
+import { Briefcase, Check, Lock, MessageCircle, Plus, Shield, Star, User as UserIcon, Users, X } from 'lucide-react';
 import type { AppResponse, GroupChat } from '../types';
 
 interface Props {
@@ -7,6 +7,9 @@ interface Props {
   outgoing: AppResponse[];
   groups: GroupChat[];
   isAdmin: boolean;
+  canAccessGroups: boolean;
+  onGoProfile: () => void;
+  onGoCreateApp: () => void;
   onDecision: (id: number, status: 'accepted' | 'rejected') => void;
   onOpenUserProfile: (userId: number) => void;
   onOpenChat: (resp: AppResponse) => void;
@@ -36,6 +39,9 @@ export function ResponsesScreen({
   outgoing,
   groups,
   isAdmin,
+  canAccessGroups,
+  onGoProfile,
+  onGoCreateApp,
   onDecision,
   onOpenUserProfile,
   onOpenChat,
@@ -307,6 +313,33 @@ export function ResponsesScreen({
             })
           )
         ) : tab === 'groups' ? (
+          !canAccessGroups ? (
+            <div className="bg-white rounded-3xl p-6 border border-[#EAE1D7] text-center space-y-3 mt-2">
+              <div className="w-12 h-12 rounded-2xl bg-[#EDE6F7] text-[#6C53A8] flex items-center justify-center mx-auto">
+                <Lock className="w-6 h-6" />
+              </div>
+              <h3 className="text-sm font-extrabold text-[#2B243A]">Групові чати закриті для гостей</h3>
+              <p className="text-xs text-[#6F6680] leading-relaxed">
+                Щоб читати та спілкуватися в групових чатах MOKI, заповніть профіль (вік та "Про себе") і створіть хоча б одну анкету.
+              </p>
+              <div className="grid grid-cols-2 gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={onGoProfile}
+                  className="py-2.5 rounded-2xl bg-[#EDE6F7] text-[#4E3B7D] text-xs font-extrabold cursor-pointer"
+                >
+                  Мій профіль
+                </button>
+                <button
+                  type="button"
+                  onClick={onGoCreateApp}
+                  className="py-2.5 rounded-2xl bg-[#6C53A8] text-white text-xs font-extrabold cursor-pointer"
+                >
+                  + Анкета
+                </button>
+              </div>
+            </div>
+          ) : (
           <div className="space-y-2.5">
             {isAdmin && (
               <div>
@@ -411,6 +444,7 @@ export function ResponsesScreen({
               ))
             )}
           </div>
+          )
         ) : (tab === 'incoming' ? pendingIncoming : pendingOutgoing).length === 0 ? (
           <div className="text-center py-12 px-6 text-sm text-[#6F6680]">
             {tab === 'incoming'

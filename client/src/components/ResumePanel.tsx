@@ -7,6 +7,10 @@ import type { Application } from '../types';
 // In-memory cache so switching tabs to Resume is instant (0ms) without lag or flash
 let cachedResumes: Application[] | null = null;
 
+export function invalidateResumesCache(): void {
+  cachedResumes = null;
+}
+
 interface Props {
   currentUserId: number;
   onOpenResume: (app: Application) => void;
@@ -118,6 +122,11 @@ export function ResumePanel({ currentUserId, onOpenResume, onOpenWorkChat, onCre
                 onClick={() => onOpenResume(app)}
                 className="bg-white rounded-3xl border border-[#EAE1D7] overflow-hidden shadow-[0_4px_14px_rgba(43,36,58,0.05)] hover:border-[#1D7A4F]/60 transition cursor-pointer"
               >
+                {app.status === 'pending' && (
+                  <div className="px-3.5 py-1.5 bg-amber-500/20 text-amber-700 text-[11px] font-extrabold text-center border-b border-amber-500/30">
+                    ⏳ На премодерації (поки видно лише вам)
+                  </div>
+                )}
                 {/* Artwork strip strictly clipped to h-36 */}
                 {app.artworks.length > 0 && (
                   <div

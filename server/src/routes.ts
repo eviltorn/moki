@@ -557,7 +557,7 @@ export function createApiRoutes(): Hono<Env> {
       .prepare(
         `SELECT a.* FROM applications a
          JOIN users u ON u.id = a.user_id
-         WHERE a.status = 'active'
+         WHERE (a.status = 'active' OR (a.status = 'pending' AND a.user_id = ?))
            AND a.category = 'resume'
            AND u.is_banned = 0
            AND a.user_id NOT IN (SELECT blocked_user_id FROM user_blocks WHERE user_id = ?)
@@ -566,12 +566,12 @@ export function createApiRoutes(): Hono<Env> {
            a.id DESC
          LIMIT 100`
       )
-      .all(user.id) as Record<string, unknown>[];
+      .all(user.id, user.id) as Record<string, unknown>[];
 
     let apps = enrichApps(rows, user.id);
 
     if (!user.show_nsfw) {
-      apps = apps.filter((a) => a.age_rating !== '18+');
+      apps = apps.filter((a) => a.age_rating !== '18+' || a.user_id === user.id);
     }
     if (openOnly) {
       apps = apps.filter((a) => (a.availability ?? 'open') === 'open');
@@ -1685,8 +1685,24 @@ export function createApiRoutes(): Hono<Env> {
     return c.json({ ok: true });
   });
 
+  function checkGroupChatAccess(u: User): string | null {
+    if (u.is_admin) return null;
+    const profileFilled = u.age !== null && u.age >= 12 && u.bio.trim().length >= 3;
+    const appsCount = (
+      db
+        .prepare("SELECT COUNT(*) as c FROM applications WHERE user_id = ? AND status IN ('active', 'pending')")
+        .get(u.id) as { c: number }
+    ).c;
+    if (!profileFilled || appsCount === 0) {
+      return 'Щоб читати та писати в групових чатах, заповніть профіль (вік та "Про себе") і створіть хоча б одну анкету.';
+    }
+    return null;
+  }
+
   api.post('/groups/:id/join', (c) => {
     const me = c.get('user');
+    const accessErr = checkGroupChatAccess(me);
+    if (accessErr) return c.json({ error: accessErr }, 403);
     const gid = Number(c.req.param('id'));
     const g = db.prepare('SELECT id, is_closed FROM group_chats WHERE id = ?').get(gid) as
       | { id: number; is_closed: number }
@@ -1705,6 +1721,8 @@ export function createApiRoutes(): Hono<Env> {
 
   api.get('/groups/:id/messages', (c) => {
     const me = c.get('user');
+    const accessErr = checkGroupChatAccess(me);
+    if (accessErr) return c.json({ error: accessErr }, 403);
     const gid = Number(c.req.param('id'));
     const g = db.prepare('SELECT * FROM group_chats WHERE id = ? AND is_closed = 0').get(gid) as
       | Record<string, unknown>
@@ -1843,6 +1861,8 @@ export function createApiRoutes(): Hono<Env> {
 
   api.post('/groups/:id/messages', async (c) => {
     const me = c.get('user');
+    const accessErr = checkGroupChatAccess(me);
+    if (accessErr) return c.json({ error: accessErr }, 403);
     const gid = Number(c.req.param('id'));
     const body = await c.req.json();
     const text = String(body.text ?? '').trim().slice(0, 600);
