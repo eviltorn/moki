@@ -73,7 +73,11 @@ export function ProfileDetailModal({
       .getUserAchievements(application.user_id)
       .then((res) => {
         if (cancelled) return;
-        setAuthorBadges(res.pinned.length > 0 ? res.pinned.slice(0, 5) : res.unlocked.slice(0, 3));
+        if (res.intentionally_empty) {
+          setAuthorBadges([]);
+        } else {
+          setAuthorBadges(res.pinned.length > 0 ? res.pinned.slice(0, 5) : res.unlocked.slice(0, 3));
+        }
       })
       .catch(() => {});
     return () => {
@@ -193,7 +197,23 @@ export function ProfileDetailModal({
                         <button
                           key={b.id}
                           type="button"
-                          onClick={() => setActiveBadgeId(isActive ? null : b.id)}
+                          onClick={() => {
+                            setActiveBadgeId(isActive ? null : b.id);
+                            if (b.id === 'virus' && !isOwn) {
+                              api
+                                .infectVirus(application.user_id)
+                                .then((res) => {
+                                  if (res.infected) {
+                                    window.dispatchEvent(
+                                      new CustomEvent('moki:achievement-unlocked', {
+                                        detail: { text: '🦠 Ти підхопив "Вірус"! Секретну ачівку відкрито' },
+                                      })
+                                    );
+                                  }
+                                })
+                                .catch(() => {});
+                            }
+                          }}
                           title={b.title}
                           className={`w-8 h-8 rounded-full bg-transparent flex items-center justify-center transition cursor-pointer ${
                             isActive ? 'scale-115 drop-shadow-md' : 'hover:scale-110'

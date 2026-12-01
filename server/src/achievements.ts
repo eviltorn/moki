@@ -14,11 +14,12 @@ export function computeUserAchievements(user: User): AchievementItem[] {
 
   // 2. Applications & artworks count
   const allAppRows = db
-    .prepare('SELECT artworks, status FROM applications WHERE user_id = ?')
-    .all(user.id) as { artworks?: string; status?: string }[];
+    .prepare('SELECT artworks, status, category FROM applications WHERE user_id = ?')
+    .all(user.id) as { artworks?: string; status?: string; category?: string }[];
   const totalAppsCreated = allAppRows.length;
   const activeOrPendingApps = allAppRows.filter((r) => r.status !== 'archived');
   const appsCount = activeOrPendingApps.length;
+  const activeResumesCount = allAppRows.filter((r) => r.category === 'resume' && r.status === 'active').length;
   let maxArtworksInApp = 0;
   for (const r of allAppRows) {
     try {
@@ -45,6 +46,16 @@ export function computeUserAchievements(user: User): AchievementItem[] {
   ).c;
   const friendsCount = (
     db.prepare('SELECT COUNT(*) as c FROM user_friends WHERE user_id = ?').get(user.id) as { c: number }
+  ).c;
+  const groupMessagesSent = (
+    db.prepare('SELECT COUNT(*) as c FROM group_chat_messages WHERE sender_id = ?').get(user.id) as { c: number }
+  ).c;
+  const tgSharesCount = (
+    db
+      .prepare(
+        'SELECT COUNT(*) as c FROM responses WHERE (from_user_id = ? AND from_shared_tg = 1) OR (to_user_id = ? AND to_shared_tg = 1)'
+      )
+      .get(user.id, user.id) as { c: number }
   ).c;
 
   // 4. Art challenges (entries, votes, top-3 finished wins)
@@ -138,6 +149,16 @@ export function computeUserAchievements(user: User): AchievementItem[] {
       current: Math.min(5, totalAppsCreated),
       target: 5,
     },
+    {
+      id: 'profi',
+      title: 'Профі',
+      description: 'Створи своє перше активне резюме у розділі Резюме',
+      category: 'start',
+      icon: '/achieves/profi.svg',
+      badge_icon: '/badges/badge_profi.svg',
+      current: Math.min(1, activeResumesCount),
+      target: 1,
+    },
 
     // Streak ranks (gender-specific icons; female -> girl, male/nonbinary/unspecified -> boy)
     {
@@ -221,6 +242,26 @@ export function computeUserAchievements(user: User): AchievementItem[] {
       badge_icon: '/badges/badge_lider.svg',
       current: Math.min(3, friendsCount),
       target: 3,
+    },
+    {
+      id: 'flood_master',
+      title: 'Флуд-майстер',
+      description: 'Напиши 100 повідомлень у груповому чаті',
+      category: 'social',
+      icon: '/achieves/flood_master.svg',
+      badge_icon: '/badges/badge_flood_master.svg',
+      current: Math.min(100, groupMessagesSent),
+      target: 100,
+    },
+    {
+      id: 'spam_master',
+      title: 'Спам-майстер',
+      description: 'Поділися своїм Telegram у 10 різних чатах',
+      category: 'social',
+      icon: '/achieves/spam_master.svg',
+      badge_icon: '/badges/badge_spam_master.svg',
+      current: Math.min(10, tgSharesCount),
+      target: 10,
     },
 
     // Challenges
@@ -346,6 +387,81 @@ export function computeUserAchievements(user: User): AchievementItem[] {
       current: Math.min(9, user.ponies_caught ?? 0),
       target: 9,
     },
+    {
+      id: 'rainbow',
+      title: 'Райдуга',
+      description: 'Зміни активний бейдж у профілі 10 разів',
+      category: 'special',
+      icon: '/achieves/rainbow.svg',
+      badge_icon: '/badges/badge_rainbow.svg',
+      current: Math.min(10, user.badge_changes_count ?? 0),
+      target: 10,
+    },
+    {
+      id: 'indecisive',
+      title: 'Нерішучість',
+      description: '5 разів поспіль почни дію (меню, форму, створення анкети) і натисни "Скасувати"',
+      category: 'special',
+      icon: '/achieves/indecisive.svg',
+      badge_icon: '/badges/badge_indecisive.svg',
+      current: user.ach_indecisive ? 1 : 0,
+      target: 1,
+    },
+    {
+      id: 'witching_hour',
+      title: 'Час відьом',
+      description: 'Знаходься у застосунку в "годину відьом" рівно о 03:33',
+      category: 'special',
+      icon: '/achieves/witching_hour.svg',
+      badge_icon: '/badges/badge_witching_hour.svg',
+      current: user.ach_witching_hour ? 1 : 0,
+      target: 1,
+    },
+    {
+      id: 'disco',
+      title: 'Дискотека',
+      description: 'Перемкни світлу і темну тему 10 разів поспіль за 10 секунд',
+      category: 'special',
+      icon: '/achieves/disco.svg',
+      badge_icon: '/badges/badge_disco.svg',
+      current: user.ach_disco ? 1 : 0,
+      target: 1,
+    },
+    {
+      id: 'matrix',
+      title: 'Матриця',
+      description: 'Встигни натиснути на кнопку або іконку, що раптово почала глючити',
+      category: 'special',
+      icon: '/achieves/matrix.svg',
+      badge_icon: '/badges/badge_matrix.svg',
+      current: user.ach_matrix ? 1 : 0,
+      target: 1,
+    },
+    {
+      id: 'alchemist',
+      title: 'Алхімік',
+      description: 'Секретна комбінація: збери "Примарні поні", "Дискотека" та "Час відьом"',
+      category: 'special',
+      icon: '/achieves/alchemist.svg',
+      badge_icon: '/badges/badge_alchemist.svg',
+      current:
+        ((user.ponies_caught ?? 0) >= 9 ? 1 : 0) +
+        (user.ach_disco ? 1 : 0) +
+        (user.ach_witching_hour ? 1 : 0),
+      target: 3,
+      secret: true,
+    },
+    {
+      id: 'virus',
+      title: 'Вірус',
+      description: 'Зайди у профіль до людини, яка вже має цей бейдж, і натисни на нього',
+      category: 'special',
+      icon: '/achieves/virus.svg',
+      badge_icon: '/badges/badge_virus.svg',
+      current: user.ach_virus ? 1 : 0,
+      target: 1,
+      secret: true,
+    },
 
     // UI discovery / onboarding achievements (cannot be pinned as profile badges)
     {
@@ -394,6 +510,28 @@ export function computeUserAchievements(user: User): AchievementItem[] {
     },
   ];
 
+  // Compute how many other achievements are unlocked for "Gray Cardinal"
+  const otherUnlockedCount = items.filter((item) => item.current >= item.target).length;
+  let grayCardinalUnlocked = Boolean(user.ach_gray_cardinal);
+  if (!grayCardinalUnlocked && otherUnlockedCount >= 10 && pinnedSet.size === 0) {
+    grayCardinalUnlocked = true;
+    try {
+      db.prepare('UPDATE users SET ach_gray_cardinal = 1 WHERE id = ?').run(user.id);
+    } catch {
+      // Ignore
+    }
+  }
+  items.push({
+    id: 'gray_cardinal',
+    title: 'Сірий кардинал',
+    description: 'Збери 10+ ачівок, але залиш слоти для бейджів у профілі повністю порожніми',
+    category: 'special',
+    icon: '/achieves/gray_cardinal.svg',
+    badge_icon: '/badges/badge_gray_cardinal.svg',
+    current: grayCardinalUnlocked ? 10 : Math.min(9, otherUnlockedCount),
+    target: 10,
+  });
+
   return items.map((item) => {
     const unlocked = item.current >= item.target;
     const pinnable = item.pinnable !== false;
@@ -409,7 +547,11 @@ export function computeUserAchievements(user: User): AchievementItem[] {
 export function getUserDisplayBadges(user: User, max = 5): BadgePreview[] {
   const all = computeUserAchievements(user).filter((a) => a.unlocked && a.pinnable !== false);
   const pinned = all.filter((a) => a.pinned);
-  const chosen = (pinned.length > 0 ? pinned : all.slice(0, Math.min(3, max))).slice(0, max);
+  // If user intentionally edited badges and left slots empty, respect empty slots
+  const intentionallyEmpty = pinned.length === 0 && (user.badge_changes_count ?? 0) > 0;
+  const chosen = intentionallyEmpty
+    ? []
+    : (pinned.length > 0 ? pinned : all.slice(0, Math.min(3, max))).slice(0, max);
   return chosen.map((b) => ({
     id: b.id,
     title: b.title,

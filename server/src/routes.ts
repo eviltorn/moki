@@ -2722,13 +2722,26 @@ export function createApiRoutes(): Hono<Env> {
     const streakInfo = recordDailyVisit(user.id);
     user.visit_streak = streakInfo.visit_streak;
     user.max_streak = streakInfo.max_streak;
-    const achievements = computeUserAchievements(user);
+    const rawAchievements = computeUserAchievements(user);
+    const achievements = rawAchievements.map((a) => {
+      if (a.secret && !a.unlocked) {
+        return {
+          ...a,
+          title: 'Секретна ачівка',
+          description:
+            a.id === 'alchemist'
+              ? 'Секретна комбінація трьох дивних досягнень. Знайди її самостійно!'
+              : 'Секретне досягнення. Умова прихована!',
+        };
+      }
+      return a;
+    });
     return c.json({
       achievements,
       visit_streak: streakInfo.visit_streak,
       max_streak: streakInfo.max_streak,
-      unlocked_count: achievements.filter((a) => a.unlocked).length,
-      total_count: achievements.length,
+      unlocked_count: rawAchievements.filter((a) => a.unlocked).length,
+      total_count: rawAchievements.length,
     });
   });
 
@@ -2737,9 +2750,12 @@ export function createApiRoutes(): Hono<Env> {
     const target = getUserById(targetId);
     if (!target) return c.json({ error: 'Користувача не знайдено' }, 404);
     const all = computeUserAchievements(target);
+    const pinned = all.filter((a) => a.pinned);
+    const intentionally_empty = pinned.length === 0 && (target.badge_changes_count ?? 0) > 0;
     return c.json({
       unlocked: all.filter((a) => a.unlocked),
-      pinned: all.filter((a) => a.pinned),
+      pinned,
+      intentionally_empty,
     });
   });
 
@@ -2750,8 +2766,79 @@ export function createApiRoutes(): Hono<Env> {
     const all = computeUserAchievements(user);
     const unlockedIds = new Set(all.filter((a) => a.unlocked && a.pinnable !== false).map((a) => a.id));
     const valid = Array.from(new Set(raw.filter((id: string) => unlockedIds.has(id)))).slice(0, 5);
-    db.prepare('UPDATE users SET pinned_badges = ? WHERE id = ?').run(JSON.stringify(valid), user.id);
-    return c.json({ pinned_badges: valid });
+    const prevPinned = Array.isArray(user.pinned_badges) ? user.pinned_badges : [];
+    const changed = JSON.stringify(valid) !== JSON.stringify(prevPinned);
+    const prevCount = Number(user.badge_changes_count ?? 0);
+    const nextCount = changed ? prevCount + 1 : prevCount;
+
+    db.prepare('UPDATE users SET pinned_badges = ?, badge_changes_count = ? WHERE id = ?').run(
+      JSON.stringify(valid),
+      nextCount,
+      user.id
+    );
+
+    const rainbow_unlocked = changed && prevCount < 10 && nextCount >= 10;
+    let gray_cardinal_unlocked = false;
+    if (valid.length === 0 && !user.ach_gray_cardinal) {
+      const otherUnlocked = all.filter((a) => a.id !== 'gray_cardinal' && a.unlocked).length;
+      if (otherUnlocked >= 10) {
+        db.prepare('UPDATE users SET ach_gray_cardinal = 1 WHERE id = ?').run(user.id);
+        gray_cardinal_unlocked = true;
+      }
+    }
+
+    return c.json({
+      pinned_badges: valid,
+      badge_changes_count: nextCount,
+      rainbow_unlocked,
+      gray_cardinal_unlocked,
+    });
+  });
+
+  api.post('/achievements/trigger', async (c) => {
+    const user = c.get('user');
+    const body = await c.req.json().catch(() => ({}));
+    const id = String(body.id || '').trim();
+    const map: Record<string, { col: string; title: string; had: boolean }> = {
+      indecisive: { col: 'ach_indecisive', title: 'Нерішучість', had: Boolean(user.ach_indecisive) },
+      witching_hour: { col: 'ach_witching_hour', title: 'Час відьом', had: Boolean(user.ach_witching_hour) },
+      disco: { col: 'ach_disco', title: 'Дискотека', had: Boolean(user.ach_disco) },
+      matrix: { col: 'ach_matrix', title: 'Матриця', had: Boolean(user.ach_matrix) },
+    };
+    const meta = map[id];
+    if (!meta) return c.json({ error: 'Невідома ачівка' }, 400);
+
+    let newly_unlocked = false;
+    let alchemist_unlocked = false;
+    if (!meta.had) {
+      db.prepare(`UPDATE users SET ${meta.col} = 1 WHERE id = ?`).run(user.id);
+      newly_unlocked = true;
+      const hasPonies = (user.ponies_caught ?? 0) >= 9;
+      const hasDisco = id === 'disco' ? true : Boolean(user.ach_disco);
+      const hasWitch = id === 'witching_hour' ? true : Boolean(user.ach_witching_hour);
+      if ((id === 'disco' || id === 'witching_hour') && hasPonies && hasDisco && hasWitch) {
+        alchemist_unlocked = true;
+      }
+    }
+    return c.json({ ok: true, newly_unlocked, title: meta.title, alchemist_unlocked });
+  });
+
+  api.post('/achievements/infect-virus', async (c) => {
+    const user = c.get('user');
+    const body = await c.req.json().catch(() => ({}));
+    const sourceUserId = Number(body.source_user_id);
+    if (!sourceUserId || sourceUserId === user.id) {
+      return c.json({ ok: false, infected: false });
+    }
+    const source = getUserById(sourceUserId);
+    if (!source || !source.ach_virus) {
+      return c.json({ ok: false, infected: false });
+    }
+    if (user.ach_virus) {
+      return c.json({ ok: true, infected: false, already_had: true });
+    }
+    db.prepare('UPDATE users SET ach_virus = 1 WHERE id = ?').run(user.id);
+    return c.json({ ok: true, infected: true, title: 'Вірус' });
   });
 
   // --- Art Challenges & Leaderboard ---

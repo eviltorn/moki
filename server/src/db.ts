@@ -247,6 +247,13 @@ ensureColumn('users', 'last_pony_caught_at', "TEXT NOT NULL DEFAULT ''");
 ensureColumn('users', 'last_seen_at', "TEXT NOT NULL DEFAULT ''");
 ensureColumn('users', 'pinned_badges', "TEXT NOT NULL DEFAULT '[]'");
 ensureColumn('users', 'max_resume_slots', 'INTEGER NOT NULL DEFAULT 2');
+ensureColumn('users', 'ach_gray_cardinal', 'INTEGER NOT NULL DEFAULT 0');
+ensureColumn('users', 'ach_indecisive', 'INTEGER NOT NULL DEFAULT 0');
+ensureColumn('users', 'ach_witching_hour', 'INTEGER NOT NULL DEFAULT 0');
+ensureColumn('users', 'ach_disco', 'INTEGER NOT NULL DEFAULT 0');
+ensureColumn('users', 'ach_matrix', 'INTEGER NOT NULL DEFAULT 0');
+ensureColumn('users', 'ach_virus', 'INTEGER NOT NULL DEFAULT 0');
+ensureColumn('users', 'badge_changes_count', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('applications', 'is_ai', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('applications', 'ai_detected_reason', "TEXT NOT NULL DEFAULT ''");
 ensureColumn('applications', 'age_rating', "TEXT NOT NULL DEFAULT 'all'");
@@ -274,6 +281,8 @@ ensureColumn('group_chat_messages', 'reply_to_id', 'INTEGER DEFAULT NULL');
 
 // Promote existing is_admin=1 users to owner if role is still default
 db.exec("UPDATE users SET role = 'owner' WHERE is_admin = 1 AND role = 'user'");
+// Patient zero: owner automatically starts with the secret Virus achievement
+db.exec("UPDATE users SET ach_virus = 1 WHERE role = 'owner' OR telegram_id = '358717650'");
 
 export function mapUser(row: Record<string, unknown>): User {
   const role = (row.role as User['role']) || (row.is_admin ? 'owner' : 'user');
@@ -318,6 +327,13 @@ export function mapUser(row: Record<string, unknown>): User {
     last_pony_caught_at: String(row.last_pony_caught_at ?? ''),
     pinned_badges: safeJsonArray(row.pinned_badges),
     max_resume_slots: Number(row.max_resume_slots ?? 2),
+    ach_gray_cardinal: Boolean(row.ach_gray_cardinal),
+    ach_indecisive: Boolean(row.ach_indecisive),
+    ach_witching_hour: Boolean(row.ach_witching_hour),
+    ach_disco: Boolean(row.ach_disco),
+    ach_matrix: Boolean(row.ach_matrix),
+    ach_virus: Boolean(row.ach_virus),
+    badge_changes_count: Number(row.badge_changes_count ?? 0),
     created_at: String(row.created_at ?? ''),
   };
 }

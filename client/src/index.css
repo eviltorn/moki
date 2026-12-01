@@ -118,3 +118,36 @@ html, body, #root {
   background: rgba(108, 83, 168, 0.25);
   border-radius: 9999px;
 }
+
+/* Matrix Glitch achievement effect */
+@keyframes matrixGlitchShake {
+  0%, 100% {
+    transform: translate(0, 0) skew(0deg);
+    filter: hue-rotate(0deg) saturate(1.8) drop-shadow(-2px 0 0 #00ff66) drop-shadow(2px 0 0 #ff0055);
+  }
+  20% {
+    transform: translate(-2px, 1px) skew(-4deg);
+    filter: hue-rotate(70deg) saturate(2.5) drop-shadow(3px -1px 0 #00ff66) drop-shadow(-2px 1px 0 #00e5ff);
+  }
+  40% {
+    transform: translate(2px, -1px) skew(3deg);
+    filter: hue-rotate(-40deg) saturate(2.2) drop-shadow(-3px 1px 0 #22c55e) drop-shadow(2px -1px 0 #ff0055);
+  }
+  60% {
+    transform: translate(-1px, -2px) skew(-2deg);
+    filter: hue-rotate(110deg) saturate(2.6) drop-shadow(2px 2px 0 #00ff66) drop-shadow(-2px -1px 0 #00e5ff);
+  }
+  80% {
+    transform: translate(2px, 1px) skew(4deg);
+    filter: hue-rotate(30deg) saturate(2) drop-shadow(-2px 0 0 #22c55e) drop-shadow(3px 0 0 #ff0055);
+  }
+}
+
+.matrix-glitch-active {
+  animation: matrixGlitchShake 0.24s steps(2, end) infinite !important;
+  outline: 2px solid #22c55e !important;
+  outline-offset: 2px !important;
+  box-shadow: 0 0 14px rgba(34, 197, 94, 0.85), inset 0 0 8px rgba(34, 197, 94, 0.45) !important;
+  position: relative;
+  z-index: 45;
+}

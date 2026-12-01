@@ -342,11 +342,37 @@ export const api = {
     request<{
       unlocked: import('./types').AchievementItem[];
       pinned: import('./types').AchievementItem[];
+      intentionally_empty?: boolean;
     }>(`/users/${userId}/achievements`),
   updatePinnedBadges: (badges: string[]) =>
-    request<{ pinned_badges: string[] }>('/me/pinned-badges', {
+    request<{
+      pinned_badges: string[];
+      badge_changes_count?: number;
+      rainbow_unlocked?: boolean;
+      gray_cardinal_unlocked?: boolean;
+    }>('/me/pinned-badges', {
       method: 'PUT',
       body: JSON.stringify({ badges }),
+    }),
+  triggerAchievement: (id: 'indecisive' | 'witching_hour' | 'disco' | 'matrix') =>
+    request<{
+      ok: boolean;
+      newly_unlocked: boolean;
+      title: string;
+      alchemist_unlocked?: boolean;
+    }>('/achievements/trigger', {
+      method: 'POST',
+      body: JSON.stringify({ id }),
+    }),
+  infectVirus: (sourceUserId: number) =>
+    request<{
+      ok: boolean;
+      infected: boolean;
+      already_had?: boolean;
+      title?: string;
+    }>('/achievements/infect-virus', {
+      method: 'POST',
+      body: JSON.stringify({ source_user_id: sourceUserId }),
     }),
   trackEvent: (event: 'read_news' | 'read_rules') =>
     request<{ ok: boolean }>('/me/track-event', {

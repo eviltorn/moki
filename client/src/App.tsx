@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import { Home, MessageSquareHeart, PlusSquare, Search, User as UserIcon } from 'lucide-react';
 import { api } from './api';
@@ -221,7 +221,167 @@ export function App() {
     }
   };
 
+  const themeToggleTimesRef = useRef<number[]>([]);
+  const cancelStreakRef = useRef<number>(0);
+  const witchTriggeredRef = useRef<boolean>(false);
+
+  const triggerSpecialAchievement = useCallback(
+    (id: 'indecisive' | 'witching_hour' | 'disco' | 'matrix', emoji: string) => {
+      api
+        .triggerAchievement(id)
+        .then((res) => {
+          if (res.newly_unlocked) {
+            hapticSuccess();
+            if (res.alchemist_unlocked) {
+              showToast(`⚗️ Комбо! Відкрито "${res.title}" та секретну ачівку "Алхімік"!`);
+            } else {
+              showToast(`${emoji} Відкрито ачівку "${res.title}"!`);
+            }
+            api.getMe().then((m) => setMe(m)).catch(() => {});
+          }
+        })
+        .catch(() => {});
+    },
+    []
+  );
+
+  const recordActionCancel = useCallback(() => {
+    if (!me || me.user.ach_indecisive) return;
+    cancelStreakRef.current += 1;
+    if (cancelStreakRef.current >= 5) {
+      cancelStreakRef.current = 0;
+      triggerSpecialAchievement('indecisive', '🤔');
+    }
+  }, [me, triggerSpecialAchievement]);
+
+  const resetActionCancel = useCallback(() => {
+    cancelStreakRef.current = 0;
+  }, []);
+
+  // Listen to achievement unlock events from child modals (e.g. Virus badge)
+  useEffect(() => {
+    const onUnlocked = (e: Event) => {
+      const detail = (e as CustomEvent<{ text?: string }>).detail;
+      if (detail?.text) {
+        hapticSuccess();
+        showToast(detail.text);
+      }
+      api.getMe().then((m) => setMe(m)).catch(() => {});
+    };
+    window.addEventListener('moki:achievement-unlocked', onUnlocked);
+    return () => window.removeEventListener('moki:achievement-unlocked', onUnlocked);
+  }, []);
+
+  // Witching Hour achievement (03:33 local time)
+  useEffect(() => {
+    if (!me || me.user.ach_witching_hour) return;
+    const check = () => {
+      if (witchTriggeredRef.current) return;
+      const now = new Date();
+      if (now.getHours() === 3 && now.getMinutes() === 33) {
+        witchTriggeredRef.current = true;
+        triggerSpecialAchievement('witching_hour', '🌙');
+      }
+    };
+    check();
+    const timer = window.setInterval(check, 15_000);
+    return () => window.clearInterval(timer);
+  }, [me, triggerSpecialAchievement]);
+
+  // Matrix Glitch achievement: every few hours a random button glitches for 10 seconds
+  useEffect(() => {
+    if (!me || me.user.ach_matrix || showAdmin) return;
+    const KEY = 'moki_matrix_next_at';
+    const scheduleNext = (minMs: number, maxMs: number) => {
+      const nextAt = Date.now() + minMs + Math.floor(Math.random() * (maxMs - minMs));
+      try {
+        localStorage.setItem(KEY, String(nextAt));
+      } catch {
+        // Ignore
+      }
+      return nextAt;
+    };
+
+    let nextAt = Number(localStorage.getItem(KEY) || 0);
+    if (!Number.isFinite(nextAt) || nextAt <= 0) {
+      // First appearance after 2-4 minutes of using the app, then every 2-4 hours
+      nextAt = scheduleNext(2 * 60_000, 4 * 60_000);
+    }
+
+    let activeEl: HTMLElement | null = null;
+    let clearTimer: number | null = null;
+    let onGlitchClick: ((ev: Event) => void) | null = null;
+
+    const cleanupGlitch = () => {
+      if (clearTimer !== null) {
+        window.clearTimeout(clearTimer);
+        clearTimer = null;
+      }
+      if (activeEl) {
+        activeEl.classList.remove('matrix-glitch-active');
+        if (onGlitchClick) {
+          activeEl.removeEventListener('click', onGlitchClick, true);
+        }
+        activeEl = null;
+        onGlitchClick = null;
+      }
+    };
+
+    const tick = () => {
+      if (activeEl) return;
+      const stored = Number(localStorage.getItem(KEY) || nextAt);
+      if (Date.now() < stored) return;
+
+      const candidates = Array.from(document.querySelectorAll<HTMLElement>('button')).filter((el) => {
+        if ((el as HTMLButtonElement).disabled) return false;
+        const rect = el.getBoundingClientRect();
+        return (
+          rect.width >= 24 &&
+          rect.height >= 24 &&
+          rect.top >= 40 &&
+          rect.bottom <= window.innerHeight - 10 &&
+          rect.left >= 0 &&
+          rect.right <= window.innerWidth
+        );
+      });
+
+      if (candidates.length === 0) return;
+      const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+      activeEl = chosen;
+      chosen.classList.add('matrix-glitch-active');
+
+      // Schedule next window (2 to 4 hours) immediately so it won't refire right away
+      nextAt = scheduleNext(2 * 3600_000, 4 * 3600_000);
+
+      onGlitchClick = () => {
+        cleanupGlitch();
+        triggerSpecialAchievement('matrix', '🟢');
+      };
+      chosen.addEventListener('click', onGlitchClick, true);
+
+      clearTimer = window.setTimeout(() => {
+        cleanupGlitch();
+      }, 10_000);
+    };
+
+    const interval = window.setInterval(tick, 10_000);
+    return () => {
+      window.clearInterval(interval);
+      cleanupGlitch();
+    };
+  }, [me, showAdmin, triggerSpecialAchievement]);
+
   const handleChangeTheme = (next: 'light' | 'dark') => {
+    if (next !== theme) {
+      const now = Date.now();
+      const recent = themeToggleTimesRef.current.filter((t) => now - t <= 10_000);
+      recent.push(now);
+      themeToggleTimesRef.current = recent;
+      if (recent.length >= 10 && me && !me.user.ach_disco) {
+        themeToggleTimesRef.current = [];
+        triggerSpecialAchievement('disco', '🪩');
+      }
+    }
     setTheme(next);
     localStorage.setItem('artlink_theme', next);
   };
@@ -524,12 +684,14 @@ export function App() {
                   hasNonShowcaseApp={myApps.some((a) => a.category !== 'showcase' && a.category !== 'resume')}
                   isAdmin={me.user.is_admin}
                   onCancel={() => {
+                    recordActionCancel();
                     const wasResume = initialCreateCategory === 'resume';
                     setInitialCreateCategory(null);
                     if (wasResume) setHomeMode('resumes');
                     setTab('feed');
                   }}
                   onCreated={(sentToMod) => {
+                    resetActionCancel();
                     const wasResume = initialCreateCategory === 'resume';
                     hapticSuccess();
                     invalidateResumesCache();
@@ -667,8 +829,14 @@ export function App() {
                 <FiltersModal
                   key="filters-modal"
                   initial={filters}
-                  onClose={() => setShowFilters(false)}
-                  onApply={handleApplyFilters}
+                  onClose={() => {
+                    recordActionCancel();
+                    setShowFilters(false);
+                  }}
+                  onApply={(f) => {
+                    resetActionCancel();
+                    handleApplyFilters(f);
+                  }}
                 />
               )}
 
@@ -677,8 +845,14 @@ export function App() {
                   key="respond-modal"
                   application={respondTarget}
                   hasOwnApp={myApps.length > 0}
-                  onClose={() => setRespondTarget(null)}
-                  onSubmit={handleSendResponse}
+                  onClose={() => {
+                    recordActionCancel();
+                    setRespondTarget(null);
+                  }}
+                  onSubmit={async (app, msg) => {
+                    resetActionCancel();
+                    await handleSendResponse(app, msg);
+                  }}
                   onGoCreateApp={() => {
                     setRespondTarget(null);
                     setSelectedApp(null);
@@ -707,18 +881,28 @@ export function App() {
                   user={me.user}
                   theme={theme}
                   onChangeTheme={handleChangeTheme}
-                  onUpdateUser={handleUpdateProfile}
+                  onUpdateUser={async (data) => {
+                    resetActionCancel();
+                    await handleUpdateProfile(data);
+                  }}
                   onShareInvite={handleShareInvite}
                   onOpenFeedback={() => setShowFeedback(true)}
-                  onClose={() => setShowSettings(false)}
+                  onClose={() => {
+                    recordActionCancel();
+                    setShowSettings(false);
+                  }}
                 />
               )}
 
               {showFeedback && (
                 <FeedbackModal
                   key="feedback-modal"
-                  onClose={() => setShowFeedback(false)}
+                  onClose={() => {
+                    recordActionCancel();
+                    setShowFeedback(false);
+                  }}
                   onSubmitted={() => {
+                    resetActionCancel();
                     localStorage.setItem('moki_feedback_sent', '1');
                     setShowFeedback(false);
                     showToast('💖 Дякуємо за відгук!');
@@ -731,7 +915,10 @@ export function App() {
                   key="invite-modal"
                   onShare={handleShareInvite}
                   onOpenFeedback={() => setShowFeedback(true)}
-                  onClose={() => setShowInvite(false)}
+                  onClose={() => {
+                    recordActionCancel();
+                    setShowInvite(false);
+                  }}
                 />
               )}
 
@@ -740,8 +927,12 @@ export function App() {
                   key="quick-app-wizard"
                   canPreview={previewSwipes < 5}
                   remainingPreview={Math.max(0, 5 - previewSwipes)}
-                  onPreview={() => setShowQuickWizard(false)}
+                  onPreview={() => {
+                    recordActionCancel();
+                    setShowQuickWizard(false);
+                  }}
                   onCreated={() => {
+                    resetActionCancel();
                     setShowQuickWizard(false);
                     showToast('🎨 Базову анкету створено! Ласкаво просимо в MOKI');
                     refreshAll();
@@ -753,8 +944,12 @@ export function App() {
                 <div key="edit-app-modal" className="absolute inset-0 z-50 bg-[#FBF7F2]">
                   <CreateAppScreen
                     editingApp={editingApp}
-                    onCancel={() => setEditingApp(null)}
+                    onCancel={() => {
+                      recordActionCancel();
+                      setEditingApp(null);
+                    }}
                     onCreated={() => {
+                      resetActionCancel();
                       hapticSuccess();
                       invalidateResumesCache();
                       setEditingApp(null);

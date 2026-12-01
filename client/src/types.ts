@@ -51,6 +51,13 @@ export interface User {
   pinned_badges?: string[];
   likes_received?: number;
   display_badges?: BadgePreview[];
+  ach_gray_cardinal?: boolean;
+  ach_indecisive?: boolean;
+  ach_witching_hour?: boolean;
+  ach_disco?: boolean;
+  ach_matrix?: boolean;
+  ach_virus?: boolean;
+  badge_changes_count?: number;
   created_at: string;
 }
 
@@ -66,6 +73,7 @@ export interface AchievementItem {
   unlocked: boolean;
   pinned: boolean;
   pinnable?: boolean;
+  secret?: boolean;
 }
 
 export interface ContactItem {

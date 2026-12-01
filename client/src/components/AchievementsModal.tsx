@@ -62,8 +62,14 @@ export function AchievementsModal({ onClose }: Props) {
     setSaving(true);
     try {
       const res = await api.updatePinnedBadges(nextPinned);
-      const pinnedSet = new Set(res.pinned_badges);
-      setItems((prev) => prev.map((a) => ({ ...a, pinned: pinnedSet.has(a.id) })));
+      if (res.rainbow_unlocked || res.gray_cardinal_unlocked) {
+        haptic('heavy');
+        const refreshed = await api.getAchievements();
+        setItems(refreshed.achievements);
+      } else {
+        const pinnedSet = new Set(res.pinned_badges);
+        setItems((prev) => prev.map((a) => ({ ...a, pinned: pinnedSet.has(a.id) })));
+      }
     } catch {
       // Ignore
     } finally {
@@ -145,24 +151,33 @@ export function AchievementsModal({ onClose }: Props) {
                         <Pin className="w-2.5 h-2.5" />
                       </span>
                     )}
-                    <div
-                      aria-label={item.title}
-                      className={`w-8 h-8 shrink-0 ${
-                        item.unlocked ? 'achieve-icon-unlocked' : 'achieve-icon-locked opacity-60'
-                      }`}
-                      style={{
-                        WebkitMaskImage: `url(${item.icon})`,
-                        maskImage: `url(${item.icon})`,
-                        WebkitMaskRepeat: 'no-repeat',
-                        maskRepeat: 'no-repeat',
-                        WebkitMaskPosition: 'center',
-                        maskPosition: 'center',
-                        WebkitMaskSize: 'contain',
-                        maskSize: 'contain',
-                      }}
-                    />
+                    {item.secret && !item.unlocked ? (
+                      <div
+                        aria-label="Секретна ачівка"
+                        className="w-8 h-8 shrink-0 rounded-full bg-[#EDE6F7] text-[#6C53A8] flex items-center justify-center font-black text-base opacity-80"
+                      >
+                        ?
+                      </div>
+                    ) : (
+                      <div
+                        aria-label={item.title}
+                        className={`w-8 h-8 shrink-0 ${
+                          item.unlocked ? 'achieve-icon-unlocked' : 'achieve-icon-locked opacity-60'
+                        }`}
+                        style={{
+                          WebkitMaskImage: `url(${item.icon})`,
+                          maskImage: `url(${item.icon})`,
+                          WebkitMaskRepeat: 'no-repeat',
+                          maskRepeat: 'no-repeat',
+                          WebkitMaskPosition: 'center',
+                          maskPosition: 'center',
+                          WebkitMaskSize: 'contain',
+                          maskSize: 'contain',
+                        }}
+                      />
+                    )}
                     <span className="text-[9px] font-extrabold leading-tight text-center line-clamp-2 w-full">
-                      {item.title}
+                      {item.secret && !item.unlocked ? '???' : item.title}
                     </span>
                   </button>
                 );
@@ -176,7 +191,7 @@ export function AchievementsModal({ onClose }: Props) {
           <div className="px-3.5 pb-3.5 pt-2 shrink-0 border-t border-[#EAE1D7]">
             <div className="rounded-2xl bg-white border border-[#EAE1D7] p-3 text-center space-y-1.5">
               <div className="flex items-center justify-center gap-1.5">
-                {selected.pinnable !== false && (
+                {selected.pinnable !== false && !(selected.secret && !selected.unlocked) && (
                   <img
                     src={selected.badge_icon}
                     alt=""
@@ -212,6 +227,10 @@ export function AchievementsModal({ onClose }: Props) {
                       (не закріплюється як бейдж)
                     </span>
                   )}
+                </div>
+              ) : selected.secret ? (
+                <div className="text-[11px] font-extrabold text-[#6F6680] pt-0.5">
+                  Секретне досягнення
                 </div>
               ) : (
                 <div className="space-y-1 pt-0.5">
