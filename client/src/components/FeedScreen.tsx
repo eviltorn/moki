@@ -494,28 +494,28 @@ function SwipeableLeafCard({
       dragConstraints={{ left: 0, right: 0 }}
       dragElastic={0.92}
       onDragEnd={handleDragEnd}
-      initial={{ scale: 0.96, y: 8, opacity: 0 }}
+      initial={{ scale: 0.96, y: 8, opacity: 1 }}
       animate={{ scale: 1, x: 0, y: 0, rotate: 0, opacity: 1 }}
       exit={{
-        x: flyDirection === 'right' ? 420 : -420,
-        y: 30,
-        rotate: flyDirection === 'right' ? 20 : -20,
+        x: flyDirection === 'right' ? 380 : -380,
+        y: 24,
+        rotate: flyDirection === 'right' ? 18 : -18,
         opacity: 0,
-        transition: { duration: 0.26, ease: [0.22, 1, 0.36, 1] },
+        transition: { duration: 0.19, ease: [0.22, 1, 0.36, 1] },
       }}
-      transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-      className="absolute inset-0 m-auto w-full h-full max-h-[540px] bg-white rounded-[26px] shadow-[0_12px_32px_rgba(43,36,58,0.14)] border border-[#E8DFD3] overflow-hidden flex flex-col cursor-grab active:cursor-grabbing z-10"
+      transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+      className="absolute inset-0 m-auto w-full h-full max-h-[540px] bg-white rounded-[26px] shadow-[0_10px_24px_rgba(43,36,58,0.14)] border border-[#E8DFD3] overflow-hidden flex flex-col cursor-grab active:cursor-grabbing z-10 will-change-transform"
     >
-      {/* Dynamic Tinder Stamps while dragging */}
+      {/* Dynamic Tinder Stamps while dragging (no backdrop-blur for 60fps mobile drag) */}
       <motion.div
         style={{ opacity: likeOpacity }}
-        className="pointer-events-none absolute top-8 left-5 z-30 -rotate-12 border-4 border-emerald-400 bg-emerald-500/20 backdrop-blur-xs text-emerald-300 px-3.5 py-1 rounded-xl font-black text-xl tracking-wider shadow-lg"
+        className="pointer-events-none absolute top-8 left-5 z-30 -rotate-12 border-4 border-emerald-400 bg-emerald-950/75 text-emerald-300 px-3.5 py-1 rounded-xl font-black text-xl tracking-wider shadow-md"
       >
         💜 ВІДГУК
       </motion.div>
       <motion.div
         style={{ opacity: nopeOpacity }}
-        className="pointer-events-none absolute top-8 right-5 z-30 rotate-12 border-4 border-rose-400 bg-rose-500/20 backdrop-blur-xs text-rose-300 px-3.5 py-1 rounded-xl font-black text-xl tracking-wider shadow-lg"
+        className="pointer-events-none absolute top-8 right-5 z-30 rotate-12 border-4 border-rose-400 bg-rose-950/75 text-rose-300 px-3.5 py-1 rounded-xl font-black text-xl tracking-wider shadow-md"
       >
         ✕ ДАЛІ
       </motion.div>

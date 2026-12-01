@@ -225,7 +225,7 @@ export function App() {
     localStorage.setItem('artlink_theme', next);
   };
 
-  const handleSkip = async (app: Application) => {
+  const handleSkip = (app: Application) => {
     if (me && !me.user.is_admin && myApps.length === 0 && previewSwipes >= 5) {
       setShowQuickWizard(true);
       return;
@@ -233,9 +233,8 @@ export function App() {
     setSkippedHistory((prev) => [...prev.slice(-19), app]);
     setFeed((prev) => prev.filter((a) => a.id !== app.id));
     registerSwipe();
-    await api.skipApp(app.id);
-    const contactsData = await api.getContacts();
-    setContacts(contactsData.contacts);
+    // Fire-and-forget skip so swipe animation stays 60fps with zero re-render jank
+    api.skipApp(app.id).catch(() => {});
   };
 
   const handleUndoSkip = async () => {
@@ -643,6 +642,7 @@ export function App() {
                 onClick={() => {
                   haptic('light');
                   setTab('profile');
+                  api.getContacts().then((d) => setContacts(d.contacts)).catch(() => {});
                 }}
               />
             </nav>
