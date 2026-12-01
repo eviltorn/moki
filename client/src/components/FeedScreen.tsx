@@ -204,9 +204,24 @@ export function FeedScreen({
       /* Main Card Deck Area */
       <div className="flex-1 flex flex-col justify-between px-4 pt-3 pb-3 overflow-hidden">
         <div className="relative flex-1 min-h-0 flex items-center justify-center">
-          {/* Subtle static deck backing when there are 2+ cards (never shows fake gray bars) */}
-          {nextCard && (
-            <div className="absolute inset-0 max-h-[540px] my-auto bg-white/60 rounded-[26px] border border-[#E8DFD3] scale-[0.95] translate-y-2.5 pointer-events-none" />
+          {/* Live preview of the next card underneath while swiping */}
+          {nextCard && !showPollCard && (
+            <div className="absolute inset-0 max-h-[540px] my-auto bg-[#FBF7F2] rounded-[26px] border border-[#E8DFD3] overflow-hidden flex flex-col scale-[0.96] translate-y-2 opacity-90 pointer-events-none">
+              <div className="relative flex-1 min-h-0 bg-[#2B243A] overflow-hidden">
+                <img
+                  src={nextCard.artworks[0] || '/uploads/covers/cover_3.png'}
+                  alt=""
+                  className={`w-full h-full object-cover ${nextCard.age_rating === '18+' ? 'blur-xl scale-110 opacity-70' : ''}`}
+                />
+              </div>
+              <div className="p-4 bg-[#FBF7F2] shrink-0 space-y-1.5">
+                <div className="text-xl font-extrabold text-[#2B243A] leading-tight truncate">
+                  {nextCard.author?.display_name ?? 'Митець'}
+                  {nextCard.author?.age ? `, ${nextCard.author.age}` : ''}
+                </div>
+                <div className="text-xs font-semibold text-[#6F6680] truncate">{nextCard.title}</div>
+              </div>
+            </div>
           )}
 
           {/* Active Top Swipeable Leaf Card or Community Poll Card */}
