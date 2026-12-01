@@ -39,6 +39,38 @@ export const CATEGORY_META: Record<
     badgeBg: 'bg-[#FFE5EC] text-[#B82952]',
     cardBg: 'bg-[#FCEAEF]',
   },
+  resume: {
+    label: 'Резюме / Послуги (Комішни)',
+    short: 'Резюме',
+    description: 'Платні послуги, прайс-грейди, програми та пошук замовників (до 2 карток)',
+    badgeBg: 'bg-[#E2F5EB] text-[#1D7A4F]',
+    cardBg: 'bg-[#E9F7F0]',
+  },
+};
+
+export const SOFTWARE_TAGS = [
+  'Photoshop',
+  'Procreate',
+  'Clip Studio Paint',
+  'Blender',
+  'ZBrush',
+  'Illustrator',
+  'Figma',
+  'After Effects',
+  'Krita',
+  'Aseprite',
+  'Live2D',
+  'Spine',
+  'Maya',
+  'Cinema 4D',
+  'Substance 3D',
+  'Paint Tool SAI',
+];
+
+export const AVAILABILITY_META: Record<'open' | 'queue' | 'closed', { label: string; dot: string; badge: string }> = {
+  open: { label: 'Відкрито', dot: 'bg-emerald-500', badge: 'bg-emerald-500/15 text-emerald-600' },
+  queue: { label: 'Є черга', dot: 'bg-amber-500', badge: 'bg-amber-500/15 text-amber-600' },
+  closed: { label: 'Закрито', dot: 'bg-stone-400', badge: 'bg-stone-500/15 text-stone-500' },
 };
 
 export const CATEGORY_DETAILS: Record<AppCategory, { title: string; options: string[] }> = {
@@ -61,6 +93,10 @@ export const CATEGORY_DETAILS: Record<AppCategory, { title: string; options: str
   showcase: {
     title: 'Що хочете показати?',
     options: ['Ділюсь стилем', 'Мій арт-прогрес', 'Шукаю фідбек', 'Відкритий(-а) до ідей'],
+  },
+  resume: {
+    title: 'Умови співпраці',
+    options: ['Особисте використання', 'Комерційна ліцензія', 'Передоплата 50%', 'Безкоштовні правки', 'Термінові замовлення'],
   },
 };
 

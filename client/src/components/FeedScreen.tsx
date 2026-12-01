@@ -10,6 +10,7 @@ import {
   BarChart3,
   Bookmark,
   Bot,
+  Briefcase,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -27,6 +28,7 @@ import { CATEGORY_META, GENDER_OPTIONS } from '../constants';
 import { haptic } from '../telegram';
 import type { Application, CommunityPoll, User } from '../types';
 import { ChallengesPanel } from './ChallengesPanel';
+import { ResumePanel } from './ResumePanel';
 
 interface Props {
   user: User;
@@ -47,6 +49,7 @@ interface Props {
   onResetSkips: () => void;
   onGoMyProfile: () => void;
   onCreateApp: () => void;
+  onCreateResume?: () => void;
   onShareInvite: () => void;
   onOpenFeedback: () => void;
 }
@@ -70,10 +73,11 @@ export function FeedScreen({
   onResetSkips,
   onGoMyProfile,
   onCreateApp,
+  onCreateResume,
   onShareInvite,
   onOpenFeedback,
 }: Props) {
-  const [homeMode, setHomeMode] = useState<'feed' | 'challenges'>('feed');
+  const [homeMode, setHomeMode] = useState<'feed' | 'challenges' | 'resumes'>('feed');
   const [flyDirection, setFlyDirection] = useState<'left' | 'right' | null>(null);
   const current = applications[0];
   const nextCard = applications[1];
@@ -127,11 +131,11 @@ export function FeedScreen({
               haptic('light');
               setHomeMode('feed');
             }}
-            className={`px-3 py-1 rounded-full text-xs font-extrabold flex items-center gap-1 transition cursor-pointer ${
+            className={`px-2.5 py-1 rounded-full text-[11px] font-extrabold flex items-center gap-1 transition cursor-pointer ${
               homeMode === 'feed' ? 'bg-[#8B6FC9] text-white shadow-xs' : 'text-white/75 hover:text-white'
             }`}
           >
-            <Sparkles className="w-3.5 h-3.5" />
+            <Sparkles className="w-3 h-3" />
             Стрічка
           </button>
           <button
@@ -139,18 +143,30 @@ export function FeedScreen({
               haptic('light');
               setHomeMode('challenges');
             }}
-            className={`px-3 py-1 rounded-full text-xs font-extrabold flex items-center gap-1 transition cursor-pointer ${
+            className={`px-2.5 py-1 rounded-full text-[11px] font-extrabold flex items-center gap-1 transition cursor-pointer ${
               homeMode === 'challenges' ? 'bg-[#F3B76B] text-[#2B243A] shadow-xs' : 'text-white/75 hover:text-white'
             }`}
           >
-            <Trophy className="w-3.5 h-3.5" />
+            <Trophy className="w-3 h-3" />
             Челенджі
+          </button>
+          <button
+            onClick={() => {
+              haptic('light');
+              setHomeMode('resumes');
+            }}
+            className={`px-2.5 py-1 rounded-full text-[11px] font-extrabold flex items-center gap-1 transition cursor-pointer ${
+              homeMode === 'resumes' ? 'bg-[#2BB673] text-white shadow-xs' : 'text-white/75 hover:text-white'
+            }`}
+          >
+            <Briefcase className="w-3 h-3" />
+            Резюме
           </button>
         </div>
 
         <button
           onClick={onOpenFilters}
-          className="relative w-9 h-9 rounded-full bg-white/10 hover:bg-white/15 flex items-center justify-center transition cursor-pointer"
+          className="relative w-9 h-9 rounded-full bg-white/10 hover:bg-white/15 flex items-center justify-center transition cursor-pointer shrink-0"
           title="Фільтри"
         >
           <SlidersHorizontal className="w-4 h-4 text-[#F7E3D4]" />
@@ -164,6 +180,15 @@ export function FeedScreen({
 
       {homeMode === 'challenges' ? (
         <ChallengesPanel user={user} onOpenUserProfile={onOpenUserProfile} />
+      ) : homeMode === 'resumes' ? (
+        <div className="flex-1 flex flex-col pt-3 overflow-hidden">
+          <ResumePanel
+            currentUserId={user.id}
+            onOpenResume={onOpenProfile}
+            onRespond={onRespond}
+            onCreateResume={onCreateResume ?? onCreateApp}
+          />
+        </div>
       ) : (
       /* Main Card Deck Area */
       <div className="flex-1 flex flex-col justify-between px-4 pt-3 pb-3 overflow-hidden">

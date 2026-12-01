@@ -401,6 +401,7 @@ export function createApiRoutes(): Hono<Env> {
         `SELECT a.* FROM applications a
          JOIN users u ON u.id = a.user_id
          WHERE a.status = 'active'
+           AND a.category != 'resume'
            AND u.is_banned = 0
            AND a.user_id != ?
            AND a.user_id NOT IN (SELECT blocked_user_id FROM user_blocks WHERE user_id = ?)
@@ -485,6 +486,7 @@ export function createApiRoutes(): Hono<Env> {
         `SELECT a.* FROM applications a
          JOIN users u ON u.id = a.user_id
          WHERE a.status = 'active'
+           AND a.category != 'resume'
            AND u.is_banned = 0
            AND a.user_id NOT IN (SELECT blocked_user_id FROM user_blocks WHERE user_id = ?)
          ORDER BY a.id DESC
@@ -532,25 +534,97 @@ export function createApiRoutes(): Hono<Env> {
     return c.json({ applications: enrichApps(rows, user.id) });
   });
 
-  api.post('/applications', async (c) => {
+  // --- Resumes / Paid Commissions Catalog ---
+  api.get('/resumes', (c) => {
     const user = c.get('user');
+    const q = (c.req.query('q') ?? '').trim().toLowerCase();
+    const software = (c.req.query('software') ?? '').trim();
+    const openOnly = c.req.query('open_only') === 'true';
 
-    // Enforce max 3 active/pending applications per user
-    const currentCount = (
-      db
-        .prepare("SELECT COUNT(*) as c FROM applications WHERE user_id = ? AND status IN ('active', 'pending')")
-        .get(user.id) as { c: number }
-    ).c;
-    if (currentCount >= 3) {
-      return c.json(
-        { error: 'Максимум 3 активні заявки від одного користувача. Видаліть одну з поточних, щоб створити нову.' },
-        400
-      );
+    const rows = db
+      .prepare(
+        `SELECT a.* FROM applications a
+         JOIN users u ON u.id = a.user_id
+         WHERE a.status = 'active'
+           AND a.category = 'resume'
+           AND u.is_banned = 0
+           AND a.user_id NOT IN (SELECT blocked_user_id FROM user_blocks WHERE user_id = ?)
+         ORDER BY
+           CASE WHEN a.promoted_until != '' AND a.promoted_until > datetime('now') THEN 1 ELSE 0 END DESC,
+           a.id DESC
+         LIMIT 100`
+      )
+      .all(user.id) as Record<string, unknown>[];
+
+    let apps = enrichApps(rows, user.id);
+
+    if (!user.show_nsfw) {
+      apps = apps.filter((a) => a.age_rating !== '18+');
+    }
+    if (openOnly) {
+      apps = apps.filter((a) => (a.availability ?? 'open') === 'open');
+    }
+    if (software) {
+      const swLower = software.toLowerCase();
+      apps = apps.filter((a) => (a.software ?? []).some((s) => s.toLowerCase() === swLower));
+    }
+    if (q) {
+      apps = apps.filter((a) => {
+        const hay = [
+          a.title,
+          a.description,
+          a.author?.display_name ?? '',
+          ...a.tags,
+          ...(a.software ?? []),
+          ...(a.grades ?? []).map((g) => g.name),
+        ]
+          .join(' ')
+          .toLowerCase();
+        return hay.includes(q);
+      });
     }
 
-    const body = await c.req.json();
+    return c.json({ resumes: apps });
+  });
 
+  api.post('/applications', async (c) => {
+    const user = c.get('user');
+    const body = await c.req.json();
     const category = String(body.category ?? 'art_friend');
+
+    if (category === 'resume') {
+      const maxSlots = Number(user.max_resume_slots ?? 2);
+      const resumeCount = (
+        db
+          .prepare(
+            "SELECT COUNT(*) as c FROM applications WHERE user_id = ? AND category = 'resume' AND status IN ('active', 'pending')"
+          )
+          .get(user.id) as { c: number }
+      ).c;
+      if (resumeCount >= maxSlots && !user.is_admin) {
+        return c.json(
+          {
+            error: `Можна створити не більше ${maxSlots} активних карток "Резюме / Послуги". Видаліть одну з поточних, щоб додати нову.`,
+          },
+          400
+        );
+      }
+    } else {
+      // Enforce max 3 active/pending regular applications per user
+      const currentCount = (
+        db
+          .prepare(
+            "SELECT COUNT(*) as c FROM applications WHERE user_id = ? AND category != 'resume' AND status IN ('active', 'pending')"
+          )
+          .get(user.id) as { c: number }
+      ).c;
+      if (currentCount >= 3) {
+        return c.json(
+          { error: 'Максимум 3 активні заявки від одного користувача. Видаліть одну з поточних, щоб створити нову.' },
+          400
+        );
+      }
+    }
     if (category === 'showcase') {
       const nonShowcaseCount = (
         db
@@ -619,6 +693,27 @@ export function createApiRoutes(): Hono<Env> {
     const rateCurrency = ['UAH', 'USD', 'EUR'].includes(String(body.rate_currency))
       ? String(body.rate_currency)
       : 'UAH';
+    const software = Array.isArray(body.software)
+      ? body.software.map((s: unknown) => String(s).trim().slice(0, 32)).filter(Boolean).slice(0, 12)
+      : [];
+    const grades = Array.isArray(body.grades)
+      ? body.grades
+          .filter((g: unknown) => g && typeof g === 'object')
+          .map((g: Record<string, unknown>) => ({
+            name: String(g.name ?? '').trim().slice(0, 60),
+            duration: String(g.duration ?? '').trim().slice(0, 20),
+            price: String(g.price ?? '').trim().slice(0, 20),
+            is_addon: Boolean(g.is_addon),
+          }))
+          .filter((g: { name: string; price: string }) => g.name || g.price)
+          .slice(0, 4)
+      : [];
+    if (grades.some((g: { name: string }) => containsLinksOrMentions(g.name))) {
+      return c.json({ error: 'Посилання та @згадки заборонені в назвах грейдів.' }, 400);
+    }
+    const availability = ['open', 'queue', 'closed'].includes(String(body.availability))
+      ? String(body.availability)
+      : 'open';
     const tagRating = detectAgeRatingFromTags(tags);
     const ageRating =
       body.age_rating === '18+' || tagRating === '18+'
@@ -634,8 +729,8 @@ export function createApiRoutes(): Hono<Env> {
 
     const info = db
       .prepare(
-        `INSERT INTO applications (user_id, category, title, description, tags, details, artworks, is_ai, ai_detected_reason, age_rating, rate_amount, rate_currency, status)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO applications (user_id, category, title, description, tags, details, artworks, is_ai, ai_detected_reason, age_rating, rate_amount, rate_currency, software, grades, availability, status)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         user.id,
@@ -650,6 +745,9 @@ export function createApiRoutes(): Hono<Env> {
         ageRating,
         rateAmount,
         rateCurrency,
+        JSON.stringify(software),
+        JSON.stringify(grades),
+        availability,
         status
       );
 
@@ -707,6 +805,27 @@ export function createApiRoutes(): Hono<Env> {
     const rateCurrency = ['UAH', 'USD', 'EUR'].includes(String(body.rate_currency))
       ? String(body.rate_currency)
       : String(existing.rate_currency ?? 'UAH');
+    const software = Array.isArray(body.software)
+      ? body.software.map((s: unknown) => String(s).trim().slice(0, 32)).filter(Boolean).slice(0, 12)
+      : JSON.parse(String(existing.software || '[]'));
+    const grades = Array.isArray(body.grades)
+      ? body.grades
+          .filter((g: unknown) => g && typeof g === 'object')
+          .map((g: Record<string, unknown>) => ({
+            name: String(g.name ?? '').trim().slice(0, 60),
+            duration: String(g.duration ?? '').trim().slice(0, 20),
+            price: String(g.price ?? '').trim().slice(0, 20),
+            is_addon: Boolean(g.is_addon),
+          }))
+          .filter((g: { name: string; price: string }) => g.name || g.price)
+          .slice(0, 4)
+      : JSON.parse(String(existing.grades || '[]'));
+    if (grades.some((g: { name: string }) => containsLinksOrMentions(g.name))) {
+      return c.json({ error: 'Посилання та @згадки заборонені в назвах грейдів.' }, 400);
+    }
+    const availability = ['open', 'queue', 'closed'].includes(String(body.availability))
+      ? String(body.availability)
+      : String(existing.availability ?? 'open');
     const tagRating = detectAgeRatingFromTags(tags);
     const ageRating = Number(existing.age_rating_locked)
       ? String(existing.age_rating ?? 'all')
@@ -719,7 +838,7 @@ export function createApiRoutes(): Hono<Env> {
     const nextStatus = existing.status === 'revision' ? 'pending' : String(existing.status);
     db.prepare(
       `UPDATE applications
-       SET title = ?, description = ?, tags = ?, details = ?, artworks = ?, is_ai = ?, age_rating = ?, rate_amount = ?, rate_currency = ?, status = ?, moderation_note = ?
+       SET title = ?, description = ?, tags = ?, details = ?, artworks = ?, is_ai = ?, age_rating = ?, rate_amount = ?, rate_currency = ?, software = ?, grades = ?, availability = ?, status = ?, moderation_note = ?
        WHERE id = ?`
     ).run(
       title,
@@ -731,6 +850,9 @@ export function createApiRoutes(): Hono<Env> {
       ageRating,
       rateAmount,
       rateCurrency,
+      JSON.stringify(software),
+      JSON.stringify(grades),
+      availability,
       nextStatus,
       existing.status === 'revision' ? '' : String(existing.moderation_note ?? ''),
       id

@@ -1,8 +1,8 @@
 ﻿import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { AlertTriangle, ArrowLeft, Bot, Eye, Flag, ShieldAlert, Star, Trash2 } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Bot, Clock, Eye, Flag, Laptop, ShieldAlert, Star, Trash2 } from 'lucide-react';
 import { api } from '../api';
-import { CATEGORY_META, GENDER_OPTIONS } from '../constants';
+import { AVAILABILITY_META, CATEGORY_META, GENDER_OPTIONS } from '../constants';
 import type { AchievementItem, Application } from '../types';
 import { ZoomableLightbox } from './ZoomableLightbox';
 
@@ -240,7 +240,7 @@ export function ProfileDetailModal({
                   onClick={() => onRespond(appState)}
                   className="py-2.5 rounded-xl bg-[#6C53A8] hover:bg-[#5D4696] text-white font-bold text-sm shadow-sm active:scale-95 transition cursor-pointer"
                 >
-                  Відгукнутися
+                  {appState.category === 'resume' ? 'Замовити / Відгук' : 'Відгукнутися'}
                 </button>
               )}
               <button
@@ -341,7 +341,66 @@ export function ProfileDetailModal({
               🔞 {appState.age_rating}
             </span>
           )}
+
+          {appState.category === 'resume' && (
+            <span
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-extrabold ${
+                AVAILABILITY_META[appState.availability ?? 'open'].badge
+              }`}
+            >
+              <span className={`w-1.5 h-1.5 rounded-full ${AVAILABILITY_META[appState.availability ?? 'open'].dot}`} />
+              {AVAILABILITY_META[appState.availability ?? 'open'].label}
+            </span>
+          )}
         </div>
+
+        {/* Resume Price Grades & Software */}
+        {appState.category === 'resume' && (
+          <div className="space-y-2.5">
+            {appState.grades && appState.grades.length > 0 && (
+              <div className="rounded-2xl bg-white border border-[#E4DAD0] p-3 space-y-2">
+                <div className="text-[11px] font-extrabold text-[#1D7A4F] uppercase tracking-wider">
+                  Прайс та терміни ({appState.rate_currency || 'UAH'})
+                </div>
+                <div className="divide-y divide-[#F0E7DC]">
+                  {appState.grades.map((g, i) => (
+                    <div key={i} className="py-1.5 first:pt-0 last:pb-0 flex items-center justify-between gap-2 text-xs">
+                      <span className="font-bold text-[#2B243A]">{g.name || 'Послуга'}</span>
+                      <div className="flex items-center gap-2.5 shrink-0">
+                        {g.duration && (
+                          <span className="inline-flex items-center gap-0.5 text-[11px] font-bold text-[#8C829E]">
+                            <Clock className="w-3 h-3" />
+                            {g.duration}
+                          </span>
+                        )}
+                        {g.price && (
+                          <span className="font-extrabold text-[#1D7A4F]">
+                            {g.is_addon ? '+ ' : ''}
+                            {g.price} {appState.rate_currency || 'UAH'}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {appState.software && appState.software.length > 0 && (
+              <div className="flex items-center flex-wrap gap-1.5">
+                <Laptop className="w-3.5 h-3.5 text-[#1D7A4F] shrink-0" />
+                {appState.software.map((sw) => (
+                  <span
+                    key={sw}
+                    className="px-2.5 py-0.5 rounded-full bg-[#E2F5EB] text-[#1D7A4F] text-[11px] font-bold"
+                  >
+                    {sw}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Category-specific Details Chips */}
         {appState.details && appState.details.length > 0 && (

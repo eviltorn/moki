@@ -3,7 +3,7 @@ import { AnimatePresence } from 'framer-motion';
 import { Home, MessageSquareHeart, PlusSquare, Search, User as UserIcon } from 'lucide-react';
 import { api } from './api';
 import { haptic, hapticSuccess, initTelegramApp, shareAppInvite } from './telegram';
-import type { Application, AppResponse, CommunityPoll, ContactItem, FilterState, GroupChat, MePayload, User } from './types';
+import type { AppCategory, Application, AppResponse, CommunityPoll, ContactItem, FilterState, GroupChat, MePayload, User } from './types';
 import { OnboardingScreen } from './components/OnboardingScreen';
 import { FeedScreen } from './components/FeedScreen';
 import { SearchScreen } from './components/SearchScreen';
@@ -57,6 +57,7 @@ export function App() {
   const [activeChat, setActiveChat] = useState<AppResponse | null>(null);
   const [activeGroup, setActiveGroup] = useState<GroupChat | null>(null);
   const [topModal, setTopModal] = useState<'profile' | 'chat'>('profile');
+  const [initialCreateCategory, setInitialCreateCategory] = useState<AppCategory | null>(null);
   const [showFilters, setShowFilters] = useState(false);
   const [showAdmin, setShowAdmin] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
@@ -468,6 +469,10 @@ export function App() {
                   onUndoSkip={handleUndoSkip}
                   onToggleFavorite={handleToggleFavorite}
                   onRespond={(app) => {
+                    if (app.has_chat) {
+                      handleOpenChatWithUser(app.user_id);
+                      return;
+                    }
                     if (!me.user.is_admin && myApps.length === 0 && previewSwipes >= 5) {
                       setShowQuickWizard(true);
                       return;
@@ -476,7 +481,14 @@ export function App() {
                   }}
                   onResetSkips={handleResetSkips}
                   onGoMyProfile={() => setTab('profile')}
-                  onCreateApp={() => setTab('create')}
+                  onCreateApp={() => {
+                    setInitialCreateCategory(null);
+                    setTab('create');
+                  }}
+                  onCreateResume={() => {
+                    setInitialCreateCategory('resume');
+                    setTab('create');
+                  }}
                   onShareInvite={handleShareInvite}
                   onOpenFeedback={() => setShowFeedback(true)}
                 />
@@ -491,11 +503,17 @@ export function App() {
 
               {tab === 'create' && (
                 <CreateAppScreen
-                  hasNonShowcaseApp={myApps.some((a) => a.category !== 'showcase')}
+                  key={initialCreateCategory ?? 'default-create'}
+                  initialCategory={initialCreateCategory}
+                  hasNonShowcaseApp={myApps.some((a) => a.category !== 'showcase' && a.category !== 'resume')}
                   isAdmin={me.user.is_admin}
-                  onCancel={() => setTab('feed')}
+                  onCancel={() => {
+                    setInitialCreateCategory(null);
+                    setTab('feed');
+                  }}
                   onCreated={(sentToMod) => {
                     hapticSuccess();
+                    setInitialCreateCategory(null);
                     showToast(sentToMod ? '⏳ Надіслано на премодерацію' : '🎨 Заявку опубліковано!');
                     setTab('profile');
                     refreshAll();

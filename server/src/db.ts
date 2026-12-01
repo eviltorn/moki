@@ -246,6 +246,7 @@ ensureColumn('users', 'ponies_caught', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('users', 'last_pony_caught_at', "TEXT NOT NULL DEFAULT ''");
 ensureColumn('users', 'last_seen_at', "TEXT NOT NULL DEFAULT ''");
 ensureColumn('users', 'pinned_badges', "TEXT NOT NULL DEFAULT '[]'");
+ensureColumn('users', 'max_resume_slots', 'INTEGER NOT NULL DEFAULT 2');
 ensureColumn('applications', 'is_ai', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('applications', 'ai_detected_reason', "TEXT NOT NULL DEFAULT ''");
 ensureColumn('applications', 'age_rating', "TEXT NOT NULL DEFAULT 'all'");
@@ -253,6 +254,10 @@ ensureColumn('applications', 'age_rating_locked', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('applications', 'rate_amount', "TEXT NOT NULL DEFAULT ''");
 ensureColumn('applications', 'rate_currency', "TEXT NOT NULL DEFAULT 'UAH'");
 ensureColumn('applications', 'details', "TEXT NOT NULL DEFAULT '[]'");
+ensureColumn('applications', 'software', "TEXT NOT NULL DEFAULT '[]'");
+ensureColumn('applications', 'grades', "TEXT NOT NULL DEFAULT '[]'");
+ensureColumn('applications', 'availability', "TEXT NOT NULL DEFAULT 'open'");
+ensureColumn('applications', 'promoted_until', "TEXT NOT NULL DEFAULT ''");
 ensureColumn('applications', 'moderation_note', "TEXT NOT NULL DEFAULT ''");
 ensureColumn('feedback', 'is_read', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('responses', 'kind', "TEXT NOT NULL DEFAULT 'response'");
@@ -310,6 +315,7 @@ export function mapUser(row: Record<string, unknown>): User {
     ponies_caught: Number(row.ponies_caught ?? 0),
     last_pony_caught_at: String(row.last_pony_caught_at ?? ''),
     pinned_badges: safeJsonArray(row.pinned_badges),
+    max_resume_slots: Number(row.max_resume_slots ?? 2),
     created_at: String(row.created_at ?? ''),
   };
 }
@@ -378,6 +384,12 @@ export function mapApplication(row: Record<string, unknown>): Application {
     rate_currency: (['UAH', 'USD', 'EUR'].includes(String(row.rate_currency))
       ? String(row.rate_currency)
       : 'UAH') as Application['rate_currency'],
+    software: safeJsonArray(row.software),
+    grades: safeJsonGrades(row.grades),
+    availability: (['open', 'queue', 'closed'].includes(String(row.availability))
+      ? String(row.availability)
+      : 'open') as Application['availability'],
+    promoted_until: String(row.promoted_until ?? ''),
     status: row.status as Application['status'],
     moderation_note: String(row.moderation_note ?? ''),
     created_at: String(row.created_at ?? ''),
@@ -389,6 +401,26 @@ function safeJsonArray(val: unknown): string[] {
   try {
     const parsed = JSON.parse(val);
     return Array.isArray(parsed) ? parsed.map(String) : [];
+  } catch {
+    return [];
+  }
+}
+
+function safeJsonGrades(val: unknown): NonNullable<Application['grades']> {
+  if (typeof val !== 'string') return [];
+  try {
+    const parsed = JSON.parse(val);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((g) => g && typeof g === 'object')
+      .map((g: Record<string, unknown>) => ({
+        name: String(g.name ?? '').trim().slice(0, 60),
+        duration: String(g.duration ?? '').trim().slice(0, 20),
+        price: String(g.price ?? '').trim().slice(0, 20),
+        is_addon: Boolean(g.is_addon),
+      }))
+      .filter((g) => g.name || g.price)
+      .slice(0, 4);
   } catch {
     return [];
   }

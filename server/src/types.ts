@@ -1,4 +1,12 @@
-export type AppCategory = 'art_friend' | 'collab' | 'team' | 'join_project' | 'showcase';
+export type AppCategory = 'art_friend' | 'collab' | 'team' | 'join_project' | 'showcase' | 'resume';
+export type ResumeAvailability = 'open' | 'queue' | 'closed';
+
+export interface ResumeGrade {
+  name: string;
+  duration: string;
+  price: string;
+  is_addon?: boolean;
+}
 export type AppStatus = 'pending' | 'active' | 'rejected' | 'archived' | 'revision';
 export type ResponseStatus = 'pending' | 'accepted' | 'rejected';
 export type GenderOption = 'unspecified' | 'female' | 'male' | 'nonbinary' | 'other';
@@ -45,6 +53,7 @@ export interface User {
   pinned_badges?: string[];
   likes_received?: number;
   display_badges?: BadgePreview[];
+  max_resume_slots?: number;
   created_at: string;
 }
 
@@ -76,6 +85,10 @@ export interface Application {
   age_rating: AgeRating;
   rate_amount: string;
   rate_currency: 'UAH' | 'USD' | 'EUR';
+  software?: string[];
+  grades?: ResumeGrade[];
+  availability?: ResumeAvailability;
+  promoted_until?: string;
   status: AppStatus;
   moderation_note?: string;
   created_at: string;

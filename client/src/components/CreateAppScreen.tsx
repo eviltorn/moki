@@ -2,6 +2,7 @@ import { useState } from 'react';
 import {
   ArrowLeft,
   Bot,
+  Briefcase,
   ChevronLeft,
   ChevronRight,
   Compass,
@@ -9,18 +10,20 @@ import {
   Lock,
   Megaphone,
   Palette,
+  Plus,
   ShieldAlert,
   Sparkles,
   Trash2,
   Users,
 } from 'lucide-react';
 import { api } from '../api';
-import { CATEGORY_DETAILS, CATEGORY_META } from '../constants';
-import type { AppCategory, Application } from '../types';
+import { AVAILABILITY_META, CATEGORY_DETAILS, CATEGORY_META, SOFTWARE_TAGS } from '../constants';
+import type { AppCategory, Application, ResumeAvailability, ResumeGrade } from '../types';
 import { TagSelector } from './TagSelector';
 
 interface Props {
   editingApp?: Application;
+  initialCategory?: AppCategory | null;
   hasNonShowcaseApp?: boolean;
   isAdmin?: boolean;
   onCreated: (sentToModeration: boolean) => void;
@@ -33,20 +36,30 @@ const CATEGORY_ICONS: Record<AppCategory, React.ReactNode> = {
   team: <Users className="w-7 h-7 text-[#9C632B]" />,
   join_project: <Compass className="w-7 h-7 text-[#3B6D88]" />,
   showcase: <Megaphone className="w-7 h-7 text-[#E83A65]" />,
+  resume: <Briefcase className="w-7 h-7 text-[#1D7A4F]" />,
 };
 
 export function CreateAppScreen({
   editingApp,
+  initialCategory = null,
   hasNonShowcaseApp = true,
   isAdmin = false,
   onCreated,
   onCancel,
 }: Props) {
-  const [category, setCategory] = useState<AppCategory | null>(editingApp?.category ?? null);
+  const [category, setCategory] = useState<AppCategory | null>(editingApp?.category ?? initialCategory ?? null);
   const [title, setTitle] = useState(editingApp?.title ?? '');
   const [description, setDescription] = useState(editingApp?.description ?? '');
   const [details, setDetails] = useState<string[]>(editingApp?.details ?? []);
   const [tags, setTags] = useState<string[]>(editingApp?.tags ?? ['2D', 'Digital Art']);
+  const [software, setSoftware] = useState<string[]>(editingApp?.software ?? []);
+  const [rateCurrency, setRateCurrency] = useState<'UAH' | 'USD' | 'EUR'>(editingApp?.rate_currency ?? 'UAH');
+  const [availability, setAvailability] = useState<ResumeAvailability>(editingApp?.availability ?? 'open');
+  const [grades, setGrades] = useState<ResumeGrade[]>(
+    editingApp?.grades && editingApp.grades.length > 0
+      ? editingApp.grades
+      : [{ name: '', duration: '2д', price: '', is_addon: false }]
+  );
   const [artworks, setArtworks] = useState<string[]>(editingApp?.artworks ?? []);
   const [isAi, setIsAi] = useState(editingApp?.is_ai ?? false);
   const [aiDetectedReason, setAiDetectedReason] = useState(editingApp?.ai_detected_reason ?? '');
@@ -59,6 +72,26 @@ export function CreateAppScreen({
     setDetails((prev) =>
       prev.includes(opt) ? prev.filter((item) => item !== opt) : prev.length < 6 ? [...prev, opt] : prev
     );
+  };
+
+  const toggleSoftware = (sw: string) => {
+    setSoftware((prev) =>
+      prev.includes(sw) ? prev.filter((item) => item !== sw) : prev.length < 10 ? [...prev, sw] : prev
+    );
+  };
+
+  const updateGrade = (idx: number, patch: Partial<ResumeGrade>) => {
+    setGrades((prev) => prev.map((g, i) => (i === idx ? { ...g, ...patch } : g)));
+  };
+
+  const addGrade = () => {
+    if (grades.length >= 4) return;
+    setGrades((prev) => [...prev, { name: '', duration: '4д', price: '', is_addon: prev.length > 0 }]);
+  };
+
+  const removeGrade = (idx: number) => {
+    if (grades.length <= 1) return;
+    setGrades((prev) => prev.filter((_, i) => i !== idx));
   };
 
   const moveArtwork = (from: number, to: number) => {
@@ -105,6 +138,19 @@ export function CreateAppScreen({
     setSubmitting(true);
     setError('');
     try {
+      const cleanGrades =
+        category === 'resume'
+          ? grades
+              .map((g) => ({
+                name: g.name.trim(),
+                duration: g.duration.trim(),
+                price: g.price.trim(),
+                is_addon: Boolean(g.is_addon),
+              }))
+              .filter((g) => g.name || g.price)
+          : [];
+      const baseRate = cleanGrades[0]?.price ?? '';
+
       if (editingApp) {
         await api.updateApp(editingApp.id, {
           title: title.trim(),
@@ -113,8 +159,11 @@ export function CreateAppScreen({
           tags,
           artworks,
           is_ai: isAi,
-          rate_amount: '',
-          rate_currency: 'UAH',
+          rate_amount: baseRate,
+          rate_currency: rateCurrency,
+          software: category === 'resume' ? software : [],
+          grades: cleanGrades,
+          availability: category === 'resume' ? availability : 'open',
         });
         onCreated(false);
       } else {
@@ -127,8 +176,11 @@ export function CreateAppScreen({
           artworks,
           is_ai: isAi,
           ai_detected_reason: aiDetectedReason,
-          rate_amount: '',
-          rate_currency: 'UAH',
+          rate_amount: baseRate,
+          rate_currency: rateCurrency,
+          software: category === 'resume' ? software : [],
+          grades: cleanGrades,
+          availability: category === 'resume' ? availability : 'open',
         });
         onCreated(Boolean(res.sent_to_moderation));
       }
@@ -150,7 +202,39 @@ export function CreateAppScreen({
         </div>
 
         <div className="flex-1 overflow-y-auto px-4 pb-6 space-y-3">
-          {(Object.keys(CATEGORY_META) as AppCategory[]).map((cat) => {
+          {(['art_friend', 'collab', 'team'] as AppCategory[]).map((cat) => {
+            const meta = CATEGORY_META[cat];
+            return (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => {
+                  setCategory(cat);
+                  setDetails([]);
+                }}
+                className={`w-full text-left p-4 rounded-3xl ${meta.cardBg} border border-[#E8DFD3] flex items-center justify-between gap-4 transition shadow-sm hover:brightness-[0.98] active:scale-[0.99] cursor-pointer`}
+              >
+                <div className="space-y-1">
+                  <h2 className="text-base font-extrabold text-[#2B243A]">{meta.label}</h2>
+                  <p className="text-xs font-semibold text-[#5E5470] leading-snug">{meta.description}</p>
+                </div>
+                <div className="w-14 h-14 rounded-2xl bg-white/75 flex items-center justify-center shrink-0 shadow-sm">
+                  {CATEGORY_ICONS[cat]}
+                </div>
+              </button>
+            );
+          })}
+
+          {/* Visual horizontal divider between community/free and self-promo/paid */}
+          <div className="flex items-center gap-3 py-1.5">
+            <div className="flex-1 h-px bg-[#D9CEE2]" />
+            <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#6F6680]">
+              Самопіар, проєкти та послуги
+            </span>
+            <div className="flex-1 h-px bg-[#D9CEE2]" />
+          </div>
+
+          {(['join_project', 'showcase', 'resume'] as AppCategory[]).map((cat) => {
             const meta = CATEGORY_META[cat];
             const isLocked = cat === 'showcase' && !hasNonShowcaseApp && !isAdmin;
             return (
@@ -219,11 +303,163 @@ export function CreateAppScreen({
           <input
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="Напр.: Шукаю художника для спільного коміксу"
+            placeholder={
+              category === 'resume'
+                ? 'Напр.: Створення персонажів / Ігрові фони / 3D-пропси'
+                : 'Напр.: Шукаю художника для спільного коміксу'
+            }
             maxLength={120}
             className="w-full mt-1 px-3.5 py-2.5 rounded-2xl bg-white border border-[#E4DAD0] text-sm font-semibold focus:outline-none focus:border-[#6C53A8]"
           />
         </div>
+
+        {/* Resume-only Universal Price Grades Builder + Software + Availability */}
+        {category === 'resume' && (
+          <div className="space-y-4">
+            {/* Price Grades */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-xs font-extrabold text-[#6F6680]">
+                  Грейди, терміни та ціна (до 4)
+                </label>
+                <div className="flex items-center gap-1 p-0.5 rounded-xl bg-[#EFE8F6]">
+                  {(['UAH', 'USD', 'EUR'] as const).map((cur) => (
+                    <button
+                      key={cur}
+                      type="button"
+                      onClick={() => setRateCurrency(cur)}
+                      className={`px-2 py-0.5 rounded-lg text-[10px] font-extrabold cursor-pointer transition ${
+                        rateCurrency === cur ? 'bg-[#6C53A8] text-white' : 'text-[#5B4196]'
+                      }`}
+                    >
+                      {cur}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                {grades.map((g, idx) => (
+                  <div key={idx} className="flex items-center gap-1.5">
+                    <input
+                      value={g.name}
+                      onChange={(e) => updateGrade(idx, { name: e.target.value })}
+                      placeholder={
+                        idx === 0
+                          ? 'Напр.: скетч / простий пропс'
+                          : idx === 1
+                          ? 'Напр.: по пояс / деталізація'
+                          : 'Напр.: фуллсайз / складний фон'
+                      }
+                      maxLength={60}
+                      className="flex-1 min-w-0 px-3 py-2 rounded-2xl bg-white border border-[#E4DAD0] text-xs font-semibold focus:outline-none focus:border-[#6C53A8]"
+                    />
+                    <input
+                      value={g.duration}
+                      onChange={(e) => updateGrade(idx, { duration: e.target.value })}
+                      placeholder="2д"
+                      maxLength={14}
+                      title="Термін виконання"
+                      className="w-14 px-2 py-2 rounded-2xl bg-white border border-[#E4DAD0] text-xs font-bold text-center focus:outline-none focus:border-[#6C53A8]"
+                    />
+                    {idx > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => updateGrade(idx, { is_addon: !g.is_addon })}
+                        title="Перемкнути: фіксована ціна або + доплата"
+                        className={`w-6 h-8 rounded-xl text-xs font-extrabold shrink-0 cursor-pointer transition ${
+                          g.is_addon ? 'bg-[#EDE6F7] text-[#5B4196]' : 'bg-white border border-[#E4DAD0] text-[#8C829E]'
+                        }`}
+                      >
+                        {g.is_addon ? '+' : '='}
+                      </button>
+                    )}
+                    <input
+                      value={g.price}
+                      onChange={(e) => updateGrade(idx, { price: e.target.value })}
+                      placeholder={`1200`}
+                      maxLength={14}
+                      className="w-20 px-2.5 py-2 rounded-2xl bg-white border border-[#E4DAD0] text-xs font-bold text-right focus:outline-none focus:border-[#6C53A8]"
+                    />
+                    {grades.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => removeGrade(idx)}
+                        className="p-1.5 text-rose-400 hover:text-rose-600 cursor-pointer shrink-0"
+                        title="Видалити рядок"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              {grades.length < 4 && (
+                <button
+                  type="button"
+                  onClick={addGrade}
+                  className="inline-flex items-center gap-1 text-xs font-extrabold text-[#6C53A8] hover:opacity-80 cursor-pointer pt-0.5"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  додати грейд ({grades.length}/4)
+                </button>
+              )}
+            </div>
+
+            {/* Availability */}
+            <div>
+              <label className="text-xs font-extrabold text-[#6F6680] block mb-1.5">Статус замовлень</label>
+              <div className="grid grid-cols-3 gap-1.5">
+                {(['open', 'queue', 'closed'] as ResumeAvailability[]).map((st) => {
+                  const meta = AVAILABILITY_META[st];
+                  const active = availability === st;
+                  return (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => setAvailability(st)}
+                      className={`py-2 px-2 rounded-2xl text-[11px] font-extrabold border flex items-center justify-center gap-1.5 cursor-pointer transition ${
+                        active
+                          ? 'bg-[#6C53A8] text-white border-[#6C53A8]'
+                          : 'bg-white text-[#2B243A] border-[#E4DAD0]'
+                      }`}
+                    >
+                      <span className={`w-2 h-2 rounded-full ${active ? 'bg-white' : meta.dot}`} />
+                      {meta.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Software tags */}
+            <div>
+              <label className="text-xs font-extrabold text-[#6F6680] block mb-1.5">
+                Програми / софт ({software.length}/10)
+              </label>
+              <div className="flex flex-wrap gap-1.5">
+                {SOFTWARE_TAGS.map((sw) => {
+                  const active = software.includes(sw);
+                  return (
+                    <button
+                      key={sw}
+                      type="button"
+                      onClick={() => toggleSoftware(sw)}
+                      className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition cursor-pointer ${
+                        active
+                          ? 'bg-[#1D7A4F] text-white border-[#1D7A4F]'
+                          : 'bg-white text-[#4A415D] border-[#E4DAD0] hover:border-[#1D7A4F]'
+                      }`}
+                    >
+                      {sw}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        )}
 
         <div>
           <label className="text-xs font-extrabold text-[#6F6680]">Опис заявки *</label>

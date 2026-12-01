@@ -78,6 +78,15 @@ export const api = {
     return request<{ applications: Application[]; total: number }>(`/search?${params.toString()}`);
   },
 
+  getResumes: (q = '', software = '', openOnly = false) => {
+    const params = new URLSearchParams();
+    if (q) params.set('q', q);
+    if (software) params.set('software', software);
+    if (openOnly) params.set('open_only', 'true');
+    const qs = params.toString();
+    return request<{ resumes: Application[] }>(`/resumes${qs ? `?${qs}` : ''}`);
+  },
+
   getMyApps: () => request<{ applications: Application[] }>('/applications/mine'),
   createApp: (payload: {
     category: string;
@@ -91,6 +100,9 @@ export const api = {
     age_rating?: 'all' | '16+' | '18+';
     rate_amount?: string;
     rate_currency?: 'UAH' | 'USD' | 'EUR';
+    software?: string[];
+    grades?: { name: string; duration: string; price: string; is_addon?: boolean }[];
+    availability?: 'open' | 'queue' | 'closed';
   }) =>
     request<{ application: Application; sent_to_moderation?: boolean }>('/applications', {
       method: 'POST',
@@ -107,6 +119,9 @@ export const api = {
       is_ai?: boolean;
       rate_amount?: string;
       rate_currency?: 'UAH' | 'USD' | 'EUR';
+      software?: string[];
+      grades?: { name: string; duration: string; price: string; is_addon?: boolean }[];
+      availability?: 'open' | 'queue' | 'closed';
     }
   ) =>
     request<{ application: Application }>(`/applications/${id}`, {
