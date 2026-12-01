@@ -1187,7 +1187,7 @@ export function createApiRoutes(): Hono<Env> {
       m = new Map();
       dmTypingMap.set(responseId, m);
     }
-    m.set(me.id, Date.now() + 5500);
+    m.set(me.id, Date.now() + 7000);
     return c.json({ ok: true });
   });
 
@@ -1831,7 +1831,7 @@ export function createApiRoutes(): Hono<Env> {
       m = new Map();
       groupTypingMap.set(gid, m);
     }
-    m.set(me.id, { name: me.display_name, expiresAt: Date.now() + 5500 });
+    m.set(me.id, { name: me.display_name, expiresAt: Date.now() + 7000 });
     return c.json({ ok: true });
   });
 

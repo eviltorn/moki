@@ -61,6 +61,8 @@ export function GroupChatModal({
   const lastMsgIdRef = useRef(0);
   const lastTypingPingRef = useRef(0);
   const [newBelowCount, setNewBelowCount] = useState(0);
+  const [iAmTyping, setIAmTyping] = useState(false);
+  const myTypingTimerRef = useRef<number | null>(null);
   const longPressTimer = useRef<number | null>(null);
   const lastTapRef = useRef<{ msgId: number; time: number }>({ msgId: 0, time: 0 });
   const didLongPress = useRef(false);
@@ -125,8 +127,11 @@ export function GroupChatModal({
 
   useEffect(() => {
     loadMessages(true);
-    const timer = setInterval(() => loadMessages(false), 3500);
-    return () => clearInterval(timer);
+    const timer = setInterval(() => loadMessages(false), 2200);
+    return () => {
+      clearInterval(timer);
+      if (myTypingTimerRef.current !== null) window.clearTimeout(myTypingTimerRef.current);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialGroup.id]);
 
@@ -252,6 +257,7 @@ export function GroupChatModal({
     setText('');
     setAttachedImage('');
     setReplyTo(null);
+    setIAmTyping(false);
     setError('');
     try {
       const res = await api.sendGroupMessage(initialGroup.id, clean, imgToSend || undefined, replySnapshot?.id ?? null);
@@ -368,43 +374,54 @@ export function GroupChatModal({
 
       {/* Active Participants Bubble Strip (Zoom-style) */}
       {members.length > 0 && (
-        <div className="px-3 pt-2.5 pb-2 bg-white border-b border-[#EAE1D7] flex items-center gap-2.5 overflow-x-auto no-scrollbar shrink-0">
-          {members.map((mem) => (
-            <button
-              key={mem.id}
-              type="button"
-              onClick={() => onOpenUserProfile(mem.id)}
-              className="flex flex-col items-center gap-0.5 shrink-0 w-12 cursor-pointer group"
-              title={`${mem.display_name}${mem.is_typing ? ' (друкує...)' : mem.is_online ? ' (Онлайн)' : ''}`}
-            >
-              <div className="relative">
-                {mem.is_typing && (
-                  <span className="absolute -top-2 left-1/2 -translate-x-1/2 z-10 px-1.5 py-0.5 rounded-full bg-[#6C53A8] text-white flex items-center gap-0.5 shadow-md">
-                    <span className="w-1 h-1 rounded-full bg-white animate-bounce [animation-delay:0ms]" />
-                    <span className="w-1 h-1 rounded-full bg-white animate-bounce [animation-delay:150ms]" />
-                    <span className="w-1 h-1 rounded-full bg-white animate-bounce [animation-delay:300ms]" />
-                  </span>
-                )}
-                <img
-                  src={mem.avatar_url || '/artlink_logo.svg'}
-                  alt={mem.display_name}
-                  className={`w-9 h-9 rounded-full object-cover border-2 transition group-hover:scale-105 ${
-                    mem.is_typing
-                      ? 'border-[#8B6FC9] ring-2 ring-[#8B6FC9]/35'
-                      : mem.is_online
-                      ? 'border-emerald-500'
-                      : 'border-[#E6DDD2] opacity-80'
-                  }`}
-                />
-                {mem.is_online && !mem.is_typing && (
-                  <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-white" />
-                )}
-              </div>
-              <span className="text-[9px] font-bold text-[#4A415D] truncate w-full text-center leading-tight">
-                {mem.display_name}
-              </span>
-            </button>
-          ))}
+        <div className="px-3 pt-4 pb-2 bg-white border-b border-[#EAE1D7] flex items-center gap-2.5 overflow-x-auto no-scrollbar shrink-0">
+          {members.map((mem) => {
+            const isTypingNow = Boolean(mem.is_typing) || (mem.id === currentUserId && iAmTyping);
+            return (
+              <button
+                key={mem.id}
+                type="button"
+                onClick={() => onOpenUserProfile(mem.id)}
+                className="flex flex-col items-center gap-0.5 shrink-0 w-12 cursor-pointer group"
+                title={`${mem.display_name}${isTypingNow ? ' (друкує...)' : mem.is_online ? ' (Онлайн)' : ''}`}
+              >
+                <motion.div
+                  animate={isTypingNow ? { y: [0, -5, 0] } : { y: 0 }}
+                  transition={
+                    isTypingNow
+                      ? { duration: 1.05, repeat: Infinity, ease: 'easeInOut' }
+                      : { duration: 0.2 }
+                  }
+                  className="relative"
+                >
+                  {isTypingNow && (
+                    <span className="absolute -top-3 left-1/2 -translate-x-1/2 z-10 px-1.5 py-0.5 rounded-full bg-[#6C53A8] text-white flex items-center gap-0.5 shadow-md">
+                      <span className="w-1 h-1 rounded-full bg-white animate-bounce [animation-delay:0ms]" />
+                      <span className="w-1 h-1 rounded-full bg-white animate-bounce [animation-delay:150ms]" />
+                      <span className="w-1 h-1 rounded-full bg-white animate-bounce [animation-delay:300ms]" />
+                    </span>
+                  )}
+                  <img
+                    src={mem.avatar_url || '/artlink_logo.svg'}
+                    alt={mem.display_name}
+                    className={`w-9 h-9 rounded-full object-cover border-2 transition group-hover:scale-105 ${
+                      isTypingNow
+                        ? 'border-[#8B6FC9] ring-2 ring-[#8B6FC9]/40'
+                        : mem.is_online
+                        ? 'border-emerald-500'
+                        : 'border-[#E6DDD2] opacity-80'
+                    }`}
+                  />
+                  {mem.is_online && !isTypingNow && (
+                    <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-white" />
+                  )}
+                </motion.div>
+                <span className="text-[9px] font-bold text-[#4A415D] truncate w-full text-center leading-tight">
+                  {mem.display_name}
+                </span>
+              </button>
+            );
+          })}
         </div>
       )}
 
@@ -773,9 +790,16 @@ export function GroupChatModal({
           onChange={(e) => {
             const val = e.target.value;
             setText(val);
-            if (val.trim() && Date.now() - lastTypingPingRef.current > 2500) {
-              lastTypingPingRef.current = Date.now();
-              api.sendGroupTyping(initialGroup.id).catch(() => {});
+            if (val.trim()) {
+              setIAmTyping(true);
+              if (myTypingTimerRef.current !== null) window.clearTimeout(myTypingTimerRef.current);
+              myTypingTimerRef.current = window.setTimeout(() => setIAmTyping(false), 3500);
+              if (Date.now() - lastTypingPingRef.current > 2200) {
+                lastTypingPingRef.current = Date.now();
+                api.sendGroupTyping(initialGroup.id).catch(() => {});
+              }
+            } else {
+              setIAmTyping(false);
             }
           }}
           onPaste={handlePaste}
