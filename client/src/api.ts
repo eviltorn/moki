@@ -153,6 +153,8 @@ export const api = {
     request<{ is_pinned: boolean }>(`/chats/${peerUserId}/pin`, { method: 'POST' }),
   adminOpenDirectChat: (userId: number) =>
     request<{ response: AppResponse }>(`/admin/direct-chat/${userId}`, { method: 'POST' }),
+  adminDeleteTechChat: (responseId: number) =>
+    request<{ ok: boolean }>(`/admin/tech-chat/${responseId}`, { method: 'DELETE' }),
 
   // Group Chats
   getGroups: () => request<{ groups: GroupChat[] }>('/groups'),

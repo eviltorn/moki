@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowLeft, ExternalLink, ImagePlus, Lock, Pencil, Send, Share2, Smile, X } from 'lucide-react';
+import { ArrowLeft, ExternalLink, ImagePlus, Lock, Pencil, Send, Share2, Smile, Trash2, X } from 'lucide-react';
 import { api } from '../api';
 import { haptic, hapticSuccess, openTelegramChat } from '../telegram';
 import type { AppResponse, ChatMessage, User } from '../types';
@@ -267,6 +267,19 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
     }
   };
 
+  const handleCloseChat = async () => {
+    if (currentUser.is_admin && resp.is_tech && messages.length === 0) {
+      await api.adminDeleteTechChat(resp.id).catch(() => {});
+    }
+    onClose();
+  };
+
+  const handleDeleteTechChat = async () => {
+    if (!window.confirm('Видалити цей технічний чат?')) return;
+    await api.adminDeleteTechChat(resp.id).catch(() => {});
+    onClose();
+  };
+
   return (
     <motion.div
       ref={modalRef}
@@ -285,7 +298,7 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
       >
         <div className="flex items-center gap-2.5 min-w-0">
           <button
-            onClick={onClose}
+            onClick={handleCloseChat}
             className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center shrink-0 cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
@@ -312,41 +325,52 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
           </button>
         </div>
 
-        {peerSharedTg && peer?.username ? (
-          <button
-            onClick={() => openTelegramChat(peer.username)}
-            className="px-2.5 py-1.5 rounded-xl bg-emerald-500/25 border border-emerald-400/40 text-emerald-200 text-[11px] font-extrabold flex items-center gap-1 shrink-0 cursor-pointer"
-          >
-            <ExternalLink className="w-3.5 h-3.5" />
-            В Telegram
-          </button>
-        ) : !iSharedTg ? (
-          messages.length < 10 ? (
+        <div className="flex items-center gap-1.5 shrink-0">
+          {currentUser.is_admin && resp.is_tech && (
             <button
-              onClick={() =>
-                setError(`Поспілкуйтеся трохи! Кнопка "Дати TG" відкриється після 10 повідомлень (зараз ${messages.length}/10).`)
-              }
-              className="px-2.5 py-1.5 rounded-xl bg-white/10 text-white/65 text-[11px] font-extrabold flex items-center gap-1 shrink-0 cursor-pointer"
-              title="Відкриється після 10 повідомлень у чаті"
+              onClick={handleDeleteTechChat}
+              title="Видалити технічний чат"
+              className="w-8 h-8 rounded-xl bg-rose-500/30 hover:bg-rose-500/50 text-rose-100 flex items-center justify-center cursor-pointer"
             >
-              <Lock className="w-3 h-3" />
-              TG {messages.length}/10
+              <Trash2 className="w-4 h-4" />
             </button>
+          )}
+          {peerSharedTg && peer?.username ? (
+            <button
+              onClick={() => openTelegramChat(peer.username)}
+              className="px-2.5 py-1.5 rounded-xl bg-emerald-500/25 border border-emerald-400/40 text-emerald-200 text-[11px] font-extrabold flex items-center gap-1 shrink-0 cursor-pointer"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              В Telegram
+            </button>
+          ) : !iSharedTg ? (
+            messages.length < 10 ? (
+              <button
+                onClick={() =>
+                  setError(`Поспілкуйтеся трохи! Кнопка "Дати TG" відкриється після 10 повідомлень (зараз ${messages.length}/10).`)
+                }
+                className="px-2.5 py-1.5 rounded-xl bg-white/10 text-white/65 text-[11px] font-extrabold flex items-center gap-1 shrink-0 cursor-pointer"
+                title="Відкриється після 10 повідомлень у чаті"
+              >
+                <Lock className="w-3 h-3" />
+                TG {messages.length}/10
+              </button>
+            ) : (
+              <button
+                onClick={handleShareTelegram}
+                disabled={sharing}
+                className="px-2.5 py-1.5 rounded-xl bg-[#6C53A8] hover:bg-[#7A5EB8] text-white text-[11px] font-extrabold flex items-center gap-1 shrink-0 cursor-pointer disabled:opacity-50"
+              >
+                <Share2 className="w-3.5 h-3.5" />
+                Дати TG
+              </button>
+            )
           ) : (
-            <button
-              onClick={handleShareTelegram}
-              disabled={sharing}
-              className="px-2.5 py-1.5 rounded-xl bg-[#6C53A8] hover:bg-[#7A5EB8] text-white text-[11px] font-extrabold flex items-center gap-1 shrink-0 cursor-pointer disabled:opacity-50"
-            >
-              <Share2 className="w-3.5 h-3.5" />
-              Дати TG
-            </button>
-          )
-        ) : (
-          <span className="px-2 py-1 rounded-lg bg-white/10 text-[10px] font-bold text-white/70 shrink-0">
-            TG надіслано
-          </span>
-        )}
+            <span className="px-2 py-1 rounded-lg bg-white/10 text-[10px] font-bold text-white/70 shrink-0">
+              TG надіслано
+            </span>
+          )}
+        </div>
       </div>
 
       {/* Info Banner */}

@@ -1357,6 +1357,19 @@ export function createApiRoutes(): Hono<Env> {
     return c.json({ response: enrichResponse(created, me.id) }, 201);
   });
 
+  api.delete('/admin/tech-chat/:responseId', (c) => {
+    const me = c.get('user');
+    if (!me.is_admin) return c.json({ error: 'Тільки для адмінів та модераторів' }, 403);
+    const responseId = Number(c.req.param('responseId'));
+    const row = db.prepare('SELECT id, is_tech FROM responses WHERE id = ?').get(responseId) as
+      | { id: number; is_tech: number }
+      | undefined;
+    if (!row) return c.json({ ok: true });
+    if (!row.is_tech) return c.json({ error: 'Можна видаляти лише технічні чати' }, 400);
+    db.prepare('DELETE FROM responses WHERE id = ?').run(responseId);
+    return c.json({ ok: true });
+  });
+
   // --- Group Chats (Admin / Moderator created; no TG share, no TG push) ---
   api.get('/groups', (c) => {
     const me = c.get('user');
