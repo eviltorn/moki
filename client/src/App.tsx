@@ -56,6 +56,7 @@ export function App() {
   const [respondTarget, setRespondTarget] = useState<Application | null>(null);
   const [activeChat, setActiveChat] = useState<AppResponse | null>(null);
   const [activeGroup, setActiveGroup] = useState<GroupChat | null>(null);
+  const [topModal, setTopModal] = useState<'profile' | 'chat'>('profile');
   const [showFilters, setShowFilters] = useState(false);
   const [showAdmin, setShowAdmin] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
@@ -261,6 +262,7 @@ export function App() {
   const handleOpenUserProfile = async (userId: number) => {
     try {
       const res = await api.getUserProfile(userId);
+      setTopModal('profile');
       setSelectedApp(res.application);
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Не вдалося відкрити профіль');
@@ -283,7 +285,7 @@ export function App() {
       }
     }
     if (match) {
-      setSelectedApp(null);
+      setTopModal('chat');
       setActiveChat(match);
     } else {
       showToast('Чат із цим користувачем не знайдено');
@@ -319,8 +321,8 @@ export function App() {
   const handleAdminDirectChat = async (userId: number) => {
     try {
       const res = await api.adminOpenDirectChat(userId);
-      setSelectedApp(null);
       setShowAdmin(false);
+      setTopModal('chat');
       setActiveChat(res.response);
       api.getResponses().then(setResponses).catch(() => {});
     } catch (err) {
@@ -509,7 +511,10 @@ export function App() {
                   isAdmin={me.user.is_admin}
                   onDecision={handleDecision}
                   onOpenUserProfile={handleOpenUserProfile}
-                  onOpenChat={(resp) => setActiveChat(resp)}
+                  onOpenChat={(resp) => {
+                    setTopModal('chat');
+                    setActiveChat(resp);
+                  }}
                   onOpenGroup={(g) => setActiveGroup(g)}
                   onCreateGroup={handleCreateGroup}
                   onTogglePinChat={handleTogglePinChat}
@@ -710,9 +715,11 @@ export function App() {
                   key={`chat-${activeChat.id}`}
                   response={activeChat}
                   currentUser={me.user}
+                  zClass={topModal === 'chat' ? 'z-[60]' : 'z-50'}
                   onClose={() => {
                     setActiveChat(null);
-                    refreshAll();
+                    if (selectedApp) setTopModal('profile');
+                    refreshNotifications();
                   }}
                   onOpenUserProfile={handleOpenUserProfile}
                 />
@@ -744,12 +751,16 @@ export function App() {
                 <ProfileDetailModal
                   key={`profile-${selectedApp.id}-${selectedApp.user_id}`}
                   application={selectedApp}
-                  isOwn={selectedApp.user_id === me.user.id || Boolean(activeChat)}
+                  isOwn={selectedApp.user_id === me.user.id || (topModal === 'profile' && Boolean(activeChat))}
                   canModerate={me.user.is_admin}
+                  zClass={topModal === 'profile' ? 'z-[60]' : 'z-50'}
                   onAdminUpdated={() => refreshAll()}
                   onOpenChat={handleOpenChatWithUser}
                   onAdminDirectChat={handleAdminDirectChat}
-                  onClose={() => setSelectedApp(null)}
+                  onClose={() => {
+                    setSelectedApp(null);
+                    if (activeChat) setTopModal('chat');
+                  }}
                   onRespond={(app) => setRespondTarget(app)}
                   onToggleFavorite={handleToggleFavorite}
                   onReport={handleReport}

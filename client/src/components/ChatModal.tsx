@@ -9,6 +9,7 @@ import { ZoomableLightbox } from './ZoomableLightbox';
 interface Props {
   response: AppResponse;
   currentUser: User;
+  zClass?: string;
   onClose: () => void;
   onOpenUserProfile: (userId: number) => void;
 }
@@ -26,7 +27,7 @@ const MOKI_STICKERS = [
   { id: 'scary', url: '/stickers/scary.svg', label: 'Шок' },
 ];
 
-export function ChatModal({ response: initialResponse, currentUser, onClose, onOpenUserProfile }: Props) {
+export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-50', onClose, onOpenUserProfile }: Props) {
   const [resp, setResp] = useState<AppResponse>(initialResponse);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [text, setText] = useState('');
@@ -274,7 +275,7 @@ export function ChatModal({ response: initialResponse, currentUser, onClose, onO
       exit={{ x: '100%' }}
       transition={{ type: 'spring', damping: 28, stiffness: 300 }}
       style={{ paddingBottom: keyboardPad > 0 ? `${keyboardPad}px` : undefined }}
-      className="absolute inset-0 z-50 bg-[#FBF7F2] flex flex-col"
+      className={`absolute inset-0 ${zClass} bg-[#FBF7F2] flex flex-col`}
     >
       {/* Header */}
       <div
