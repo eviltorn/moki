@@ -65,6 +65,9 @@ export const SOFTWARE_TAGS = [
   'Cinema 4D',
   'Substance 3D',
   'Paint Tool SAI',
+  'Animate',
+  'CapCut',
+  'Affinity',
 ];
 
 export const AVAILABILITY_META: Record<'open' | 'queue' | 'closed', { label: string; dot: string; badge: string }> = {
