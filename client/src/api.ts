@@ -152,7 +152,9 @@ export const api = {
 
   // Minor In-App Chat
   getChatMessages: (responseId: number) =>
-    request<{ response: AppResponse; messages: ChatMessage[] }>(`/chats/${responseId}/messages`),
+    request<{ response: AppResponse; messages: ChatMessage[]; peer_typing?: boolean }>(`/chats/${responseId}/messages`),
+  sendChatTyping: (responseId: number) =>
+    request<{ ok: boolean }>(`/chats/${responseId}/typing`, { method: 'POST' }),
   sendChatMessage: (responseId: number, text: string, image_url?: string) =>
     request<{ message: ChatMessage }>(`/chats/${responseId}/messages`, {
       method: 'POST',
@@ -191,8 +193,11 @@ export const api = {
     request<{
       group: { id: number; title: string; description: string; member_count: number };
       members: GroupChatMember[];
+      typing_users?: { id: number; name: string }[];
       messages: GroupChatMessage[];
     }>(`/groups/${groupId}/messages`),
+  sendGroupTyping: (groupId: number) =>
+    request<{ ok: boolean }>(`/groups/${groupId}/typing`, { method: 'POST' }),
   sendGroupMessage: (groupId: number, text: string, image_url?: string, reply_to_id?: number | null) =>
     request<{ message: GroupChatMessage }>(`/groups/${groupId}/messages`, {
       method: 'POST',

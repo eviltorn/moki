@@ -39,6 +39,7 @@ export function GroupChatModal({
   const [groupDesc, setGroupDesc] = useState(initialGroup.description);
   const [memberCount, setMemberCount] = useState(initialGroup.member_count);
   const [members, setMembers] = useState<GroupChatMember[]>([]);
+  const [typingUsers, setTypingUsers] = useState<{ id: number; name: string }[]>([]);
   const [messages, setMessages] = useState<GroupChatMessage[]>([]);
   const [text, setText] = useState('');
   const [attachedImage, setAttachedImage] = useState('');
@@ -58,6 +59,7 @@ export function GroupChatModal({
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const sendingRef = useRef(false);
   const lastMsgIdRef = useRef(0);
+  const lastTypingPingRef = useRef(0);
   const [newBelowCount, setNewBelowCount] = useState(0);
   const longPressTimer = useRef<number | null>(null);
   const lastTapRef = useRef<{ msgId: number; time: number }>({ msgId: 0, time: 0 });
@@ -99,6 +101,7 @@ export function GroupChatModal({
       setGroupDesc(data.group.description);
       setMemberCount(data.group.member_count);
       setMembers(data.members ?? []);
+      setTypingUsers(data.typing_users ?? []);
       setMessages(data.messages);
 
       const nextLastId = data.messages.length > 0 ? data.messages[data.messages.length - 1].id : 0;
@@ -365,24 +368,35 @@ export function GroupChatModal({
 
       {/* Active Participants Bubble Strip (Zoom-style) */}
       {members.length > 0 && (
-        <div className="px-3 py-2 bg-white border-b border-[#EAE1D7] flex items-center gap-2.5 overflow-x-auto no-scrollbar shrink-0">
+        <div className="px-3 pt-2.5 pb-2 bg-white border-b border-[#EAE1D7] flex items-center gap-2.5 overflow-x-auto no-scrollbar shrink-0">
           {members.map((mem) => (
             <button
               key={mem.id}
               type="button"
               onClick={() => onOpenUserProfile(mem.id)}
               className="flex flex-col items-center gap-0.5 shrink-0 w-12 cursor-pointer group"
-              title={`${mem.display_name}${mem.is_online ? ' (Онлайн)' : ''}`}
+              title={`${mem.display_name}${mem.is_typing ? ' (друкує...)' : mem.is_online ? ' (Онлайн)' : ''}`}
             >
               <div className="relative">
+                {mem.is_typing && (
+                  <span className="absolute -top-2 left-1/2 -translate-x-1/2 z-10 px-1.5 py-0.5 rounded-full bg-[#6C53A8] text-white flex items-center gap-0.5 shadow-md">
+                    <span className="w-1 h-1 rounded-full bg-white animate-bounce [animation-delay:0ms]" />
+                    <span className="w-1 h-1 rounded-full bg-white animate-bounce [animation-delay:150ms]" />
+                    <span className="w-1 h-1 rounded-full bg-white animate-bounce [animation-delay:300ms]" />
+                  </span>
+                )}
                 <img
                   src={mem.avatar_url || '/artlink_logo.svg'}
                   alt={mem.display_name}
                   className={`w-9 h-9 rounded-full object-cover border-2 transition group-hover:scale-105 ${
-                    mem.is_online ? 'border-emerald-500' : 'border-[#E6DDD2] opacity-80'
+                    mem.is_typing
+                      ? 'border-[#8B6FC9] ring-2 ring-[#8B6FC9]/35'
+                      : mem.is_online
+                      ? 'border-emerald-500'
+                      : 'border-[#E6DDD2] opacity-80'
                   }`}
                 />
-                {mem.is_online && (
+                {mem.is_online && !mem.is_typing && (
                   <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-white" />
                 )}
               </div>
@@ -619,6 +633,24 @@ export function GroupChatModal({
         </button>
       )}
 
+      {typingUsers.length > 0 && (
+        <div className="px-4 py-1 text-[11px] font-bold text-[#6C53A8] flex items-center gap-1.5 shrink-0">
+          <span className="inline-flex gap-0.5">
+            <span className="w-1 h-1 rounded-full bg-[#6C53A8] animate-bounce [animation-delay:0ms]" />
+            <span className="w-1 h-1 rounded-full bg-[#6C53A8] animate-bounce [animation-delay:150ms]" />
+            <span className="w-1 h-1 rounded-full bg-[#6C53A8] animate-bounce [animation-delay:300ms]" />
+          </span>
+          <span className="truncate">
+            {typingUsers.length === 1
+              ? `${typingUsers[0].name} друкує...`
+              : `${typingUsers
+                  .slice(0, 2)
+                  .map((t) => t.name)
+                  .join(', ')}${typingUsers.length > 2 ? ` та ще ${typingUsers.length - 2}` : ''} друкують...`}
+          </span>
+        </div>
+      )}
+
       {error && (
         <div className="mx-4 mb-2 px-3 py-2 rounded-xl bg-rose-500/15 text-rose-500 text-xs font-bold text-center shrink-0">
           {error}
@@ -738,7 +770,14 @@ export function GroupChatModal({
           ref={textareaRef}
           rows={1}
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            const val = e.target.value;
+            setText(val);
+            if (val.trim() && Date.now() - lastTypingPingRef.current > 2500) {
+              lastTypingPingRef.current = Date.now();
+              api.sendGroupTyping(initialGroup.id).catch(() => {});
+            }
+          }}
           onPaste={handlePaste}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey && window.innerWidth >= 768) {

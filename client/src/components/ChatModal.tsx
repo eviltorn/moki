@@ -47,7 +47,9 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const sendingRef = useRef(false);
   const lastMsgIdRef = useRef(0);
+  const lastTypingPingRef = useRef(0);
   const [newBelowCount, setNewBelowCount] = useState(0);
+  const [peerTyping, setPeerTyping] = useState(false);
   const longPressTimer = useRef<number | null>(null);
   const lastTapRef = useRef<{ msgId: number; time: number }>({ msgId: 0, time: 0 });
   const didLongPress = useRef(false);
@@ -108,6 +110,7 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
       const data = await api.getChatMessages(resp.id);
       setResp(data.response);
       setMessages(data.messages);
+      setPeerTyping(Boolean(data.peer_typing));
 
       const nextLastId = data.messages.length > 0 ? data.messages[data.messages.length - 1].id : 0;
       const prevLastId = lastMsgIdRef.current;
@@ -337,13 +340,17 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
             <div className="min-w-0">
               <div className="text-sm font-extrabold truncate">{peer?.display_name ?? 'Митець'}</div>
               <div className="text-[10px] text-white/75 truncate">
-                {resp.is_tech
-                  ? '🛡️ Технічний чат MOKI'
-                  : resp.is_work
-                  ? '💼 Робочий чат MOKI'
-                  : peerSharedTg && peer?.username
-                  ? `@${peer.username}`
-                  : 'Внутрішній чат MOKI'}
+                {peerTyping ? (
+                  <span className="text-emerald-300 font-extrabold animate-pulse">друкує...</span>
+                ) : resp.is_tech ? (
+                  '🛡️ Технічний чат MOKI'
+                ) : resp.is_work ? (
+                  '💼 Робочий чат MOKI'
+                ) : peerSharedTg && peer?.username ? (
+                  `@${peer.username}`
+                ) : (
+                  'Внутрішній чат MOKI'
+                )}
               </div>
             </div>
           </button>
@@ -694,9 +701,14 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
           value={text}
           onPaste={handlePaste}
           onChange={(e) => {
-            setText(e.target.value);
+            const val = e.target.value;
+            setText(val);
             e.target.style.height = 'auto';
             e.target.style.height = `${Math.min(e.target.scrollHeight, 96)}px`;
+            if (val.trim() && Date.now() - lastTypingPingRef.current > 2500) {
+              lastTypingPingRef.current = Date.now();
+              api.sendChatTyping(resp.id).catch(() => {});
+            }
           }}
           onKeyDown={(e) => {
             // Desktop: Enter sends, Shift+Enter inserts newline; mobile touch keyboards keep Enter as newline

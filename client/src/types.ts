@@ -159,6 +159,7 @@ export interface GroupChatMember {
   display_name: string;
   avatar_url: string;
   is_online: boolean;
+  is_typing?: boolean;
   is_admin: boolean;
 }
 

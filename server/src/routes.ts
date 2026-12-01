@@ -37,6 +37,9 @@ type Env = {
 export function createApiRoutes(): Hono<Env> {
   const api = new Hono<Env>();
   const lastSeenCache = new Map<number, number>();
+  // In-memory typing indicators (TTL 5.5s, zero DB load)
+  const dmTypingMap = new Map<number, Map<number, number>>();
+  const groupTypingMap = new Map<number, Map<number, { name: string; expiresAt: number }>>();
 
   // Auth middleware
   api.use('*', async (c: Context<Env>, next: Next) => {
@@ -1165,10 +1168,27 @@ export function createApiRoutes(): Hono<Env> {
       }
     }
 
+    const dmMap = dmTypingMap.get(responseId);
+    const peerExp = dmMap?.get(peerId) ?? 0;
+    const peerTyping = peerExp > Date.now();
+
     return c.json({
       response: enrichResponse(respRow, me.id),
       messages,
+      peer_typing: peerTyping,
     });
+  });
+
+  api.post('/chats/:responseId/typing', (c) => {
+    const me = c.get('user');
+    const responseId = Number(c.req.param('responseId'));
+    let m = dmTypingMap.get(responseId);
+    if (!m) {
+      m = new Map();
+      dmTypingMap.set(responseId, m);
+    }
+    m.set(me.id, Date.now() + 5500);
+    return c.json({ ok: true });
   });
 
   api.post('/chats/:responseId/messages', async (c) => {
@@ -1226,6 +1246,7 @@ export function createApiRoutes(): Hono<Env> {
     const info = db
       .prepare('INSERT INTO chat_messages (response_id, sender_id, text, image_url) VALUES (?, ?, ?, ?)')
       .run(responseId, me.id, text, imageUrl);
+    dmTypingMap.get(responseId)?.delete(me.id);
 
     const newMsgId = Number(info.lastInsertRowid);
     if (fromId === me.id) {
@@ -1751,23 +1772,43 @@ export function createApiRoutes(): Hono<Env> {
       .all(gid) as Record<string, unknown>[];
 
     const nowMs = Date.now();
+    const gTyping = groupTypingMap.get(gid);
+    const typingUsers: { id: number; name: string }[] = [];
+    if (gTyping) {
+      for (const [uid, info] of gTyping.entries()) {
+        if (info.expiresAt <= nowMs) {
+          gTyping.delete(uid);
+        } else if (uid !== me.id) {
+          typingUsers.push({ id: uid, name: info.name });
+        }
+      }
+    }
+    const typingSet = new Set(typingUsers.map((t) => t.id));
+
     const members = memberRows
       .map((u) => {
+        const uid = Number(u.id);
         const lastSeenRaw = String(u.last_seen_at ?? '');
-        let isOnline = Number(u.id) === me.id;
+        let isOnline = uid === me.id || typingSet.has(uid);
         if (!isOnline && lastSeenRaw) {
           const ts = Date.parse(lastSeenRaw.includes('T') ? lastSeenRaw : `${lastSeenRaw.replace(' ', 'T')}Z`);
           if (Number.isFinite(ts) && nowMs - ts <= 10 * 60_000) isOnline = true;
         }
         return {
-          id: Number(u.id),
+          id: uid,
           display_name: String(u.display_name ?? 'Митець'),
           avatar_url: String(u.avatar_url ?? '/artlink_logo.svg'),
           is_online: isOnline,
+          is_typing: typingSet.has(uid),
           is_admin: Boolean(u.is_admin) || String(u.role) === 'owner' || String(u.role) === 'moderator',
         };
       })
-      .sort((a, b) => Number(b.is_online) - Number(a.is_online) || a.display_name.localeCompare(b.display_name));
+      .sort(
+        (a, b) =>
+          Number(b.is_typing) - Number(a.is_typing) ||
+          Number(b.is_online) - Number(a.is_online) ||
+          a.display_name.localeCompare(b.display_name)
+      );
 
     return c.json({
       group: {
@@ -1777,8 +1818,21 @@ export function createApiRoutes(): Hono<Env> {
         member_count: members.length,
       },
       members,
+      typing_users: typingUsers,
       messages,
     });
+  });
+
+  api.post('/groups/:id/typing', (c) => {
+    const me = c.get('user');
+    const gid = Number(c.req.param('id'));
+    let m = groupTypingMap.get(gid);
+    if (!m) {
+      m = new Map();
+      groupTypingMap.set(gid, m);
+    }
+    m.set(me.id, { name: me.display_name, expiresAt: Date.now() + 5500 });
+    return c.json({ ok: true });
   });
 
   api.post('/groups/:id/messages', async (c) => {
@@ -1839,6 +1893,7 @@ export function createApiRoutes(): Hono<Env> {
     const info = db
       .prepare('INSERT INTO group_chat_messages (group_id, sender_id, text, image_url, reply_to_id) VALUES (?, ?, ?, ?, ?)')
       .run(gid, me.id, text, imageUrl, replyToId);
+    groupTypingMap.get(gid)?.delete(me.id);
     const newId = Number(info.lastInsertRowid);
     db.prepare(
       'UPDATE group_chat_members SET last_read_msg_id = MAX(last_read_msg_id, ?) WHERE group_id = ? AND user_id = ?'
