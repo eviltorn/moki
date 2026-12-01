@@ -15,7 +15,7 @@ export function RespondModal({ application, hasOwnApp, onClose, onSubmit, onGoCr
   const [message, setMessage] = useState('');
 
   return (
-    <div className="absolute inset-0 z-[60] bg-[#2B243A]/65 backdrop-blur-sm flex items-end justify-center">
+    <div className="absolute inset-0 z-[70] bg-[#2B243A]/65 backdrop-blur-sm flex items-end justify-center">
       <motion.div
         initial={{ y: '100%' }}
         animate={{ y: 0 }}
