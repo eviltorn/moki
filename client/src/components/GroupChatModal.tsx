@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowLeft, ImagePlus, LogOut, Pencil, Reply, Send, Shield, Smile, Trash2, Users, X } from 'lucide-react';
+import { ArrowLeft, AtSign, ImagePlus, LogOut, Pencil, Reply, Send, Shield, Smile, Trash2, User as UserIcon, Users, X } from 'lucide-react';
 import { api } from '../api';
 import { haptic } from '../telegram';
 import type { GroupChat, GroupChatMember, GroupChatMessage } from '../types';
@@ -47,6 +47,7 @@ export function GroupChatModal({
   const [showStickers, setShowStickers] = useState(false);
   const [editingMsg, setEditingMsg] = useState<GroupChatMessage | null>(null);
   const [replyTo, setReplyTo] = useState<GroupChatMessage | null>(null);
+  const [selectedMember, setSelectedMember] = useState<GroupChatMember | null>(null);
   const [lightboxImg, setLightboxImg] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
@@ -378,54 +379,110 @@ export function GroupChatModal({
 
       {/* Active Participants Bubble Strip (Zoom-style) */}
       {members.length > 0 && (
-        <div className="px-3 pt-4 pb-2 bg-white border-b border-[#EAE1D7] flex items-center gap-2.5 overflow-x-auto no-scrollbar shrink-0">
-          {members.map((mem) => {
-            const isTypingNow = Boolean(mem.is_typing) || (mem.id === currentUserId && iAmTyping);
-            return (
-              <button
-                key={mem.id}
-                type="button"
-                onClick={() => onOpenUserProfile(mem.id)}
-                className="flex flex-col items-center gap-0.5 shrink-0 w-12 cursor-pointer group"
-                title={`${mem.display_name}${isTypingNow ? ' (друкує...)' : mem.is_online ? ' (Онлайн)' : ''}`}
-              >
-                <motion.div
-                  animate={isTypingNow ? { y: [0, -5, 0] } : { y: 0 }}
-                  transition={
-                    isTypingNow
-                      ? { duration: 1.05, repeat: Infinity, ease: 'easeInOut' }
-                      : { duration: 0.2 }
-                  }
-                  className="relative"
+        <div className="relative z-10 bg-white border-b border-[#EAE1D7] shrink-0">
+          <div className="px-3 pt-4 pb-2 flex items-center gap-2.5 overflow-x-auto no-scrollbar">
+            {members.map((mem) => {
+              const isTypingNow = Boolean(mem.is_typing) || (mem.id === currentUserId && iAmTyping);
+              const isSelected = selectedMember?.id === mem.id;
+              return (
+                <button
+                  key={mem.id}
+                  type="button"
+                  onClick={() => {
+                    haptic('light');
+                    setSelectedMember(isSelected ? null : mem);
+                  }}
+                  className="flex flex-col items-center gap-0.5 shrink-0 w-12 cursor-pointer group"
+                  title={`${mem.display_name}${isTypingNow ? ' (друкує...)' : mem.is_online ? ' (Онлайн)' : ''}`}
                 >
-                  {isTypingNow && (
-                    <span className="absolute -top-3 left-1/2 -translate-x-1/2 z-10 px-1.5 py-0.5 rounded-full bg-[#6C53A8] text-white flex items-center gap-0.5 shadow-md">
-                      <span className="w-1 h-1 rounded-full bg-white animate-bounce [animation-delay:0ms]" />
-                      <span className="w-1 h-1 rounded-full bg-white animate-bounce [animation-delay:150ms]" />
-                      <span className="w-1 h-1 rounded-full bg-white animate-bounce [animation-delay:300ms]" />
-                    </span>
-                  )}
-                  <img
-                    src={mem.avatar_url || '/artlink_logo.svg'}
-                    alt={mem.display_name}
-                    className={`w-9 h-9 rounded-full object-cover border-2 transition group-hover:scale-105 ${
+                  <motion.div
+                    animate={isTypingNow ? { y: [0, -5, 0] } : { y: 0 }}
+                    transition={
                       isTypingNow
-                        ? 'border-[#8B6FC9] ring-2 ring-[#8B6FC9]/40'
-                        : mem.is_online
-                        ? 'border-emerald-500'
-                        : 'border-[#E6DDD2] opacity-80'
-                    }`}
-                  />
-                  {mem.is_online && !isTypingNow && (
-                    <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-white" />
-                  )}
-                </motion.div>
-                <span className="text-[9px] font-bold text-[#4A415D] truncate w-full text-center leading-tight">
-                  {mem.display_name}
-                </span>
-              </button>
-            );
-          })}
+                        ? { duration: 1.05, repeat: Infinity, ease: 'easeInOut' }
+                        : { duration: 0.2 }
+                    }
+                    className="relative"
+                  >
+                    {isTypingNow && (
+                      <span className="absolute -top-3 left-1/2 -translate-x-1/2 z-10 px-1.5 py-0.5 rounded-full bg-[#6C53A8] text-white flex items-center gap-0.5 shadow-md">
+                        <span className="w-1 h-1 rounded-full bg-white animate-bounce [animation-delay:0ms]" />
+                        <span className="w-1 h-1 rounded-full bg-white animate-bounce [animation-delay:150ms]" />
+                        <span className="w-1 h-1 rounded-full bg-white animate-bounce [animation-delay:300ms]" />
+                      </span>
+                    )}
+                    <img
+                      src={mem.avatar_url || '/artlink_logo.svg'}
+                      alt={mem.display_name}
+                      className={`w-9 h-9 rounded-full object-cover border-2 transition group-hover:scale-105 ${
+                        isSelected
+                          ? 'border-[#6C53A8] ring-2 ring-[#6C53A8]/50 scale-105'
+                          : isTypingNow
+                          ? 'border-[#8B6FC9] ring-2 ring-[#8B6FC9]/40'
+                          : mem.is_online
+                          ? 'border-emerald-500'
+                          : 'border-[#E6DDD2] opacity-80'
+                      }`}
+                    />
+                    {mem.is_online && !isTypingNow && (
+                      <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-white" />
+                    )}
+                  </motion.div>
+                  <span className="text-[9px] font-bold text-[#4A415D] truncate w-full text-center leading-tight">
+                    {mem.display_name}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Member Action Popover: Mention or Open Profile */}
+          {selectedMember && (
+            <div className="px-3 pb-2.5 pt-1 flex items-center justify-between gap-2 border-t border-[#EAE1D7]/70 bg-[#FBF7F2]">
+              <div className="flex items-center gap-2 min-w-0">
+                <img
+                  src={selectedMember.avatar_url || '/artlink_logo.svg'}
+                  alt=""
+                  className="w-6 h-6 rounded-full object-cover shrink-0 border border-[#E4DAD0]"
+                />
+                <span className="text-xs font-extrabold text-[#2B243A] truncate">{selectedMember.display_name}</span>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const mention = `${selectedMember.display_name}, `;
+                    setText((prev) => (prev.trim() ? `${prev.trimEnd()} ${mention}` : mention));
+                    setSelectedMember(null);
+                    setTimeout(() => textareaRef.current?.focus(), 40);
+                  }}
+                  className="px-2.5 py-1 rounded-xl bg-[#6C53A8] hover:bg-[#5D4696] text-white text-[11px] font-extrabold inline-flex items-center gap-1 cursor-pointer transition active:scale-95"
+                >
+                  <AtSign className="w-3 h-3" />
+                  Згадати
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const uid = selectedMember.id;
+                    setSelectedMember(null);
+                    onOpenUserProfile(uid);
+                  }}
+                  className="px-2.5 py-1 rounded-xl bg-[#EDE6F7] hover:brightness-95 text-[#4E3B7D] text-[11px] font-extrabold inline-flex items-center gap-1 cursor-pointer transition active:scale-95"
+                >
+                  <UserIcon className="w-3 h-3" />
+                  Профіль
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedMember(null)}
+                  className="p-1 text-[#8C829E] cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -440,7 +497,10 @@ export function GroupChatModal({
         onScroll={() => {
           if (newBelowCount > 0 && isNearBottom()) setNewBelowCount(0);
         }}
-        onClick={() => setActiveActionMsgId(null)}
+        onClick={() => {
+          setActiveActionMsgId(null);
+          setSelectedMember(null);
+        }}
         className="flex-1 overflow-y-auto px-4 py-3 space-y-2.5 relative"
       >
         {messages.length === 0 && (
