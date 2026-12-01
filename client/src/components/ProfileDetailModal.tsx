@@ -12,6 +12,7 @@ interface Props {
   canModerate?: boolean;
   onAdminUpdated?: () => void;
   onOpenChat?: (userId: number) => void;
+  onAdminDirectChat?: (userId: number) => void;
   onClose: () => void;
   onRespond: (app: Application) => void;
   onToggleFavorite: (app: Application) => void;
@@ -24,6 +25,7 @@ export function ProfileDetailModal({
   canModerate = false,
   onAdminUpdated,
   onOpenChat,
+  onAdminDirectChat,
   onClose,
   onRespond,
   onToggleFavorite,
@@ -250,6 +252,15 @@ export function ProfileDetailModal({
                 <Star className={`w-4 h-4 text-[#F3B76B] ${appState.is_favorited ? 'fill-current' : ''}`} />
                 {appState.is_favorited ? 'В обраному' : 'В обране'}
               </button>
+              {canModerate && onAdminDirectChat && !appState.has_chat && (
+                <button
+                  type="button"
+                  onClick={() => onAdminDirectChat(appState.user_id)}
+                  className="col-span-2 py-2 rounded-xl bg-rose-600/90 hover:bg-rose-700 text-white font-bold text-xs shadow-sm active:scale-95 transition cursor-pointer"
+                >
+                  🛡️ Написати напряму (технічний чат)
+                </button>
+              )}
             </div>
           )}
         </div>

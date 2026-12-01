@@ -7,6 +7,8 @@ import type {
   ChatMessage,
   ContactItem,
   FilterState,
+  GroupChat,
+  GroupChatMessage,
   MePayload,
   User,
 } from './types';
@@ -149,6 +151,44 @@ export const api = {
     request<{ response: AppResponse }>(`/chats/${responseId}/share-telegram`, { method: 'POST' }),
   togglePinChat: (peerUserId: number) =>
     request<{ is_pinned: boolean }>(`/chats/${peerUserId}/pin`, { method: 'POST' }),
+  adminOpenDirectChat: (userId: number) =>
+    request<{ response: AppResponse }>(`/admin/direct-chat/${userId}`, { method: 'POST' }),
+
+  // Group Chats
+  getGroups: () => request<{ groups: GroupChat[] }>('/groups'),
+  adminCreateGroup: (title: string, description: string, challenge_id?: number | null) =>
+    request<{ id: number }>('/admin/groups', {
+      method: 'POST',
+      body: JSON.stringify({ title, description, challenge_id: challenge_id ?? null }),
+    }),
+  adminCloseGroup: (groupId: number) =>
+    request<{ ok: boolean }>(`/admin/groups/${groupId}`, { method: 'DELETE' }),
+  joinGroup: (groupId: number) =>
+    request<{ ok: boolean }>(`/groups/${groupId}/join`, { method: 'POST' }),
+  leaveGroup: (groupId: number) =>
+    request<{ ok: boolean }>(`/groups/${groupId}/leave`, { method: 'POST' }),
+  getGroupMessages: (groupId: number) =>
+    request<{
+      group: { id: number; title: string; description: string; member_count: number };
+      messages: GroupChatMessage[];
+    }>(`/groups/${groupId}/messages`),
+  sendGroupMessage: (groupId: number, text: string, image_url?: string) =>
+    request<{ message: GroupChatMessage }>(`/groups/${groupId}/messages`, {
+      method: 'POST',
+      body: JSON.stringify({ text, image_url }),
+    }),
+  editGroupMessage: (groupId: number, msgId: number, text: string) =>
+    request<{ message: GroupChatMessage }>(`/groups/${groupId}/messages/${msgId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ text }),
+    }),
+  deleteGroupMessage: (groupId: number, msgId: number) =>
+    request<{ ok: boolean }>(`/groups/${groupId}/messages/${msgId}`, { method: 'DELETE' }),
+  reactToGroupMessage: (groupId: number, msgId: number, emoji: string) =>
+    request<{ reactions: Record<string, string> }>(`/groups/${groupId}/messages/${msgId}/react`, {
+      method: 'POST',
+      body: JSON.stringify({ emoji }),
+    }),
   reactToChatMessage: (responseId: number, msgId: number, emoji: string) =>
     request<{ reactions: Record<string, string> }>(`/chats/${responseId}/messages/${msgId}/react`, {
       method: 'POST',

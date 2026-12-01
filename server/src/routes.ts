@@ -1047,7 +1047,7 @@ export function createApiRoutes(): Hono<Env> {
     const text = String(body.text ?? '').trim().slice(0, 600);
     const imageUrl = String(body.image_url ?? '').trim().slice(0, 300);
     if (!text && !imageUrl) return c.json({ error: 'Повідомлення порожнє' }, 400);
-    if (text && containsLinksOrMentions(text)) {
+    if (!me.is_admin && text && containsLinksOrMentions(text)) {
       return c.json(
         {
           error:
@@ -1110,27 +1110,28 @@ export function createApiRoutes(): Hono<Env> {
     }
 
     const peerId = fromId === me.id ? toId : fromId;
-    const peerLastReadId =
-      fromId === me.id ? Number(respRow.to_last_read_msg_id ?? 0) : Number(respRow.from_last_read_msg_id ?? 0);
-    const prevUnreadForPeer = (
+    // Smart anti-spam push: send TG notification if sender hasn't sent another message in this chat within the last 3 minutes
+    const recentSentByMe = (
       db
-        .prepare('SELECT COUNT(*) as c FROM chat_messages WHERE response_id = ? AND sender_id != ? AND id > ? AND id < ?')
-        .get(responseId, peerId, peerLastReadId, newMsgId) as { c: number }
+        .prepare(
+          `SELECT COUNT(*) as c FROM chat_messages
+           WHERE response_id = ? AND sender_id = ? AND id < ?
+             AND created_at >= datetime('now', '-3 minutes')`
+        )
+        .get(responseId, me.id, newMsgId) as { c: number }
     ).c;
 
     const peer = getUserById(peerId);
-    // Send Telegram push ONLY if the recipient doesn't already have unread messages in this chat
-    if (peer && peer.notifications_enabled && prevUnreadForPeer === 0) {
+    if (peer && peer.notifications_enabled && recentSentByMe === 0) {
       const preview = text
         ? text.slice(0, 140)
         : imageUrl.startsWith('/stickers/')
         ? '✨ Стікер MOKI'
         : '🖼️ Зображення';
-      await notifyUser(
-        peer.telegram_id,
-        `💬 <b>У вас нове повідомлення в MOKI від ${me.display_name}:</b>\n${preview}`,
-        process.env.WEBAPP_URL
-      );
+      const header = Number(respRow.is_tech)
+        ? `🛡️ <b>Технічне повідомлення MOKI від ${me.display_name}:</b>`
+        : `💬 <b>У вас нове повідомлення в MOKI від ${me.display_name}:</b>`;
+      await notifyUser(peer.telegram_id, `${header}\n${preview}`, process.env.WEBAPP_URL);
     }
 
     const row = db.prepare('SELECT * FROM chat_messages WHERE id = ?').get(newMsgId) as Record<
@@ -1288,6 +1289,406 @@ export function createApiRoutes(): Hono<Env> {
     }
     db.prepare('INSERT OR IGNORE INTO pinned_chats (user_id, peer_user_id) VALUES (?, ?)').run(me.id, peerUserId);
     return c.json({ is_pinned: true });
+  });
+
+  // --- Admin / Moderator Direct Technical Chat (no match required) ---
+  api.post('/admin/direct-chat/:userId', (c) => {
+    const me = c.get('user');
+    if (!me.is_admin) return c.json({ error: 'Тільки для адмінів та модераторів' }, 403);
+    const targetId = Number(c.req.param('userId'));
+    if (!targetId || targetId === me.id) return c.json({ error: 'Некоректний користувач' }, 400);
+    const targetUser = getUserById(targetId);
+    if (!targetUser) return c.json({ error: 'Користувача не знайдено' }, 404);
+
+    // Reuse existing accepted chat if present (and mark it technical if requested)
+    const existing = db
+      .prepare(
+        `SELECT * FROM responses
+         WHERE status = 'accepted'
+           AND ((from_user_id = ? AND to_user_id = ?) OR (from_user_id = ? AND to_user_id = ?))
+         ORDER BY id ASC LIMIT 1`
+      )
+      .get(me.id, targetId, targetId, me.id) as Record<string, unknown> | undefined;
+
+    if (existing) {
+      return c.json({ response: enrichResponse(existing, me.id) });
+    }
+
+    // Find any application of target user, or create a hidden archived tech placeholder
+    let appRow = db
+      .prepare('SELECT id FROM applications WHERE user_id = ? ORDER BY id DESC LIMIT 1')
+      .get(targetId) as { id: number } | undefined;
+
+    if (!appRow) {
+      const appInfo = db
+        .prepare(
+          `INSERT INTO applications (user_id, category, title, description, tags, artworks, status)
+           VALUES (?, 'art_friend', 'Технічний чат MOKI', 'Службове звернення адміністрації', '[]', '[]', 'archived')`
+        )
+        .run(targetId);
+      appRow = { id: Number(appInfo.lastInsertRowid) };
+    }
+
+    // Check if there was already a pending/rejected response on this app from me -> upgrade it
+    const existingAny = db
+      .prepare('SELECT * FROM responses WHERE application_id = ? AND from_user_id = ?')
+      .get(appRow.id, me.id) as Record<string, unknown> | undefined;
+
+    if (existingAny) {
+      db.prepare("UPDATE responses SET status = 'accepted', is_tech = 1 WHERE id = ?").run(Number(existingAny.id));
+      const updated = db.prepare('SELECT * FROM responses WHERE id = ?').get(Number(existingAny.id)) as Record<
+        string,
+        unknown
+      >;
+      return c.json({ response: enrichResponse(updated, me.id) });
+    }
+
+    const info = db
+      .prepare(
+        `INSERT INTO responses (application_id, from_user_id, to_user_id, kind, message, status, is_tech)
+         VALUES (?, ?, ?, 'response', 'Технічний чат адміністрації MOKI', 'accepted', 1)`
+      )
+      .run(appRow.id, me.id, targetId);
+
+    const created = db.prepare('SELECT * FROM responses WHERE id = ?').get(Number(info.lastInsertRowid)) as Record<
+      string,
+      unknown
+    >;
+    return c.json({ response: enrichResponse(created, me.id) }, 201);
+  });
+
+  // --- Group Chats (Admin / Moderator created; no TG share, no TG push) ---
+  api.get('/groups', (c) => {
+    const me = c.get('user');
+    const rows = db
+      .prepare('SELECT * FROM group_chats WHERE is_closed = 0 ORDER BY id DESC')
+      .all() as Record<string, unknown>[];
+
+    const groups = rows.map((g) => {
+      const gid = Number(g.id);
+      const memberCount = (
+        db.prepare('SELECT COUNT(*) as c FROM group_chat_members WHERE group_id = ?').get(gid) as { c: number }
+      ).c;
+      const myMember = db
+        .prepare('SELECT last_read_msg_id FROM group_chat_members WHERE group_id = ? AND user_id = ?')
+        .get(gid, me.id) as { last_read_msg_id: number } | undefined;
+
+      const lastRow = db
+        .prepare(
+          `SELECT m.text, m.image_url, m.created_at, u.display_name as sender_name
+           FROM group_chat_messages m
+           JOIN users u ON u.id = m.sender_id
+           WHERE m.group_id = ?
+           ORDER BY m.id DESC LIMIT 1`
+        )
+        .get(gid) as { text?: string; image_url?: string; created_at?: string; sender_name?: string } | undefined;
+
+      let lastMessage = '';
+      let lastMessageAt = String(g.created_at ?? '');
+      if (lastRow) {
+        const imgUrl = String(lastRow.image_url ?? '');
+        const bodyText =
+          String(lastRow.text ?? '').trim() ||
+          (imgUrl.startsWith('/stickers/') ? '✨ Стікер' : imgUrl ? '🖼️ Зображення' : '');
+        lastMessage = lastRow.sender_name ? `${lastRow.sender_name}: ${bodyText}` : bodyText;
+        if (lastRow.created_at) lastMessageAt = String(lastRow.created_at);
+      }
+
+      let unreadCount = 0;
+      if (myMember) {
+        unreadCount = (
+          db
+            .prepare(
+              'SELECT COUNT(*) as c FROM group_chat_messages WHERE group_id = ? AND sender_id != ? AND id > ?'
+            )
+            .get(gid, me.id, Number(myMember.last_read_msg_id ?? 0)) as { c: number }
+        ).c;
+      }
+
+      return {
+        id: gid,
+        title: String(g.title ?? ''),
+        description: String(g.description ?? ''),
+        challenge_id: g.challenge_id !== null && g.challenge_id !== undefined ? Number(g.challenge_id) : null,
+        creator_id: Number(g.creator_id),
+        is_closed: Boolean(g.is_closed),
+        member_count: memberCount,
+        is_member: Boolean(myMember),
+        unread_count: unreadCount,
+        last_message: lastMessage,
+        last_message_at: lastMessageAt,
+        created_at: String(g.created_at ?? ''),
+      };
+    });
+
+    groups.sort((a, b) => {
+      if (a.is_member !== b.is_member) return a.is_member ? -1 : 1;
+      const uDiff = b.unread_count - a.unread_count;
+      if (uDiff !== 0) return uDiff;
+      return b.last_message_at.localeCompare(a.last_message_at);
+    });
+
+    return c.json({ groups });
+  });
+
+  api.post('/admin/groups', async (c) => {
+    const me = c.get('user');
+    if (!me.is_admin) return c.json({ error: 'Тільки для адмінів та модераторів' }, 403);
+    const body = await c.req.json();
+    const title = String(body.title ?? '').trim().slice(0, 80);
+    const description = String(body.description ?? '').trim().slice(0, 240);
+    const challengeId = body.challenge_id ? Number(body.challenge_id) : null;
+    if (title.length < 2) return c.json({ error: 'Вкажіть назву групового чату' }, 400);
+
+    const info = db
+      .prepare('INSERT INTO group_chats (title, description, challenge_id, creator_id) VALUES (?, ?, ?, ?)')
+      .run(title, description, challengeId, me.id);
+    const gid = Number(info.lastInsertRowid);
+    db.prepare('INSERT OR IGNORE INTO group_chat_members (group_id, user_id) VALUES (?, ?)').run(gid, me.id);
+    addModerationLog(me.id, me.display_name, 'create_group_chat', `Група #${gid}: ${title}`);
+    return c.json({ id: gid }, 201);
+  });
+
+  api.delete('/admin/groups/:id', (c) => {
+    const me = c.get('user');
+    if (!me.is_admin) return c.json({ error: 'Тільки для адмінів та модераторів' }, 403);
+    const gid = Number(c.req.param('id'));
+    db.prepare('UPDATE group_chats SET is_closed = 1 WHERE id = ?').run(gid);
+    addModerationLog(me.id, me.display_name, 'close_group_chat', `Закрито групу #${gid}`);
+    return c.json({ ok: true });
+  });
+
+  api.post('/groups/:id/join', (c) => {
+    const me = c.get('user');
+    const gid = Number(c.req.param('id'));
+    const g = db.prepare('SELECT id, is_closed FROM group_chats WHERE id = ?').get(gid) as
+      | { id: number; is_closed: number }
+      | undefined;
+    if (!g || g.is_closed) return c.json({ error: 'Груповий чат недоступний' }, 404);
+    db.prepare('INSERT OR IGNORE INTO group_chat_members (group_id, user_id) VALUES (?, ?)').run(gid, me.id);
+    return c.json({ ok: true });
+  });
+
+  api.post('/groups/:id/leave', (c) => {
+    const me = c.get('user');
+    const gid = Number(c.req.param('id'));
+    db.prepare('DELETE FROM group_chat_members WHERE group_id = ? AND user_id = ?').run(gid, me.id);
+    return c.json({ ok: true });
+  });
+
+  api.get('/groups/:id/messages', (c) => {
+    const me = c.get('user');
+    const gid = Number(c.req.param('id'));
+    const g = db.prepare('SELECT * FROM group_chats WHERE id = ? AND is_closed = 0').get(gid) as
+      | Record<string, unknown>
+      | undefined;
+    if (!g) return c.json({ error: 'Груповий чат недоступний' }, 404);
+
+    // Auto-join on open so clicking a group seamlessly enters it
+    db.prepare('INSERT OR IGNORE INTO group_chat_members (group_id, user_id) VALUES (?, ?)').run(gid, me.id);
+
+    const rows = db
+      .prepare(
+        `SELECT m.*, u.display_name as sender_name, u.avatar_url as sender_avatar, u.role as sender_role, u.is_admin as sender_is_admin
+         FROM group_chat_messages m
+         JOIN users u ON u.id = m.sender_id
+         WHERE m.group_id = ?
+         ORDER BY m.id ASC
+         LIMIT 200`
+      )
+      .all(gid) as Record<string, unknown>[];
+
+    const messages = rows.map((m) => ({
+      id: Number(m.id),
+      group_id: Number(m.group_id),
+      sender_id: Number(m.sender_id),
+      sender_name: String(m.sender_name ?? 'Митець'),
+      sender_avatar: String(m.sender_avatar ?? '/artlink_logo.svg'),
+      sender_is_admin:
+        Boolean(m.sender_is_admin) || String(m.sender_role) === 'owner' || String(m.sender_role) === 'moderator',
+      text: String(m.text ?? ''),
+      image_url: String(m.image_url ?? ''),
+      edited_at: String(m.edited_at ?? ''),
+      reactions: JSON.parse(String(m.reactions || '{}')) as Record<string, string>,
+      created_at: String(m.created_at ?? ''),
+    }));
+
+    const maxId = messages.length > 0 ? messages[messages.length - 1].id : 0;
+    if (maxId > 0) {
+      db.prepare(
+        'UPDATE group_chat_members SET last_read_msg_id = MAX(last_read_msg_id, ?) WHERE group_id = ? AND user_id = ?'
+      ).run(maxId, gid, me.id);
+    }
+
+    const memberCount = (
+      db.prepare('SELECT COUNT(*) as c FROM group_chat_members WHERE group_id = ?').get(gid) as { c: number }
+    ).c;
+
+    return c.json({
+      group: {
+        id: gid,
+        title: String(g.title ?? ''),
+        description: String(g.description ?? ''),
+        member_count: memberCount,
+      },
+      messages,
+    });
+  });
+
+  api.post('/groups/:id/messages', async (c) => {
+    const me = c.get('user');
+    const gid = Number(c.req.param('id'));
+    const body = await c.req.json();
+    const text = String(body.text ?? '').trim().slice(0, 600);
+    const imageUrl = String(body.image_url ?? '').trim().slice(0, 300);
+    if (!text && !imageUrl) return c.json({ error: 'Повідомлення порожнє' }, 400);
+
+    // Links & @mentions are allowed ONLY for admins / moderators in group chats
+    if (!me.is_admin && text && containsLinksOrMentions(text)) {
+      return c.json(
+        {
+          error:
+            'Посилання та @згадки у груповому чаті заборонені. Щоб перейти до приватного спілкування, натисніть на нік учасника.',
+        },
+        400
+      );
+    }
+
+    const g = db.prepare('SELECT id, is_closed FROM group_chats WHERE id = ?').get(gid) as
+      | { id: number; is_closed: number }
+      | undefined;
+    if (!g || g.is_closed) return c.json({ error: 'Груповий чат недоступний' }, 404);
+
+    db.prepare('INSERT OR IGNORE INTO group_chat_members (group_id, user_id) VALUES (?, ?)').run(gid, me.id);
+
+    // 3s duplicate message guard
+    const recentDup = db
+      .prepare(
+        `SELECT * FROM group_chat_messages
+         WHERE group_id = ? AND sender_id = ? AND text = ? AND image_url = ?
+           AND created_at >= datetime('now', '-3 seconds')
+         ORDER BY id DESC LIMIT 1`
+      )
+      .get(gid, me.id, text, imageUrl) as Record<string, unknown> | undefined;
+
+    if (recentDup) {
+      return c.json({
+        message: {
+          id: Number(recentDup.id),
+          group_id: gid,
+          sender_id: me.id,
+          sender_name: me.display_name,
+          sender_avatar: me.avatar_url || '/artlink_logo.svg',
+          sender_is_admin: me.is_admin,
+          text: String(recentDup.text ?? ''),
+          image_url: String(recentDup.image_url ?? ''),
+          edited_at: String(recentDup.edited_at ?? ''),
+          reactions: JSON.parse(String(recentDup.reactions || '{}')) as Record<string, string>,
+          created_at: String(recentDup.created_at ?? ''),
+        },
+      });
+    }
+
+    const info = db
+      .prepare('INSERT INTO group_chat_messages (group_id, sender_id, text, image_url) VALUES (?, ?, ?, ?)')
+      .run(gid, me.id, text, imageUrl);
+    const newId = Number(info.lastInsertRowid);
+    db.prepare(
+      'UPDATE group_chat_members SET last_read_msg_id = MAX(last_read_msg_id, ?) WHERE group_id = ? AND user_id = ?'
+    ).run(newId, gid, me.id);
+
+    const row = db.prepare('SELECT * FROM group_chat_messages WHERE id = ?').get(newId) as Record<string, unknown>;
+    return c.json(
+      {
+        message: {
+          id: Number(row.id),
+          group_id: gid,
+          sender_id: me.id,
+          sender_name: me.display_name,
+          sender_avatar: me.avatar_url || '/artlink_logo.svg',
+          sender_is_admin: me.is_admin,
+          text: String(row.text ?? ''),
+          image_url: String(row.image_url ?? ''),
+          edited_at: String(row.edited_at ?? ''),
+          reactions: {},
+          created_at: String(row.created_at ?? ''),
+        },
+      },
+      201
+    );
+  });
+
+  api.patch('/groups/:id/messages/:msgId', async (c) => {
+    const me = c.get('user');
+    const gid = Number(c.req.param('id'));
+    const msgId = Number(c.req.param('msgId'));
+    const body = await c.req.json();
+    const text = String(body.text ?? '').trim().slice(0, 600);
+    if (!text) return c.json({ error: 'Текст не може бути порожнім' }, 400);
+    if (!me.is_admin && containsLinksOrMentions(text)) {
+      return c.json({ error: 'Посилання та @згадки заборонені у груповому чаті.' }, 400);
+    }
+    const msgRow = db
+      .prepare('SELECT * FROM group_chat_messages WHERE id = ? AND group_id = ?')
+      .get(msgId, gid) as Record<string, unknown> | undefined;
+    if (!msgRow) return c.json({ error: 'Повідомлення не знайдено' }, 404);
+    if (Number(msgRow.sender_id) !== me.id) return c.json({ error: 'Можна редагувати лише власні повідомлення' }, 403);
+
+    db.prepare("UPDATE group_chat_messages SET text = ?, edited_at = datetime('now') WHERE id = ?").run(text, msgId);
+    const updated = db.prepare('SELECT * FROM group_chat_messages WHERE id = ?').get(msgId) as Record<string, unknown>;
+    return c.json({
+      message: {
+        id: Number(updated.id),
+        group_id: gid,
+        sender_id: me.id,
+        sender_name: me.display_name,
+        sender_avatar: me.avatar_url || '/artlink_logo.svg',
+        sender_is_admin: me.is_admin,
+        text: String(updated.text ?? ''),
+        image_url: String(updated.image_url ?? ''),
+        edited_at: String(updated.edited_at ?? ''),
+        reactions: JSON.parse(String(updated.reactions || '{}')) as Record<string, string>,
+        created_at: String(updated.created_at ?? ''),
+      },
+    });
+  });
+
+  api.delete('/groups/:id/messages/:msgId', (c) => {
+    const me = c.get('user');
+    const gid = Number(c.req.param('id'));
+    const msgId = Number(c.req.param('msgId'));
+    const msgRow = db
+      .prepare('SELECT sender_id FROM group_chat_messages WHERE id = ? AND group_id = ?')
+      .get(msgId, gid) as { sender_id: number } | undefined;
+    if (!msgRow) return c.json({ error: 'Повідомлення не знайдено' }, 404);
+    if (Number(msgRow.sender_id) !== me.id && !me.is_admin) {
+      return c.json({ error: 'Немає прав' }, 403);
+    }
+    db.prepare('DELETE FROM group_chat_messages WHERE id = ?').run(msgId);
+    return c.json({ ok: true });
+  });
+
+  api.post('/groups/:id/messages/:msgId/react', async (c) => {
+    const me = c.get('user');
+    const gid = Number(c.req.param('id'));
+    const msgId = Number(c.req.param('msgId'));
+    const body = await c.req.json();
+    const allowed = ['❤️', '👍', '🔥', '😂', '😢', '✨'];
+    const emoji = String(body.emoji ?? '');
+    if (!allowed.includes(emoji)) return c.json({ error: 'Недопустима реакція' }, 400);
+
+    const msgRow = db
+      .prepare('SELECT reactions FROM group_chat_messages WHERE id = ? AND group_id = ?')
+      .get(msgId, gid) as { reactions?: string } | undefined;
+    if (!msgRow) return c.json({ error: 'Повідомлення не знайдено' }, 404);
+
+    const reactions: Record<string, string> = JSON.parse(String(msgRow.reactions || '{}'));
+    const key = String(me.id);
+    if (reactions[key] === emoji) delete reactions[key];
+    else reactions[key] = emoji;
+
+    db.prepare('UPDATE group_chat_messages SET reactions = ? WHERE id = ?').run(JSON.stringify(reactions), msgId);
+    return c.json({ reactions });
   });
 
   // --- User Profile Preview (for Responses / Contacts / All User Applications) ---

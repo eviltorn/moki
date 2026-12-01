@@ -27,13 +27,14 @@ import { ProfileDetailModal } from './ProfileDetailModal';
 interface Props {
   currentUser: User;
   onRespondApp: (app: Application) => void;
+  onAdminDirectChat: (userId: number) => void;
   onToggleFavorite: (app: Application) => void;
   onClose: () => void;
 }
 
 type Section = 'menu' | 'stats' | 'chat_audit' | 'premod' | 'reports' | 'feedback' | 'users' | 'logs' | 'rules';
 
-export function AdminPanelScreen({ currentUser, onRespondApp, onToggleFavorite, onClose }: Props) {
+export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat, onToggleFavorite, onClose }: Props) {
   const [data, setData] = useState<AdminOverview | null>(null);
   const [section, setSection] = useState<Section>('menu');
   const [rulesDraft, setRulesDraft] = useState('');
@@ -883,6 +884,10 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onToggleFavorite, 
             application={previewApp}
             canModerate
             onAdminUpdated={() => load()}
+            onAdminDirectChat={(uid) => {
+              setPreviewApp(null);
+              onAdminDirectChat(uid);
+            }}
             onClose={() => setPreviewApp(null)}
             onRespond={(app) => {
               if (app.status === 'pending') {

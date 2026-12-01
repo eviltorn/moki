@@ -1,13 +1,17 @@
 ﻿import { useState } from 'react';
-import { Check, MessageCircle, Star, User as UserIcon, X } from 'lucide-react';
-import type { AppResponse } from '../types';
+import { Check, MessageCircle, Plus, Shield, Star, User as UserIcon, Users, X } from 'lucide-react';
+import type { AppResponse, GroupChat } from '../types';
 
 interface Props {
   incoming: AppResponse[];
   outgoing: AppResponse[];
+  groups: GroupChat[];
+  isAdmin: boolean;
   onDecision: (id: number, status: 'accepted' | 'rejected') => void;
   onOpenUserProfile: (userId: number) => void;
   onOpenChat: (resp: AppResponse) => void;
+  onOpenGroup: (group: GroupChat) => void;
+  onCreateGroup: (title: string, description: string) => Promise<void>;
   onTogglePinChat: (peerUserId: number) => void;
 }
 
@@ -30,9 +34,13 @@ function formatChatTime(raw?: string): string {
 export function ResponsesScreen({
   incoming,
   outgoing,
+  groups,
+  isAdmin,
   onDecision,
   onOpenUserProfile,
   onOpenChat,
+  onOpenGroup,
+  onCreateGroup,
   onTogglePinChat,
 }: Props) {
   // Deduplicate active chats by peer user ID so the same person never appears twice
@@ -61,13 +69,32 @@ export function ResponsesScreen({
     });
 
   const totalUnread = chats.reduce((sum, item) => sum + (item.resp.unread_count ?? 0), 0);
+  const totalGroupUnread = groups.reduce((sum, g) => sum + (g.unread_count ?? 0), 0);
   const pendingIncoming = incoming.filter((r) => r.status !== 'accepted');
   const pendingOutgoing = outgoing.filter((r) => r.status !== 'accepted');
   const pendingCount = incoming.filter((r) => r.status === 'pending').length;
 
-  const [tab, setTab] = useState<'chats' | 'incoming' | 'outgoing'>(() =>
+  const [tab, setTab] = useState<'chats' | 'groups' | 'incoming' | 'outgoing'>(() =>
     totalUnread > 0 ? 'chats' : pendingCount > 0 ? 'incoming' : chats.length > 0 ? 'chats' : 'incoming'
   );
+  const [showCreateGroup, setShowCreateGroup] = useState(false);
+  const [newGroupTitle, setNewGroupTitle] = useState('');
+  const [newGroupDesc, setNewGroupDesc] = useState('');
+  const [creatingGroup, setCreatingGroup] = useState(false);
+
+  const handleCreateGroupSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newGroupTitle.trim() || creatingGroup) return;
+    setCreatingGroup(true);
+    try {
+      await onCreateGroup(newGroupTitle.trim(), newGroupDesc.trim());
+      setNewGroupTitle('');
+      setNewGroupDesc('');
+      setShowCreateGroup(false);
+    } finally {
+      setCreatingGroup(false);
+    }
+  };
 
   return (
     <div className="flex flex-col h-full bg-[#FBF7F2]">
@@ -75,23 +102,23 @@ export function ResponsesScreen({
       <div className="px-4 pt-4 pb-3">
         <h1 className="text-xl font-extrabold text-[#2B243A] text-center">Відгуки та чати</h1>
 
-        {/* 3-Tab Segmented Control: Чати | Вхідні | Вихідні */}
-        <div className="mt-3 p-1 rounded-2xl bg-[#EFE8F6] grid grid-cols-3 gap-1">
+        {/* 4-Tab Segmented Control: Чати | Групи | Вхідні | Вихідні */}
+        <div className="mt-3 p-1 rounded-2xl bg-[#EFE8F6] grid grid-cols-4 gap-1">
           <button
             onClick={() => setTab('chats')}
-            className={`py-2 rounded-xl text-xs font-extrabold transition flex items-center justify-center gap-1 cursor-pointer ${
+            className={`py-2 rounded-xl text-[11px] font-extrabold transition flex items-center justify-center gap-1 cursor-pointer ${
               tab === 'chats' ? 'bg-[#6C53A8] text-white shadow-sm' : 'text-[#5B4196]'
             }`}
           >
-            <span>💬 Чати</span>
+            <span>Чати</span>
             {totalUnread > 0 ? (
-              <span className="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-[#FF4F79] text-white">
+              <span className="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-[#FF4F79] text-white">
                 {totalUnread > 9 ? '9+' : totalUnread}
               </span>
             ) : (
               chats.length > 0 && (
                 <span
-                  className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${
+                  className={`px-1.5 py-0.5 rounded-full text-[9px] font-extrabold ${
                     tab === 'chats' ? 'bg-white/25 text-white' : 'bg-[#6C53A8] text-white'
                   }`}
                 >
@@ -102,15 +129,39 @@ export function ResponsesScreen({
           </button>
 
           <button
+            onClick={() => setTab('groups')}
+            className={`py-2 rounded-xl text-[11px] font-extrabold transition flex items-center justify-center gap-1 cursor-pointer ${
+              tab === 'groups' ? 'bg-[#6C53A8] text-white shadow-sm' : 'text-[#5B4196]'
+            }`}
+          >
+            <span>Групи</span>
+            {totalGroupUnread > 0 ? (
+              <span className="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-[#FF4F79] text-white">
+                {totalGroupUnread > 9 ? '9+' : totalGroupUnread}
+              </span>
+            ) : (
+              groups.length > 0 && (
+                <span
+                  className={`px-1.5 py-0.5 rounded-full text-[9px] font-extrabold ${
+                    tab === 'groups' ? 'bg-white/25 text-white' : 'bg-[#6C53A8] text-white'
+                  }`}
+                >
+                  {groups.length}
+                </span>
+              )
+            )}
+          </button>
+
+          <button
             onClick={() => setTab('incoming')}
-            className={`py-2 rounded-xl text-xs font-extrabold transition flex items-center justify-center gap-1 cursor-pointer ${
+            className={`py-2 rounded-xl text-[11px] font-extrabold transition flex items-center justify-center gap-1 cursor-pointer ${
               tab === 'incoming' ? 'bg-[#6C53A8] text-white shadow-sm' : 'text-[#5B4196]'
             }`}
           >
             <span>Вхідні</span>
             {pendingCount > 0 && (
               <span
-                className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${
+                className={`px-1.5 py-0.5 rounded-full text-[9px] font-extrabold ${
                   tab === 'incoming' ? 'bg-white/25 text-white' : 'bg-[#E47982] text-white'
                 }`}
               >
@@ -121,11 +172,11 @@ export function ResponsesScreen({
 
           <button
             onClick={() => setTab('outgoing')}
-            className={`py-2 rounded-xl text-xs font-extrabold transition cursor-pointer ${
+            className={`py-2 rounded-xl text-[11px] font-extrabold transition cursor-pointer ${
               tab === 'outgoing' ? 'bg-[#6C53A8] text-white shadow-sm' : 'text-[#5B4196]'
             }`}
           >
-            Вихідні ({pendingOutgoing.length})
+            Вихідні{pendingOutgoing.length > 0 ? ` (${pendingOutgoing.length})` : ''}
           </button>
         </div>
       </div>
@@ -143,12 +194,15 @@ export function ResponsesScreen({
               const peerId = side === 'incoming' ? resp.from_user_id : resp.to_user_id;
               const unread = resp.unread_count ?? 0;
               const isPinned = Boolean(resp.is_pinned);
+              const isTech = Boolean(resp.is_tech);
               return (
                 <div
                   key={resp.id}
                   onClick={() => onOpenChat(resp)}
                   className={`rounded-2xl p-3.5 border shadow-[0_2px_10px_rgba(43,36,58,0.04)] flex items-center gap-3 cursor-pointer transition ${
-                    unread > 0
+                    isTech
+                      ? 'bg-rose-500/10 border-rose-500/75 hover:border-rose-500'
+                      : unread > 0
                       ? 'bg-[#F3ECFC] border-[#8B6FC9] hover:border-[#6C53A8]'
                       : isPinned
                       ? 'bg-white border-[#F3B76B]/85 hover:border-[#E29F4C]'
@@ -160,7 +214,11 @@ export function ResponsesScreen({
                       src={peer?.avatar_url || '/artlink_logo.svg'}
                       alt={peer?.display_name}
                       className={`w-12 h-12 rounded-full object-cover border ${
-                        unread > 0 ? 'border-[#8B6FC9] border-2' : 'border-[#E6DDD2]'
+                        isTech
+                          ? 'border-rose-500 border-2'
+                          : unread > 0
+                          ? 'border-[#8B6FC9] border-2'
+                          : 'border-[#E6DDD2]'
                       }`}
                     />
                     {unread > 0 && (
@@ -171,9 +229,17 @@ export function ResponsesScreen({
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-extrabold text-[#2B243A] text-sm truncate">
-                        {peer?.display_name ?? 'Митець'}
-                      </span>
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="font-extrabold text-[#2B243A] text-sm truncate">
+                          {peer?.display_name ?? 'Митець'}
+                        </span>
+                        {isTech && (
+                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-rose-500/20 text-rose-500 text-[9px] font-extrabold shrink-0">
+                            <Shield className="w-2.5 h-2.5" />
+                            Технічний
+                          </span>
+                        )}
+                      </div>
                       <div className="flex items-center gap-1.5 shrink-0">
                         {unread > 0 ? (
                           <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#FF4F79] text-white">
@@ -227,6 +293,111 @@ export function ResponsesScreen({
               );
             })
           )
+        ) : tab === 'groups' ? (
+          <div className="space-y-2.5">
+            {isAdmin && (
+              <div>
+                {!showCreateGroup ? (
+                  <button
+                    type="button"
+                    onClick={() => setShowCreateGroup(true)}
+                    className="w-full py-2.5 rounded-2xl bg-[#6C53A8] hover:bg-[#5D4696] text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-sm cursor-pointer transition"
+                  >
+                    <Plus className="w-4 h-4" />
+                    Створити груповий чат
+                  </button>
+                ) : (
+                  <form
+                    onSubmit={handleCreateGroupSubmit}
+                    className="bg-white rounded-2xl p-3.5 border border-[#EAE1D7] space-y-2"
+                  >
+                    <div className="text-xs font-extrabold text-[#2B243A]">Новий груповий чат</div>
+                    <input
+                      value={newGroupTitle}
+                      onChange={(e) => setNewGroupTitle(e.target.value)}
+                      placeholder="Назва (напр. Чат челенджу або Флудилка)"
+                      maxLength={80}
+                      className="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border border-[#E4DAD0] text-xs font-semibold text-[#2B243A]"
+                    />
+                    <input
+                      value={newGroupDesc}
+                      onChange={(e) => setNewGroupDesc(e.target.value)}
+                      placeholder="Короткий опис (необов'язково)"
+                      maxLength={240}
+                      className="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border border-[#E4DAD0] text-xs text-[#2B243A]"
+                    />
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setShowCreateGroup(false)}
+                        className="py-2 rounded-xl border border-[#E4DAD0] text-xs font-bold text-[#6F6680] cursor-pointer"
+                      >
+                        Скасувати
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={creatingGroup || newGroupTitle.trim().length < 2}
+                        className="py-2 rounded-xl bg-[#6C53A8] text-white text-xs font-extrabold disabled:opacity-50 cursor-pointer"
+                      >
+                        {creatingGroup ? 'Створюємо...' : 'Створити'}
+                      </button>
+                    </div>
+                  </form>
+                )}
+              </div>
+            )}
+
+            {groups.length === 0 ? (
+              <div className="text-center py-12 px-6 text-sm text-[#6F6680]">
+                Групових чатів поки немає. Коли адміністрація відкриє чат для челенджу чи спільноти - він з'явиться тут!
+              </div>
+            ) : (
+              groups.map((g) => (
+                <div
+                  key={g.id}
+                  onClick={() => onOpenGroup(g)}
+                  className={`rounded-2xl p-3.5 border shadow-[0_2px_10px_rgba(43,36,58,0.04)] flex items-center gap-3 cursor-pointer transition ${
+                    g.unread_count > 0
+                      ? 'bg-[#F3ECFC] border-[#8B6FC9] hover:border-[#6C53A8]'
+                      : 'bg-white border-[#EAE1D7] hover:border-[#6C53A8]/50'
+                  }`}
+                >
+                  <div className="relative w-12 h-12 rounded-full bg-[#EDE6F7] text-[#6C53A8] flex items-center justify-center shrink-0">
+                    <Users className="w-6 h-6" />
+                    {g.unread_count > 0 && (
+                      <span className="absolute -top-1 -right-1 min-w-5 h-5 px-1 rounded-full bg-[#FF4F79] text-white text-[10px] font-extrabold flex items-center justify-center shadow">
+                        {g.unread_count > 9 ? '9+' : g.unread_count}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-extrabold text-[#2B243A] text-sm truncate">{g.title}</span>
+                      <span className="text-[10px] font-bold text-[#8C829E] shrink-0">
+                        {formatChatTime(g.last_message_at || g.created_at)}
+                      </span>
+                    </div>
+                    {g.last_message ? (
+                      <p
+                        className={`text-xs truncate mt-0.5 ${
+                          g.unread_count > 0 ? 'text-[#2B243A] font-extrabold' : 'text-[#5E5470] font-semibold'
+                        }`}
+                      >
+                        {g.last_message}
+                      </p>
+                    ) : (
+                      g.description && (
+                        <p className="text-xs text-[#6F6680] truncate mt-0.5">{g.description}</p>
+                      )
+                    )}
+                    <div className="text-[10px] font-bold text-[#8C829E] mt-1">
+                      👥 {g.member_count} учасн. {!g.is_member && '· Натисни, щоб приєднатися'}
+                    </div>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
         ) : (tab === 'incoming' ? pendingIncoming : pendingOutgoing).length === 0 ? (
           <div className="text-center py-12 px-6 text-sm text-[#6F6680]">
             {tab === 'incoming'

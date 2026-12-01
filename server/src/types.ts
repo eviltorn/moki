@@ -99,6 +99,7 @@ export interface AppResponse {
   last_message?: string;
   last_message_at?: string;
   is_pinned?: boolean;
+  is_tech?: boolean;
   created_at: string;
   from_user?: User;
   to_user?: User;
@@ -110,6 +111,35 @@ export interface ChatMessage {
   response_id: number;
   sender_id: number;
   text: string;
+  reactions: Record<string, string>;
+  created_at: string;
+}
+
+export interface GroupChat {
+  id: number;
+  title: string;
+  description: string;
+  challenge_id: number | null;
+  creator_id: number;
+  is_closed: boolean;
+  member_count: number;
+  is_member: boolean;
+  unread_count: number;
+  last_message: string;
+  last_message_at: string;
+  created_at: string;
+}
+
+export interface GroupChatMessage {
+  id: number;
+  group_id: number;
+  sender_id: number;
+  sender_name: string;
+  sender_avatar: string;
+  sender_is_admin: boolean;
+  text: string;
+  image_url: string;
+  edited_at: string;
   reactions: Record<string, string>;
   created_at: string;
 }

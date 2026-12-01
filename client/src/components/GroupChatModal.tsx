@@ -1,0 +1,627 @@
+import { useEffect, useRef, useState } from 'react';
+import { motion } from 'framer-motion';
+import { ArrowLeft, ImagePlus, LogOut, Pencil, Send, Shield, Smile, Trash2, Users, X } from 'lucide-react';
+import { api } from '../api';
+import { haptic } from '../telegram';
+import type { GroupChat, GroupChatMessage } from '../types';
+import { ZoomableLightbox } from './ZoomableLightbox';
+
+const REACTION_EMOJIS = ['❤️', '👍', '🔥', '😂', '😢', '✨'];
+const MOKI_STICKERS = [
+  { id: 'hi', label: 'Привіт', url: '/stickers/hi.svg' },
+  { id: 'happy', label: 'Радість', url: '/stickers/happy.svg' },
+  { id: 'love', label: 'Любов', url: '/stickers/love.svg' },
+  { id: 'like', label: 'Клас', url: '/stickers/like.svg' },
+  { id: 'shy', label: 'Сором\'язливий', url: '/stickers/shy.svg' },
+  { id: 'angry', label: 'Злюка', url: '/stickers/angry.svg' },
+  { id: 'cry', label: 'Сумно', url: '/stickers/cry.svg' },
+  { id: 'scary', label: 'Шок', url: '/stickers/scary.svg' },
+];
+
+interface Props {
+  group: GroupChat;
+  currentUserId: number;
+  isAdmin: boolean;
+  onClose: () => void;
+  onOpenUserProfile: (userId: number) => void;
+  onLeftOrClosed: () => void;
+}
+
+export function GroupChatModal({
+  group: initialGroup,
+  currentUserId,
+  isAdmin,
+  onClose,
+  onOpenUserProfile,
+  onLeftOrClosed,
+}: Props) {
+  const [groupTitle, setGroupTitle] = useState(initialGroup.title);
+  const [groupDesc, setGroupDesc] = useState(initialGroup.description);
+  const [memberCount, setMemberCount] = useState(initialGroup.member_count);
+  const [messages, setMessages] = useState<GroupChatMessage[]>([]);
+  const [text, setText] = useState('');
+  const [attachedImage, setAttachedImage] = useState('');
+  const [uploadingImg, setUploadingImg] = useState(false);
+  const [showStickers, setShowStickers] = useState(false);
+  const [editingMsg, setEditingMsg] = useState<GroupChatMessage | null>(null);
+  const [lightboxImg, setLightboxImg] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState('');
+  const [activeActionMsgId, setActiveActionMsgId] = useState<number | null>(null);
+  const [keyboardPad, setKeyboardPad] = useState(0);
+
+  const modalRef = useRef<HTMLDivElement | null>(null);
+  const bottomRef = useRef<HTMLDivElement | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const sendingRef = useRef(false);
+  const longPressTimer = useRef<number | null>(null);
+  const lastTapRef = useRef<{ msgId: number; time: number }>({ msgId: 0, time: 0 });
+  const didLongPress = useRef(false);
+
+  const clearLongPress = () => {
+    if (longPressTimer.current !== null) {
+      window.clearTimeout(longPressTimer.current);
+      longPressTimer.current = null;
+    }
+  };
+
+  const handleMsgPointerDown = (msgId: number) => {
+    didLongPress.current = false;
+    clearLongPress();
+    longPressTimer.current = window.setTimeout(() => {
+      didLongPress.current = true;
+      haptic('medium');
+      setActiveActionMsgId(msgId);
+    }, 380);
+  };
+
+  const scrollToBottom = (smooth = false) => {
+    setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto' }), 40);
+  };
+
+  const loadMessages = async (initial = false) => {
+    try {
+      const data = await api.getGroupMessages(initialGroup.id);
+      setGroupTitle(data.group.title);
+      setGroupDesc(data.group.description);
+      setMemberCount(data.group.member_count);
+      setMessages(data.messages);
+      if (initial) scrollToBottom(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Не вдалося завантажити груповий чат');
+    }
+  };
+
+  useEffect(() => {
+    loadMessages(true);
+    const timer = setInterval(() => loadMessages(false), 3500);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialGroup.id]);
+
+  // iOS / Android safe keyboard lift (only lift by actual overlap)
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const updatePad = () => {
+      const modalRect = modalRef.current?.getBoundingClientRect();
+      const visibleBottom = vv.height + vv.offsetTop;
+      const overlap = modalRect
+        ? Math.max(0, Math.round(modalRect.bottom - visibleBottom))
+        : Math.max(0, Math.round(window.innerHeight - visibleBottom));
+      setKeyboardPad(overlap > 40 ? overlap : 0);
+    };
+    vv.addEventListener('resize', updatePad);
+    vv.addEventListener('scroll', updatePad);
+    updatePad();
+    return () => {
+      vv.removeEventListener('resize', updatePad);
+      vv.removeEventListener('scroll', updatePad);
+    };
+  }, []);
+
+  // Auto-grow textarea height (up to 4 lines)
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    if (!text) {
+      el.style.height = '40px';
+    } else {
+      el.style.height = `${Math.min(el.scrollHeight, 104)}px`;
+    }
+  }, [text]);
+
+  const uploadImageFile = async (file: File) => {
+    setUploadingImg(true);
+    setError('');
+    try {
+      const res = await api.uploadImage(file);
+      setAttachedImage(res.url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Не вдалося завантажити фото');
+    } finally {
+      setUploadingImg(false);
+    }
+  };
+
+  const handleUploadImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    await uploadImageFile(file);
+    e.target.value = '';
+  };
+
+  const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    if (editingMsg || uploadingImg) return;
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    for (const item of Array.from(items)) {
+      if (item.type.startsWith('image/')) {
+        const file = item.getAsFile();
+        if (file) {
+          e.preventDefault();
+          uploadImageFile(file);
+          return;
+        }
+      }
+    }
+  };
+
+  const handleSendSticker = async (stickerUrl: string) => {
+    if (sendingRef.current || sending) return;
+    sendingRef.current = true;
+    setSending(true);
+    setShowStickers(false);
+    setError('');
+    try {
+      const res = await api.sendGroupMessage(initialGroup.id, '', stickerUrl);
+      setMessages((prev) => (prev.some((m) => m.id === res.message.id) ? prev : [...prev, res.message]));
+      haptic('light');
+      scrollToBottom(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Не вдалося надіслати стікер');
+    } finally {
+      sendingRef.current = false;
+      setSending(false);
+    }
+  };
+
+  const handleSend = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (sendingRef.current || sending) return;
+    const clean = text.trim();
+    if (editingMsg) {
+      if (!clean) return;
+      sendingRef.current = true;
+      setSending(true);
+      setError('');
+      try {
+        const res = await api.editGroupMessage(initialGroup.id, editingMsg.id, clean);
+        setMessages((prev) => prev.map((m) => (m.id === editingMsg.id ? res.message : m)));
+        setEditingMsg(null);
+        setText('');
+        haptic('light');
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Не вдалося відредагувати');
+      } finally {
+        sendingRef.current = false;
+        setSending(false);
+      }
+      return;
+    }
+
+    if (!clean && !attachedImage) return;
+    const imgToSend = attachedImage;
+    sendingRef.current = true;
+    setSending(true);
+    setText('');
+    setAttachedImage('');
+    setError('');
+    try {
+      const res = await api.sendGroupMessage(initialGroup.id, clean, imgToSend || undefined);
+      setMessages((prev) => (prev.some((m) => m.id === res.message.id) ? prev : [...prev, res.message]));
+      haptic('light');
+      scrollToBottom(true);
+    } catch (err) {
+      setText(clean);
+      setAttachedImage(imgToSend);
+      setError(err instanceof Error ? err.message : 'Не вдалося надіслати');
+    } finally {
+      sendingRef.current = false;
+      setSending(false);
+    }
+  };
+
+  const handleReact = async (msgId: number, emoji: string) => {
+    setActiveActionMsgId(null);
+    haptic('light');
+    try {
+      const res = await api.reactToGroupMessage(initialGroup.id, msgId, emoji);
+      setMessages((prev) => prev.map((m) => (m.id === msgId ? { ...m, reactions: res.reactions } : m)));
+    } catch {
+      // Ignore
+    }
+  };
+
+  const handleDeleteMsg = async (msgId: number) => {
+    setActiveActionMsgId(null);
+    try {
+      await api.deleteGroupMessage(initialGroup.id, msgId);
+      setMessages((prev) => prev.filter((m) => m.id !== msgId));
+    } catch {
+      // Ignore
+    }
+  };
+
+  const handleBubbleClick = (msgId: number) => {
+    if (didLongPress.current) {
+      didLongPress.current = false;
+      return;
+    }
+    const now = Date.now();
+    if (lastTapRef.current.msgId === msgId && now - lastTapRef.current.time < 320) {
+      lastTapRef.current = { msgId: 0, time: 0 };
+      handleReact(msgId, '❤️');
+    } else {
+      lastTapRef.current = { msgId, time: now };
+    }
+  };
+
+  const handleLeave = async () => {
+    if (!window.confirm('Вийти з цього групового чату?')) return;
+    await api.leaveGroup(initialGroup.id).catch(() => {});
+    onLeftOrClosed();
+  };
+
+  const handleCloseGroup = async () => {
+    if (!window.confirm('Закрити цей груповий чат для всіх учасників?')) return;
+    await api.adminCloseGroup(initialGroup.id).catch(() => {});
+    onLeftOrClosed();
+  };
+
+  return (
+    <motion.div
+      ref={modalRef}
+      initial={{ opacity: 0, y: 24 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: 24 }}
+      style={keyboardPad > 0 ? { paddingBottom: keyboardPad } : undefined}
+      className="fixed inset-0 z-50 bg-[#FBF7F2] flex flex-col max-w-[430px] mx-auto"
+    >
+      {/* Header */}
+      <div className="px-4 py-3 bg-white border-b border-[#EAE1D7] flex items-center gap-2.5 shrink-0">
+        <button
+          onClick={onClose}
+          className="w-9 h-9 rounded-full bg-[#EFE8F6] text-[#5B4196] flex items-center justify-center cursor-pointer shrink-0"
+        >
+          <ArrowLeft className="w-4 h-4" />
+        </button>
+
+        <div className="w-10 h-10 rounded-full bg-[#EDE6F7] text-[#6C53A8] flex items-center justify-center shrink-0">
+          <Users className="w-5 h-5" />
+        </div>
+
+        <div className="flex-1 min-w-0">
+          <div className="text-sm font-extrabold text-[#2B243A] truncate">{groupTitle}</div>
+          <div className="text-[10px] font-bold text-[#6F6680] truncate">
+            Груповий чат · {memberCount} учасн.
+          </div>
+        </div>
+
+        <button
+          onClick={handleLeave}
+          title="Вийти з групи"
+          className="w-8 h-8 rounded-full bg-[#EFE8F6] text-[#6F6680] hover:text-rose-500 flex items-center justify-center cursor-pointer shrink-0"
+        >
+          <LogOut className="w-4 h-4" />
+        </button>
+        {isAdmin && (
+          <button
+            onClick={handleCloseGroup}
+            title="Закрити групу (адмін)"
+            className="w-8 h-8 rounded-full bg-rose-500/15 text-rose-500 flex items-center justify-center cursor-pointer shrink-0"
+          >
+            <Trash2 className="w-4 h-4" />
+          </button>
+        )}
+      </div>
+
+      {/* Info Banner */}
+      <div className="px-3.5 py-1.5 bg-[#EFE8F6] text-[10px] font-bold text-[#5B4196] text-center shrink-0">
+        {groupDesc ? `${groupDesc} · ` : ''}Натисни на нік учасника, щоб відкрити профіль
+      </div>
+
+      {/* Messages */}
+      <div
+        onClick={() => setActiveActionMsgId(null)}
+        className="flex-1 overflow-y-auto px-4 py-3 space-y-2.5"
+      >
+        {messages.length === 0 && (
+          <div className="text-center text-xs text-[#8C829E] py-8">
+            Поки що повідомлень немає. Почніть спілкування першими!
+          </div>
+        )}
+
+        {messages.map((m) => {
+          const isMe = m.sender_id === currentUserId;
+          const isSticker = Boolean(m.image_url?.startsWith('/stickers/'));
+          const reactions = m.reactions ?? {};
+          const groupedReactions = Object.values(reactions).reduce<Record<string, number>>((acc, em) => {
+            acc[em] = (acc[em] ?? 0) + 1;
+            return acc;
+          }, {});
+          const myReaction = reactions[String(currentUserId)];
+          const showMenu = activeActionMsgId === m.id;
+
+          return (
+            <div key={m.id} className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}>
+              {!isMe && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onOpenUserProfile(m.sender_id);
+                  }}
+                  className="flex items-center gap-1.5 mb-0.5 pl-1 cursor-pointer hover:opacity-80"
+                >
+                  <img
+                    src={m.sender_avatar || '/artlink_logo.svg'}
+                    alt={m.sender_name}
+                    className="w-5 h-5 rounded-full object-cover border border-[#E6DDD2]"
+                  />
+                  <span className="text-[11px] font-extrabold text-[#5B4196]">{m.sender_name}</span>
+                  {m.sender_is_admin && (
+                    <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded-full bg-rose-500/15 text-rose-500 text-[9px] font-extrabold">
+                      <Shield className="w-2.5 h-2.5" />
+                      Модер
+                    </span>
+                  )}
+                </button>
+              )}
+
+              <div className="relative max-w-[82%]">
+                {showMenu && (
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    className={`absolute -top-11 z-20 flex items-center gap-1 px-2 py-1 rounded-full bg-white border border-[#E4DAD0] shadow-lg ${
+                      isMe ? 'right-0' : 'left-0'
+                    }`}
+                  >
+                    {REACTION_EMOJIS.map((em) => (
+                      <button
+                        key={em}
+                        type="button"
+                        onClick={() => handleReact(m.id, em)}
+                        className={`w-7 h-7 rounded-full flex items-center justify-center text-base hover:scale-125 transition cursor-pointer ${
+                          myReaction === em ? 'bg-[#EDE6F7]' : ''
+                        }`}
+                      >
+                        {em}
+                      </button>
+                    ))}
+                    {isMe && !isSticker && m.text && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingMsg(m);
+                          setText(m.text);
+                          setActiveActionMsgId(null);
+                          setTimeout(() => textareaRef.current?.focus(), 40);
+                        }}
+                        title="Редагувати"
+                        className="w-7 h-7 rounded-full flex items-center justify-center text-[#5B4196] hover:bg-[#EDE6F7] cursor-pointer"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                    {(isMe || isAdmin) && (
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteMsg(m.id)}
+                        title="Видалити"
+                        className="w-7 h-7 rounded-full flex items-center justify-center text-rose-500 hover:bg-rose-50 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                <div
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleBubbleClick(m.id);
+                  }}
+                  onPointerDown={() => handleMsgPointerDown(m.id)}
+                  onPointerUp={clearLongPress}
+                  onPointerLeave={clearLongPress}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    setActiveActionMsgId(m.id);
+                  }}
+                  className={
+                    isSticker
+                      ? 'cursor-pointer select-none'
+                      : `px-3.5 py-2 rounded-2xl text-sm leading-snug whitespace-pre-wrap break-words cursor-pointer select-none ${
+                          isMe
+                            ? 'bg-[#6C53A8] text-white rounded-br-sm'
+                            : 'bg-white border border-[#EAE1D7] text-[#2B243A] rounded-bl-sm'
+                        }`
+                  }
+                >
+                  {m.image_url &&
+                    (isSticker ? (
+                      <img
+                        src={m.image_url}
+                        alt="Стікер"
+                        className="w-28 h-28 object-contain"
+                        style={{ filter: 'drop-shadow(0 4px 8px rgba(43, 36, 58, 0.28))' }}
+                      />
+                    ) : (
+                      <img
+                        src={m.image_url}
+                        alt="Вкладення"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setLightboxImg(m.image_url || null);
+                        }}
+                        className="max-w-[220px] max-h-[240px] rounded-xl object-cover mb-1.5 cursor-zoom-in"
+                      />
+                    ))}
+                  {m.text && <span>{m.text}</span>}
+                  {m.edited_at && (
+                    <span className={`ml-1.5 text-[10px] opacity-70 ${isMe ? 'text-white/80' : 'text-[#8C829E]'}`}>
+                      (ред.)
+                    </span>
+                  )}
+                </div>
+
+                {Object.keys(groupedReactions).length > 0 && (
+                  <div className={`flex flex-wrap gap-1 mt-0.5 ${isMe ? 'justify-end' : 'justify-start'}`}>
+                    {Object.entries(groupedReactions).map(([em, cnt]) => (
+                      <button
+                        key={em}
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleReact(m.id, em);
+                        }}
+                        className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[11px] font-bold border shadow-xs cursor-pointer ${
+                          myReaction === em
+                            ? 'bg-[#EDE6F7] border-[#6C53A8] text-[#5B4196]'
+                            : 'bg-white border-[#EAE1D7] text-[#2B243A]'
+                        }`}
+                      >
+                        <span>{em}</span>
+                        {cnt > 1 && <span>{cnt}</span>}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })}
+        <div ref={bottomRef} />
+      </div>
+
+      {error && (
+        <div className="mx-4 mb-2 px-3 py-2 rounded-xl bg-rose-500/15 text-rose-500 text-xs font-bold text-center shrink-0">
+          {error}
+        </div>
+      )}
+
+      {/* Sticker Picker */}
+      {showStickers && (
+        <div className="px-3 py-2.5 bg-white border-t border-[#EAE1D7] grid grid-cols-4 gap-2 shrink-0">
+          {MOKI_STICKERS.map((st) => (
+            <button
+              key={st.id}
+              type="button"
+              onClick={() => handleSendSticker(st.url)}
+              className="p-1.5 rounded-xl hover:bg-[#EFE8F6] flex flex-col items-center gap-0.5 cursor-pointer transition active:scale-95"
+            >
+              <img
+                src={st.url}
+                alt={st.label}
+                className="w-14 h-14 object-contain"
+                style={{ filter: 'drop-shadow(0 3px 6px rgba(43, 36, 58, 0.25))' }}
+              />
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Editing banner */}
+      {editingMsg && (
+        <div className="px-4 py-1.5 bg-[#EDE6F7] text-[#5B4196] text-xs font-bold flex items-center justify-between shrink-0">
+          <span>Редагування повідомлення</span>
+          <button
+            type="button"
+            onClick={() => {
+              setEditingMsg(null);
+              setText('');
+            }}
+            className="p-1 cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* Attached image preview */}
+      {attachedImage && (
+        <div className="px-4 py-2 bg-white border-t border-[#EAE1D7] flex items-center gap-2 shrink-0">
+          <img src={attachedImage} alt="Прев'ю" className="w-12 h-12 rounded-xl object-cover border border-[#E4DAD0]" />
+          <span className="text-xs font-bold text-[#6F6680] flex-1 truncate">Зображення прикріплено</span>
+          <button
+            type="button"
+            onClick={() => setAttachedImage('')}
+            className="p-1.5 rounded-full bg-rose-50 text-rose-500 cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* Input Bar */}
+      <form onSubmit={handleSend} className="p-3 bg-white border-t border-[#EAE1D7] flex items-end gap-2 shrink-0">
+        <button
+          type="button"
+          onClick={() => setShowStickers((v) => !v)}
+          className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 cursor-pointer transition ${
+            showStickers ? 'bg-[#6C53A8] text-white' : 'bg-[#EFE8F6] text-[#5B4196]'
+          }`}
+          title="Стікери"
+        >
+          <Smile className="w-5 h-5" />
+        </button>
+
+        {!editingMsg && (
+          <label
+            className="w-10 h-10 rounded-full bg-[#EFE8F6] text-[#5B4196] flex items-center justify-center shrink-0 cursor-pointer"
+            title="Прикріпити зображення"
+          >
+            <ImagePlus className="w-5 h-5" />
+            <input
+              type="file"
+              accept="image/*"
+              disabled={uploadingImg}
+              onChange={handleUploadImage}
+              className="hidden"
+            />
+          </label>
+        )}
+
+        <textarea
+          ref={textareaRef}
+          rows={1}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onPaste={handlePaste}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey && window.innerWidth >= 768) {
+              e.preventDefault();
+              handleSend();
+            }
+          }}
+          placeholder={uploadingImg ? 'Завантаження фото...' : 'Написати в групу...'}
+          className="flex-1 min-h-[40px] max-h-[104px] px-3.5 py-2 rounded-2xl bg-[#FBF7F2] border border-[#E4DAD0] text-sm text-[#2B243A] placeholder-[#9B91AD] resize-none focus:outline-none focus:border-[#6C53A8] leading-snug"
+        />
+
+        <button
+          type="submit"
+          disabled={sending || uploadingImg || (!text.trim() && !attachedImage)}
+          className="w-10 h-10 rounded-full bg-[#6C53A8] hover:bg-[#5D4696] disabled:opacity-45 text-white flex items-center justify-center shrink-0 cursor-pointer transition active:scale-95"
+        >
+          <Send className="w-4 h-4" />
+        </button>
+      </form>
+
+      {lightboxImg && (
+        <ZoomableLightbox artworks={[lightboxImg]} initialIndex={0} onClose={() => setLightboxImg(null)} />
+      )}
+    </motion.div>
+  );
+}

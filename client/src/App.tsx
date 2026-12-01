@@ -3,7 +3,7 @@ import { AnimatePresence } from 'framer-motion';
 import { Home, MessageSquareHeart, PlusSquare, Search, User as UserIcon } from 'lucide-react';
 import { api } from './api';
 import { haptic, hapticSuccess, initTelegramApp, shareAppInvite } from './telegram';
-import type { Application, AppResponse, CommunityPoll, ContactItem, FilterState, MePayload, User } from './types';
+import type { Application, AppResponse, CommunityPoll, ContactItem, FilterState, GroupChat, MePayload, User } from './types';
 import { OnboardingScreen } from './components/OnboardingScreen';
 import { FeedScreen } from './components/FeedScreen';
 import { SearchScreen } from './components/SearchScreen';
@@ -18,6 +18,7 @@ import { SettingsModal } from './components/SettingsModal';
 import { InviteFriendsModal } from './components/InviteFriendsModal';
 import { FeedbackModal } from './components/FeedbackModal';
 import { ChatModal } from './components/ChatModal';
+import { GroupChatModal } from './components/GroupChatModal';
 import { QuickAppWizardModal } from './components/QuickAppWizardModal';
 import { GhostPonyOverlay } from './components/GhostPonyOverlay';
 
@@ -47,12 +48,14 @@ export function App() {
     incoming: [],
     outgoing: [],
   });
+  const [groups, setGroups] = useState<GroupChat[]>([]);
   const [filters, setFilters] = useState<FilterState>(DEFAULT_FILTERS);
 
   const [selectedApp, setSelectedApp] = useState<Application | null>(null);
   const [editingApp, setEditingApp] = useState<Application | null>(null);
   const [respondTarget, setRespondTarget] = useState<Application | null>(null);
   const [activeChat, setActiveChat] = useState<AppResponse | null>(null);
+  const [activeGroup, setActiveGroup] = useState<GroupChat | null>(null);
   const [showFilters, setShowFilters] = useState(false);
   const [showAdmin, setShowAdmin] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
@@ -82,13 +85,14 @@ export function App() {
   const refreshAll = useCallback(
     async (activeFilters: FilterState = filters) => {
       try {
-        const [meData, feedData, myAppsData, contactsData, respData, pollData] = await Promise.all([
+        const [meData, feedData, myAppsData, contactsData, respData, pollData, groupsData] = await Promise.all([
           api.getMe(),
           api.getFeed(activeFilters),
           api.getMyApps(),
           api.getContacts(),
           api.getResponses(),
           api.getActivePoll().catch(() => ({ poll: null })),
+          api.getGroups().catch(() => ({ groups: [] })),
         ]);
         setBlockedError(null);
         setMe(meData);
@@ -97,6 +101,7 @@ export function App() {
         setContacts(contactsData.contacts);
         setResponses(respData);
         setActivePoll(pollData.poll);
+        setGroups(groupsData.groups);
         if (!wizardInitDone) {
           setWizardInitDone(true);
           if (myAppsData.applications.length === 0 && !meData.user.is_admin) {
@@ -124,9 +129,14 @@ export function App() {
   // Lightweight background poll every 25s (only refreshes badges & responses without re-rendering swipe deck)
   const refreshNotifications = useCallback(async () => {
     try {
-      const [meData, respData] = await Promise.all([api.getMe(), api.getResponses()]);
+      const [meData, respData, groupsData] = await Promise.all([
+        api.getMe(),
+        api.getResponses(),
+        api.getGroups().catch(() => ({ groups: [] })),
+      ]);
       setMe(meData);
       setResponses(respData);
+      setGroups(groupsData.groups);
     } catch {
       // Ignore transient poll errors
     }
@@ -306,6 +316,30 @@ export function App() {
     }
   };
 
+  const handleAdminDirectChat = async (userId: number) => {
+    try {
+      const res = await api.adminOpenDirectChat(userId);
+      setSelectedApp(null);
+      setShowAdmin(false);
+      setActiveChat(res.response);
+      api.getResponses().then(setResponses).catch(() => {});
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Не вдалося відкрити технічний чат');
+    }
+  };
+
+  const handleCreateGroup = async (title: string, description: string) => {
+    try {
+      await api.adminCreateGroup(title, description);
+      hapticSuccess();
+      showToast('👥 Груповий чат створено!');
+      const data = await api.getGroups();
+      setGroups(data.groups);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Не вдалося створити групу');
+    }
+  };
+
   const handleToggleBlock = async (userId: number) => {
     const res = await api.toggleBlock(userId);
     haptic('medium');
@@ -471,9 +505,13 @@ export function App() {
                 <ResponsesScreen
                   incoming={responses.incoming}
                   outgoing={responses.outgoing}
+                  groups={groups}
+                  isAdmin={me.user.is_admin}
                   onDecision={handleDecision}
                   onOpenUserProfile={handleOpenUserProfile}
                   onOpenChat={(resp) => setActiveChat(resp)}
+                  onOpenGroup={(g) => setActiveGroup(g)}
+                  onCreateGroup={handleCreateGroup}
                   onTogglePinChat={handleTogglePinChat}
                 />
               )}
@@ -543,7 +581,8 @@ export function App() {
                     visibleUnread += r.unread_count ?? 0;
                   }
                   const pendingIn = responses.incoming.filter((r) => r.status === 'pending').length;
-                  return pendingIn + visibleUnread;
+                  const groupUnread = groups.reduce((s, g) => s + (g.unread_count ?? 0), 0);
+                  return pendingIn + visibleUnread + groupUnread;
                 })()}
                 onClick={() => {
                   haptic('light');
@@ -592,6 +631,7 @@ export function App() {
                   key="admin-modal"
                   currentUser={me.user}
                   onRespondApp={(app) => setRespondTarget(app)}
+                  onAdminDirectChat={handleAdminDirectChat}
                   onToggleFavorite={handleToggleFavorite}
                   onClose={() => {
                     setShowAdmin(false);
@@ -680,6 +720,26 @@ export function App() {
             </AnimatePresence>
 
             <AnimatePresence>
+              {activeGroup && (
+                <GroupChatModal
+                  key={`group-${activeGroup.id}`}
+                  group={activeGroup}
+                  currentUserId={me.user.id}
+                  isAdmin={me.user.is_admin}
+                  onClose={() => {
+                    setActiveGroup(null);
+                    refreshNotifications();
+                  }}
+                  onOpenUserProfile={handleOpenUserProfile}
+                  onLeftOrClosed={() => {
+                    setActiveGroup(null);
+                    refreshAll();
+                  }}
+                />
+              )}
+            </AnimatePresence>
+
+            <AnimatePresence>
               {selectedApp && (
                 <ProfileDetailModal
                   key={`profile-${selectedApp.id}-${selectedApp.user_id}`}
@@ -688,6 +748,7 @@ export function App() {
                   canModerate={me.user.is_admin}
                   onAdminUpdated={() => refreshAll()}
                   onOpenChat={handleOpenChatWithUser}
+                  onAdminDirectChat={handleAdminDirectChat}
                   onClose={() => setSelectedApp(null)}
                   onRespond={(app) => setRespondTarget(app)}
                   onToggleFavorite={handleToggleFavorite}

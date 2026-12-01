@@ -188,6 +188,36 @@ db.exec(`
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     UNIQUE(user_id, peer_user_id)
   );
+
+  CREATE TABLE IF NOT EXISTS group_chats (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    challenge_id INTEGER DEFAULT NULL,
+    creator_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    is_closed INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS group_chat_members (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    group_id INTEGER NOT NULL REFERENCES group_chats(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    last_read_msg_id INTEGER NOT NULL DEFAULT 0,
+    joined_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE(group_id, user_id)
+  );
+
+  CREATE TABLE IF NOT EXISTS group_chat_messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    group_id INTEGER NOT NULL REFERENCES group_chats(id) ON DELETE CASCADE,
+    sender_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    text TEXT NOT NULL DEFAULT '',
+    image_url TEXT NOT NULL DEFAULT '',
+    reactions TEXT NOT NULL DEFAULT '{}',
+    edited_at TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
 `);
 
 // Safe incremental migrations for existing databases
@@ -230,6 +260,7 @@ ensureColumn('responses', 'from_shared_tg', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('responses', 'to_shared_tg', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('responses', 'from_last_read_msg_id', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('responses', 'to_last_read_msg_id', 'INTEGER NOT NULL DEFAULT 0');
+ensureColumn('responses', 'is_tech', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('chat_messages', 'reactions', "TEXT NOT NULL DEFAULT '{}'");
 ensureColumn('chat_messages', 'image_url', "TEXT NOT NULL DEFAULT ''");
 ensureColumn('chat_messages', 'edited_at', "TEXT NOT NULL DEFAULT ''");
@@ -536,6 +567,7 @@ export function enrichResponse(row: Record<string, unknown>, viewerUserId?: numb
     last_message: lastMessage,
     last_message_at: lastMessageAt,
     is_pinned: isPinned,
+    is_tech: Boolean(row.is_tech),
     created_at: String(row.created_at ?? ''),
     from_user: fromUser,
     to_user: toUser,
