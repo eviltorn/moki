@@ -204,27 +204,7 @@ export function FeedScreen({
       /* Main Card Deck Area */
       <div className="flex-1 flex flex-col justify-between px-4 pt-3 pb-3 overflow-hidden">
         <div className="relative flex-1 min-h-0 flex items-center justify-center">
-          {/* Live preview of the next card underneath while swiping */}
-          {nextCard && !showPollCard && (
-            <div className="absolute inset-0 max-h-[540px] my-auto bg-[#FBF7F2] rounded-[26px] border border-[#E8DFD3] overflow-hidden flex flex-col scale-[0.96] translate-y-2 opacity-90 pointer-events-none">
-              <div className="relative flex-1 min-h-0 bg-[#2B243A] overflow-hidden">
-                <img
-                  src={nextCard.artworks[0] || '/uploads/covers/cover_3.png'}
-                  alt=""
-                  className={`w-full h-full object-cover ${nextCard.age_rating === '18+' ? 'blur-xl scale-110 opacity-70' : ''}`}
-                />
-              </div>
-              <div className="p-4 bg-[#FBF7F2] shrink-0 space-y-1.5">
-                <div className="text-xl font-extrabold text-[#2B243A] leading-tight truncate">
-                  {nextCard.author?.display_name ?? 'Митець'}
-                  {nextCard.author?.age ? `, ${nextCard.author.age}` : ''}
-                </div>
-                <div className="text-xs font-semibold text-[#6F6680] truncate">{nextCard.title}</div>
-              </div>
-            </div>
-          )}
-
-          {/* Active Top Swipeable Leaf Card or Community Poll Card */}
+          {/* True 2-card Tinder Stack (next card stays mounted underneath -> zero mount/decode freeze!) */}
           <AnimatePresence initial={false} custom={flyDirection}>
             {showPollCard && activePoll ? (
               <motion.div
@@ -309,22 +289,31 @@ export function FeedScreen({
                 </div>
               </motion.div>
             ) : current ? (
-              <SwipeableLeafCard
-                key={current.id}
-                application={current}
-                viewer={user}
-                flyDirection={flyDirection}
-                onOpenProfile={() => onOpenProfile(current)}
-                onToggleFavorite={() => onToggleFavorite(current)}
-                onSwipeLeft={() => {
-                  setFlyDirection('left');
-                  onSkip(current);
-                }}
-                onSwipeRight={() => {
-                  setFlyDirection('right');
-                  onRespond(current);
-                }}
-              />
+              applications
+                .slice(0, 2)
+                .reverse()
+                .map((app) => {
+                  const isTop = app.id === current.id;
+                  return (
+                    <SwipeableLeafCard
+                      key={app.id}
+                      application={app}
+                      viewer={user}
+                      isTop={isTop}
+                      flyDirection={flyDirection}
+                      onOpenProfile={() => onOpenProfile(app)}
+                      onToggleFavorite={() => onToggleFavorite(app)}
+                      onSwipeLeft={() => {
+                        setFlyDirection('left');
+                        onSkip(app);
+                      }}
+                      onSwipeRight={() => {
+                        setFlyDirection('right');
+                        onRespond(app);
+                      }}
+                    />
+                  );
+                })
             ) : (
               <motion.div
                 key="empty"
@@ -427,6 +416,7 @@ export function FeedScreen({
 function SwipeableLeafCard({
   application,
   viewer,
+  isTop,
   flyDirection,
   onOpenProfile,
   onToggleFavorite,
@@ -435,6 +425,7 @@ function SwipeableLeafCard({
 }: {
   application: Application;
   viewer: User;
+  isTop: boolean;
   flyDirection: 'left' | 'right' | null;
   onOpenProfile: () => void;
   onToggleFavorite: () => void;
@@ -489,13 +480,17 @@ function SwipeableLeafCard({
 
   return (
     <motion.div
-      style={{ x, rotate, transformOrigin: '50% 90%' }}
-      drag="x"
+      style={isTop ? { x, rotate, transformOrigin: '50% 90%' } : { transformOrigin: '50% 90%' }}
+      drag={isTop ? 'x' : false}
       dragConstraints={{ left: 0, right: 0 }}
       dragElastic={0.92}
-      onDragEnd={handleDragEnd}
-      initial={{ scale: 0.96, y: 8, opacity: 1 }}
-      animate={{ scale: 1, x: 0, y: 0, rotate: 0, opacity: 1 }}
+      onDragEnd={isTop ? handleDragEnd : undefined}
+      initial={{ scale: 0.94, y: 12, opacity: 0.85 }}
+      animate={
+        isTop
+          ? { scale: 1, x: 0, y: 0, rotate: 0, opacity: 1 }
+          : { scale: 0.96, x: 0, y: 8, rotate: 0, opacity: 0.92 }
+      }
       exit={{
         x: flyDirection === 'right' ? 380 : -380,
         y: 24,
@@ -504,7 +499,9 @@ function SwipeableLeafCard({
         transition: { duration: 0.19, ease: [0.22, 1, 0.36, 1] },
       }}
       transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-      className="absolute inset-0 m-auto w-full h-full max-h-[540px] bg-white rounded-[26px] shadow-[0_10px_24px_rgba(43,36,58,0.14)] border border-[#E8DFD3] overflow-hidden flex flex-col cursor-grab active:cursor-grabbing z-10 will-change-transform"
+      className={`absolute inset-0 m-auto w-full h-full max-h-[540px] bg-white rounded-[26px] shadow-[0_10px_24px_rgba(43,36,58,0.14)] border border-[#E8DFD3] overflow-hidden flex flex-col will-change-transform ${
+        isTop ? 'cursor-grab active:cursor-grabbing z-20' : 'pointer-events-none z-0'
+      }`}
     >
       {/* Dynamic Tinder Stamps while dragging (no backdrop-blur for 60fps mobile drag) */}
       <motion.div
