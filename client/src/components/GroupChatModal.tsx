@@ -268,11 +268,14 @@ export function GroupChatModal({
       return;
     }
     const now = Date.now();
-    if (lastTapRef.current.msgId === msgId && now - lastTapRef.current.time < 320) {
+    if (lastTapRef.current.msgId === msgId && now - lastTapRef.current.time < 280) {
       lastTapRef.current = { msgId: 0, time: 0 };
+      setActiveActionMsgId(null);
       handleReact(msgId, '❤️');
     } else {
       lastTapRef.current = { msgId, time: now };
+      haptic('light');
+      setActiveActionMsgId((cur) => (cur === msgId ? null : msgId));
     }
   };
 
@@ -368,7 +371,7 @@ export function GroupChatModal({
 
       {/* Info Banner */}
       <div className="px-3.5 py-1.5 bg-[#EFE8F6] text-[10px] font-bold text-[#5B4196] text-center shrink-0">
-        {groupDesc ? `${groupDesc} · ` : ''}Затисни повідомлення, щоб відповісти або поставити реакцію
+        {groupDesc ? `${groupDesc} · ` : ''}Натисни на повідомлення, щоб відповісти або поставити реакцію
       </div>
 
       {/* Messages */}
