@@ -11,6 +11,22 @@ interface Props {
   onTogglePinChat: (peerUserId: number) => void;
 }
 
+function formatChatTime(raw?: string): string {
+  if (!raw) return '';
+  const ts = Date.parse(raw.includes('T') ? raw : `${raw.replace(' ', 'T')}Z`);
+  if (!Number.isFinite(ts)) return '';
+  const d = new Date(ts);
+  const now = new Date();
+  const isToday =
+    d.getFullYear() === now.getFullYear() &&
+    d.getMonth() === now.getMonth() &&
+    d.getDate() === now.getDate();
+  if (isToday) {
+    return d.toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' });
+  }
+  return d.toLocaleDateString('uk-UA', { day: '2-digit', month: '2-digit' });
+}
+
 export function ResponsesScreen({
   incoming,
   outgoing,
@@ -135,7 +151,7 @@ export function ResponsesScreen({
                     unread > 0
                       ? 'bg-[#F3ECFC] border-[#8B6FC9] hover:border-[#6C53A8]'
                       : isPinned
-                      ? 'bg-[#FFFBF4] border-[#F3B76B]/70 hover:border-[#E29F4C]'
+                      ? 'bg-white border-[#F3B76B]/85 hover:border-[#E29F4C]'
                       : 'bg-white border-[#EAE1D7] hover:border-[#6C53A8]/50'
                   }`}
                 >
@@ -164,8 +180,8 @@ export function ResponsesScreen({
                             Нові ({unread > 9 ? '9+' : unread})
                           </span>
                         ) : (
-                          <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">
-                            ✨ Метч
+                          <span className="text-[10px] font-bold text-[#8C829E]">
+                            {formatChatTime(resp.last_message_at || resp.created_at)}
                           </span>
                         )}
                         <button
