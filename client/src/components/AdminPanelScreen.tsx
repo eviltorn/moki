@@ -32,6 +32,18 @@ interface Props {
   onClose: () => void;
 }
 
+const OWNER_AWARDS: {
+  key: 'patron' | 'bug_hunter' | 'idea_maker';
+  field: 'is_patron' | 'is_bug_hunter' | 'is_idea_maker';
+  label: string;
+  desc: string;
+  icon: string;
+}[] = [
+  { key: 'patron', field: 'is_patron', label: 'Меценат', desc: 'Підтримка MOKI', icon: '/badges/badge_mecenat.svg' },
+  { key: 'bug_hunter', field: 'is_bug_hunter', label: 'Багхантер', desc: 'За знайдені баги', icon: '/badges/badge_bug.svg' },
+  { key: 'idea_maker', field: 'is_idea_maker', label: 'Ідейник', desc: 'За гарні ідеї', icon: '/badges/badge_bot.svg' },
+];
+
 type Section = 'menu' | 'stats' | 'polls' | 'chat_audit' | 'premod' | 'reports' | 'feedback' | 'users' | 'logs' | 'rules';
 
 export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat, onToggleFavorite, onClose }: Props) {
@@ -43,6 +55,7 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
   const [newPollQuestion, setNewPollQuestion] = useState('');
   const [newPollOptions, setNewPollOptions] = useState<string[]>(['', '']);
   const [creatingPoll, setCreatingPoll] = useState(false);
+  const [openAwardsUserId, setOpenAwardsUserId] = useState<number | null>(null);
 
   // Owner-only chat audit state
   const [auditChats, setAuditChats] = useState<
@@ -927,52 +940,69 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
                             )}
                           </div>
 
-                          {currentUser.role === 'owner' && (
-                            <div className="grid grid-cols-3 gap-1.5">
-                              <button
-                                onClick={async () => {
-                                  await api.toggleUserAward(u.id, 'patron');
-                                  load();
-                                }}
-                                className={`py-1.5 rounded-xl text-[10px] font-extrabold cursor-pointer ${
-                                  u.is_patron
-                                    ? 'bg-amber-400/25 text-amber-200 border border-amber-400/40'
-                                    : 'bg-white/10 text-white/75 hover:bg-white/15'
-                                }`}
-                                title="Ачівка Меценат"
-                              >
-                                💖 Меценат{u.is_patron ? ' ✓' : ''}
-                              </button>
-                              <button
-                                onClick={async () => {
-                                  await api.toggleUserAward(u.id, 'bug_hunter');
-                                  load();
-                                }}
-                                className={`py-1.5 rounded-xl text-[10px] font-extrabold cursor-pointer ${
-                                  u.is_bug_hunter
-                                    ? 'bg-emerald-500/25 text-emerald-200 border border-emerald-400/40'
-                                    : 'bg-white/10 text-white/75 hover:bg-white/15'
-                                }`}
-                                title="Ачівка Багхантер (за знайдені баги)"
-                              >
-                                🪲 Баг{u.is_bug_hunter ? ' ✓' : ''}
-                              </button>
-                              <button
-                                onClick={async () => {
-                                  await api.toggleUserAward(u.id, 'idea_maker');
-                                  load();
-                                }}
-                                className={`py-1.5 rounded-xl text-[10px] font-extrabold cursor-pointer ${
-                                  u.is_idea_maker
-                                    ? 'bg-[#8B6FC9]/40 text-[#EDE6F7] border border-[#D7BFE8]/50'
-                                    : 'bg-white/10 text-white/75 hover:bg-white/15'
-                                }`}
-                                title="Ачівка Ідейник (за гарні ідеї)"
-                              >
-                                🤖 Ідея{u.is_idea_maker ? ' ✓' : ''}
-                              </button>
-                            </div>
-                          )}
+                          {currentUser.role === 'owner' && (() => {
+                            const activeAwards = OWNER_AWARDS.filter((a) => Boolean(u[a.field]));
+                            const isOpen = openAwardsUserId === u.id;
+                            return (
+                              <div className="space-y-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => setOpenAwardsUserId(isOpen ? null : u.id)}
+                                  className="w-full px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-[11px] font-extrabold text-white/90 flex items-center justify-between gap-2 cursor-pointer transition"
+                                >
+                                  <span className="flex items-center gap-1.5 min-w-0">
+                                    <span>🏅 Видати баджі ({activeAwards.length}/{OWNER_AWARDS.length})</span>
+                                    {activeAwards.length > 0 && (
+                                      <span className="inline-flex items-center gap-1">
+                                        {activeAwards.map((a) => (
+                                          <img key={a.key} src={a.icon} alt={a.label} className="w-4 h-4 object-contain" />
+                                        ))}
+                                      </span>
+                                    )}
+                                  </span>
+                                  <span className="text-[10px] text-white/60 shrink-0">{isOpen ? '▲' : '▼'}</span>
+                                </button>
+
+                                {isOpen && (
+                                  <div className="rounded-xl bg-[#2B243A] border border-white/10 p-1.5 space-y-1">
+                                    {OWNER_AWARDS.map((a) => {
+                                      const hasAward = Boolean(u[a.field]);
+                                      return (
+                                        <button
+                                          key={a.key}
+                                          type="button"
+                                          onClick={async () => {
+                                            await api.toggleUserAward(u.id, a.key);
+                                            load();
+                                          }}
+                                          className={`w-full px-2.5 py-1.5 rounded-lg flex items-center justify-between gap-2 text-left transition cursor-pointer ${
+                                            hasAward
+                                              ? 'bg-emerald-500/20 border border-emerald-400/40 text-emerald-200'
+                                              : 'bg-white/5 hover:bg-white/10 text-white/80'
+                                          }`}
+                                        >
+                                          <div className="flex items-center gap-2 min-w-0">
+                                            <img src={a.icon} alt="" className="w-5 h-5 object-contain shrink-0" />
+                                            <div className="min-w-0">
+                                              <div className="text-[11px] font-extrabold truncate">{a.label}</div>
+                                              <div className="text-[9px] text-white/55 truncate">{a.desc}</div>
+                                            </div>
+                                          </div>
+                                          <span
+                                            className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold shrink-0 ${
+                                              hasAward ? 'bg-emerald-500/30 text-emerald-100' : 'bg-white/10 text-white/70'
+                                            }`}
+                                          >
+                                            {hasAward ? 'Видано ✓' : 'Видати'}
+                                          </span>
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })()}
                         </div>
                       )}
                     </div>
