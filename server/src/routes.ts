@@ -448,6 +448,15 @@ export function createApiRoutes(): Hono<Env> {
       apps = apps.filter((a) => a.author?.age !== null && a.author?.age !== undefined && a.author.age <= ageMax);
     }
 
+    // Never show an 18+ application first in the carousel if safe applications are available
+    if (apps.length > 1 && apps[0].age_rating === '18+') {
+      const firstSafeIdx = apps.findIndex((a) => a.age_rating !== '18+');
+      if (firstSafeIdx > 0) {
+        const [safeApp] = apps.splice(firstSafeIdx, 1);
+        apps.unshift(safeApp);
+      }
+    }
+
     return c.json({ applications: apps });
   });
 
