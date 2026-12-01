@@ -121,7 +121,9 @@ export function GroupChatModal({
         }
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Не вдалося завантажити груповий чат');
+      if (initial) {
+        setError(err instanceof Error ? err.message : 'Не вдалося завантажити груповий чат');
+      }
     }
   };
 
@@ -135,8 +137,10 @@ export function GroupChatModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialGroup.id]);
 
-  // iOS / Android safe keyboard lift (only lift by actual overlap)
+  // Android virtual keyboard lift (disabled on iOS because Telegram iOS WebView already resizes viewport cleanly)
   useEffect(() => {
+    const isIos = /iPad|iPhone|iPod/i.test(navigator.userAgent);
+    if (isIos) return;
     const vv = window.visualViewport;
     if (!vv) return;
     const updatePad = () => {

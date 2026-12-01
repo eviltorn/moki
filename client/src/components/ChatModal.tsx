@@ -144,8 +144,10 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
     }
   }, [text]);
 
-  // Lift chat smoothly above mobile virtual keyboard ONLY by actual overlap (prevents iOS double-lift!)
+  // Android virtual keyboard lift (disabled on iOS because Telegram iOS WebView already resizes viewport cleanly)
   useEffect(() => {
+    const isIos = /iPad|iPhone|iPod/i.test(navigator.userAgent);
+    if (isIos) return;
     const vv = window.visualViewport;
     if (!vv) return;
     const onResize = () => {
