@@ -270,6 +270,7 @@ ensureColumn('responses', 'is_work', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('chat_messages', 'reactions', "TEXT NOT NULL DEFAULT '{}'");
 ensureColumn('chat_messages', 'image_url', "TEXT NOT NULL DEFAULT ''");
 ensureColumn('chat_messages', 'edited_at', "TEXT NOT NULL DEFAULT ''");
+ensureColumn('group_chat_messages', 'reply_to_id', 'INTEGER DEFAULT NULL');
 
 // Promote existing is_admin=1 users to owner if role is still default
 db.exec("UPDATE users SET role = 'owner' WHERE is_admin = 1 AND role = 'user'");

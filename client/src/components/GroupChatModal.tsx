@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowLeft, ImagePlus, LogOut, Pencil, Send, Shield, Smile, Trash2, Users, X } from 'lucide-react';
+import { ArrowLeft, ImagePlus, LogOut, Pencil, Reply, Send, Shield, Smile, Trash2, Users, X } from 'lucide-react';
 import { api } from '../api';
 import { haptic } from '../telegram';
-import type { GroupChat, GroupChatMessage } from '../types';
+import type { GroupChat, GroupChatMember, GroupChatMessage } from '../types';
 import { ZoomableLightbox } from './ZoomableLightbox';
 
 const REACTION_EMOJIS = ['❤️', '👍', '🔥', '😂', '😢', '✨'];
@@ -38,12 +38,14 @@ export function GroupChatModal({
   const [groupTitle, setGroupTitle] = useState(initialGroup.title);
   const [groupDesc, setGroupDesc] = useState(initialGroup.description);
   const [memberCount, setMemberCount] = useState(initialGroup.member_count);
+  const [members, setMembers] = useState<GroupChatMember[]>([]);
   const [messages, setMessages] = useState<GroupChatMessage[]>([]);
   const [text, setText] = useState('');
   const [attachedImage, setAttachedImage] = useState('');
   const [uploadingImg, setUploadingImg] = useState(false);
   const [showStickers, setShowStickers] = useState(false);
   const [editingMsg, setEditingMsg] = useState<GroupChatMessage | null>(null);
+  const [replyTo, setReplyTo] = useState<GroupChatMessage | null>(null);
   const [lightboxImg, setLightboxImg] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
@@ -85,6 +87,7 @@ export function GroupChatModal({
       setGroupTitle(data.group.title);
       setGroupDesc(data.group.description);
       setMemberCount(data.group.member_count);
+      setMembers(data.members ?? []);
       setMessages(data.messages);
       if (initial) scrollToBottom(false);
     } catch (err) {
@@ -174,9 +177,11 @@ export function GroupChatModal({
     setSending(true);
     setShowStickers(false);
     setError('');
+    const replyId = replyTo?.id ?? null;
     try {
-      const res = await api.sendGroupMessage(initialGroup.id, '', stickerUrl);
+      const res = await api.sendGroupMessage(initialGroup.id, '', stickerUrl, replyId);
       setMessages((prev) => (prev.some((m) => m.id === res.message.id) ? prev : [...prev, res.message]));
+      setReplyTo(null);
       haptic('light');
       scrollToBottom(true);
     } catch (err) {
@@ -213,19 +218,22 @@ export function GroupChatModal({
 
     if (!clean && !attachedImage) return;
     const imgToSend = attachedImage;
+    const replySnapshot = replyTo;
     sendingRef.current = true;
     setSending(true);
     setText('');
     setAttachedImage('');
+    setReplyTo(null);
     setError('');
     try {
-      const res = await api.sendGroupMessage(initialGroup.id, clean, imgToSend || undefined);
+      const res = await api.sendGroupMessage(initialGroup.id, clean, imgToSend || undefined, replySnapshot?.id ?? null);
       setMessages((prev) => (prev.some((m) => m.id === res.message.id) ? prev : [...prev, res.message]));
       haptic('light');
       scrollToBottom(true);
     } catch (err) {
       setText(clean);
       setAttachedImage(imgToSend);
+      setReplyTo(replySnapshot);
       setError(err instanceof Error ? err.message : 'Не вдалося надіслати');
     } finally {
       sendingRef.current = false;
@@ -327,9 +335,40 @@ export function GroupChatModal({
         )}
       </div>
 
+      {/* Active Participants Bubble Strip (Zoom-style) */}
+      {members.length > 0 && (
+        <div className="px-3 py-2 bg-white border-b border-[#EAE1D7] flex items-center gap-2.5 overflow-x-auto no-scrollbar shrink-0">
+          {members.map((mem) => (
+            <button
+              key={mem.id}
+              type="button"
+              onClick={() => onOpenUserProfile(mem.id)}
+              className="flex flex-col items-center gap-0.5 shrink-0 w-12 cursor-pointer group"
+              title={`${mem.display_name}${mem.is_online ? ' (Онлайн)' : ''}`}
+            >
+              <div className="relative">
+                <img
+                  src={mem.avatar_url || '/artlink_logo.svg'}
+                  alt={mem.display_name}
+                  className={`w-9 h-9 rounded-full object-cover border-2 transition group-hover:scale-105 ${
+                    mem.is_online ? 'border-emerald-500' : 'border-[#E6DDD2] opacity-80'
+                  }`}
+                />
+                {mem.is_online && (
+                  <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-white" />
+                )}
+              </div>
+              <span className="text-[9px] font-bold text-[#4A415D] truncate w-full text-center leading-tight">
+                {mem.display_name}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+
       {/* Info Banner */}
       <div className="px-3.5 py-1.5 bg-[#EFE8F6] text-[10px] font-bold text-[#5B4196] text-center shrink-0">
-        {groupDesc ? `${groupDesc} · ` : ''}Натисни на нік учасника, щоб відкрити профіль
+        {groupDesc ? `${groupDesc} · ` : ''}Затисни повідомлення, щоб відповісти або поставити реакцію
       </div>
 
       {/* Messages */}
@@ -400,6 +439,19 @@ export function GroupChatModal({
                         {em}
                       </button>
                     ))}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setReplyTo(m);
+                        setEditingMsg(null);
+                        setActiveActionMsgId(null);
+                        setTimeout(() => textareaRef.current?.focus(), 40);
+                      }}
+                      title="Відповісти"
+                      className="w-7 h-7 rounded-full flex items-center justify-center text-[#5B4196] hover:bg-[#EDE6F7] cursor-pointer"
+                    >
+                      <Reply className="w-3.5 h-3.5" />
+                    </button>
                     {isMe && !isSticker && m.text && (
                       <button
                         type="button"
@@ -450,6 +502,25 @@ export function GroupChatModal({
                         }`
                   }
                 >
+                  {m.reply_to && (
+                    <div
+                      className={`mb-1.5 px-2.5 py-1.5 rounded-xl border-l-3 text-[11px] leading-tight ${
+                        isMe
+                          ? 'bg-white/15 border-white/70 text-white/95'
+                          : 'bg-[#F3ECFC] border-[#6C53A8] text-[#4A415D]'
+                      }`}
+                    >
+                      <div className="flex items-center gap-1.5 font-extrabold mb-0.5">
+                        <img
+                          src={m.reply_to.sender_avatar || '/artlink_logo.svg'}
+                          alt=""
+                          className="w-4 h-4 rounded-full object-cover shrink-0"
+                        />
+                        <span className="truncate">Відповідь для {m.reply_to.sender_name}</span>
+                      </div>
+                      <div className="truncate opacity-80">{m.reply_to.text}</div>
+                    </div>
+                  )}
                   {m.image_url &&
                     (isSticker ? (
                       <img
@@ -530,6 +601,33 @@ export function GroupChatModal({
               />
             </button>
           ))}
+        </div>
+      )}
+
+      {/* Reply banner */}
+      {replyTo && !editingMsg && (
+        <div className="px-4 py-1.5 bg-[#EDE6F7] text-[#5B4196] text-xs font-bold flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <Reply className="w-3.5 h-3.5 shrink-0" />
+            <img
+              src={replyTo.sender_avatar || '/artlink_logo.svg'}
+              alt=""
+              className="w-5 h-5 rounded-full object-cover shrink-0"
+            />
+            <div className="min-w-0">
+              <div className="text-[11px] font-extrabold truncate">Відповідь для {replyTo.sender_name}</div>
+              <div className="text-[10px] opacity-75 truncate">
+                {replyTo.text || (replyTo.image_url?.startsWith('/stickers/') ? '✨ Стікер' : '🖼️ Зображення')}
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setReplyTo(null)}
+            className="p-1 cursor-pointer shrink-0"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
         </div>
       )}
 

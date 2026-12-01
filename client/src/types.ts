@@ -154,6 +154,14 @@ export interface GroupChat {
   created_at: string;
 }
 
+export interface GroupChatMember {
+  id: number;
+  display_name: string;
+  avatar_url: string;
+  is_online: boolean;
+  is_admin: boolean;
+}
+
 export interface GroupChatMessage {
   id: number;
   group_id: number;
@@ -165,6 +173,13 @@ export interface GroupChatMessage {
   image_url?: string;
   edited_at?: string;
   reactions?: Record<string, string>;
+  reply_to_id?: number | null;
+  reply_to?: {
+    id: number;
+    sender_name: string;
+    sender_avatar: string;
+    text: string;
+  } | null;
   created_at: string;
 }
 

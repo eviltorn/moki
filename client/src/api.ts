@@ -8,6 +8,7 @@ import type {
   ContactItem,
   FilterState,
   GroupChat,
+  GroupChatMember,
   GroupChatMessage,
   MePayload,
   User,
@@ -189,12 +190,13 @@ export const api = {
   getGroupMessages: (groupId: number) =>
     request<{
       group: { id: number; title: string; description: string; member_count: number };
+      members: GroupChatMember[];
       messages: GroupChatMessage[];
     }>(`/groups/${groupId}/messages`),
-  sendGroupMessage: (groupId: number, text: string, image_url?: string) =>
+  sendGroupMessage: (groupId: number, text: string, image_url?: string, reply_to_id?: number | null) =>
     request<{ message: GroupChatMessage }>(`/groups/${groupId}/messages`, {
       method: 'POST',
-      body: JSON.stringify({ text, image_url }),
+      body: JSON.stringify({ text, image_url, reply_to_id: reply_to_id ?? null }),
     }),
   editGroupMessage: (groupId: number, msgId: number, text: string) =>
     request<{ message: GroupChatMessage }>(`/groups/${groupId}/messages/${msgId}`, {

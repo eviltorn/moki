@@ -1700,20 +1700,39 @@ export function createApiRoutes(): Hono<Env> {
       )
       .all(gid) as Record<string, unknown>[];
 
-    const messages = rows.map((m) => ({
-      id: Number(m.id),
-      group_id: Number(m.group_id),
-      sender_id: Number(m.sender_id),
-      sender_name: String(m.sender_name ?? 'Митець'),
-      sender_avatar: String(m.sender_avatar ?? '/artlink_logo.svg'),
-      sender_is_admin:
-        Boolean(m.sender_is_admin) || String(m.sender_role) === 'owner' || String(m.sender_role) === 'moderator',
-      text: String(m.text ?? ''),
-      image_url: String(m.image_url ?? ''),
-      edited_at: String(m.edited_at ?? ''),
-      reactions: JSON.parse(String(m.reactions || '{}')) as Record<string, string>,
-      created_at: String(m.created_at ?? ''),
-    }));
+    const byId = new Map<number, { id: number; sender_name: string; sender_avatar: string; text: string }>();
+    for (const m of rows) {
+      const imgUrl = String(m.image_url ?? '');
+      const preview =
+        String(m.text ?? '').trim() ||
+        (imgUrl.startsWith('/stickers/') ? '✨ Стікер' : imgUrl ? '🖼️ Зображення' : '');
+      byId.set(Number(m.id), {
+        id: Number(m.id),
+        sender_name: String(m.sender_name ?? 'Митець'),
+        sender_avatar: String(m.sender_avatar ?? '/artlink_logo.svg'),
+        text: preview.slice(0, 100),
+      });
+    }
+
+    const messages = rows.map((m) => {
+      const replyId = m.reply_to_id !== null && m.reply_to_id !== undefined ? Number(m.reply_to_id) : null;
+      return {
+        id: Number(m.id),
+        group_id: Number(m.group_id),
+        sender_id: Number(m.sender_id),
+        sender_name: String(m.sender_name ?? 'Митець'),
+        sender_avatar: String(m.sender_avatar ?? '/artlink_logo.svg'),
+        sender_is_admin:
+          Boolean(m.sender_is_admin) || String(m.sender_role) === 'owner' || String(m.sender_role) === 'moderator',
+        text: String(m.text ?? ''),
+        image_url: String(m.image_url ?? ''),
+        edited_at: String(m.edited_at ?? ''),
+        reactions: JSON.parse(String(m.reactions || '{}')) as Record<string, string>,
+        reply_to_id: replyId,
+        reply_to: replyId ? byId.get(replyId) ?? null : null,
+        created_at: String(m.created_at ?? ''),
+      };
+    });
 
     const maxId = messages.length > 0 ? messages[messages.length - 1].id : 0;
     if (maxId > 0) {
@@ -1722,17 +1741,42 @@ export function createApiRoutes(): Hono<Env> {
       ).run(maxId, gid, me.id);
     }
 
-    const memberCount = (
-      db.prepare('SELECT COUNT(*) as c FROM group_chat_members WHERE group_id = ?').get(gid) as { c: number }
-    ).c;
+    const memberRows = db
+      .prepare(
+        `SELECT u.id, u.display_name, u.avatar_url, u.last_seen_at, u.role, u.is_admin
+         FROM group_chat_members gm
+         JOIN users u ON u.id = gm.user_id
+         WHERE gm.group_id = ? AND u.is_banned = 0`
+      )
+      .all(gid) as Record<string, unknown>[];
+
+    const nowMs = Date.now();
+    const members = memberRows
+      .map((u) => {
+        const lastSeenRaw = String(u.last_seen_at ?? '');
+        let isOnline = Number(u.id) === me.id;
+        if (!isOnline && lastSeenRaw) {
+          const ts = Date.parse(lastSeenRaw.includes('T') ? lastSeenRaw : `${lastSeenRaw.replace(' ', 'T')}Z`);
+          if (Number.isFinite(ts) && nowMs - ts <= 10 * 60_000) isOnline = true;
+        }
+        return {
+          id: Number(u.id),
+          display_name: String(u.display_name ?? 'Митець'),
+          avatar_url: String(u.avatar_url ?? '/artlink_logo.svg'),
+          is_online: isOnline,
+          is_admin: Boolean(u.is_admin) || String(u.role) === 'owner' || String(u.role) === 'moderator',
+        };
+      })
+      .sort((a, b) => Number(b.is_online) - Number(a.is_online) || a.display_name.localeCompare(b.display_name));
 
     return c.json({
       group: {
         id: gid,
         title: String(g.title ?? ''),
         description: String(g.description ?? ''),
-        member_count: memberCount,
+        member_count: members.length,
       },
+      members,
       messages,
     });
   });
@@ -1743,6 +1787,7 @@ export function createApiRoutes(): Hono<Env> {
     const body = await c.req.json();
     const text = String(body.text ?? '').trim().slice(0, 600);
     const imageUrl = String(body.image_url ?? '').trim().slice(0, 300);
+    const replyToId = body.reply_to_id ? Number(body.reply_to_id) : null;
     if (!text && !imageUrl) return c.json({ error: 'Повідомлення порожнє' }, 400);
 
     // Links & @mentions are allowed ONLY for admins / moderators in group chats
@@ -1792,12 +1837,36 @@ export function createApiRoutes(): Hono<Env> {
     }
 
     const info = db
-      .prepare('INSERT INTO group_chat_messages (group_id, sender_id, text, image_url) VALUES (?, ?, ?, ?)')
-      .run(gid, me.id, text, imageUrl);
+      .prepare('INSERT INTO group_chat_messages (group_id, sender_id, text, image_url, reply_to_id) VALUES (?, ?, ?, ?, ?)')
+      .run(gid, me.id, text, imageUrl, replyToId);
     const newId = Number(info.lastInsertRowid);
     db.prepare(
       'UPDATE group_chat_members SET last_read_msg_id = MAX(last_read_msg_id, ?) WHERE group_id = ? AND user_id = ?'
     ).run(newId, gid, me.id);
+
+    let replyPreview: { id: number; sender_name: string; sender_avatar: string; text: string } | null = null;
+    if (replyToId) {
+      const refRow = db
+        .prepare(
+          `SELECT m.id, m.text, m.image_url, u.display_name, u.avatar_url
+           FROM group_chat_messages m
+           JOIN users u ON u.id = m.sender_id
+           WHERE m.id = ? AND m.group_id = ?`
+        )
+        .get(replyToId, gid) as Record<string, unknown> | undefined;
+      if (refRow) {
+        const refImg = String(refRow.image_url ?? '');
+        const refText =
+          String(refRow.text ?? '').trim() ||
+          (refImg.startsWith('/stickers/') ? '✨ Стікер' : refImg ? '🖼️ Зображення' : '');
+        replyPreview = {
+          id: Number(refRow.id),
+          sender_name: String(refRow.display_name ?? 'Митець'),
+          sender_avatar: String(refRow.avatar_url ?? '/artlink_logo.svg'),
+          text: refText.slice(0, 100),
+        };
+      }
+    }
 
     const row = db.prepare('SELECT * FROM group_chat_messages WHERE id = ?').get(newId) as Record<string, unknown>;
     return c.json(
@@ -1813,6 +1882,8 @@ export function createApiRoutes(): Hono<Env> {
           image_url: String(row.image_url ?? ''),
           edited_at: String(row.edited_at ?? ''),
           reactions: {},
+          reply_to_id: replyToId,
+          reply_to: replyPreview,
           created_at: String(row.created_at ?? ''),
         },
       },

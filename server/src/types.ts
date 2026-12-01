@@ -155,6 +155,13 @@ export interface GroupChatMessage {
   image_url: string;
   edited_at: string;
   reactions: Record<string, string>;
+  reply_to_id?: number | null;
+  reply_to?: {
+    id: number;
+    sender_name: string;
+    sender_avatar: string;
+    text: string;
+  } | null;
   created_at: string;
 }
 
