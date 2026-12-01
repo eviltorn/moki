@@ -32,7 +32,7 @@ interface Props {
   onClose: () => void;
 }
 
-type Section = 'menu' | 'stats' | 'chat_audit' | 'premod' | 'reports' | 'feedback' | 'users' | 'logs' | 'rules';
+type Section = 'menu' | 'stats' | 'polls' | 'chat_audit' | 'premod' | 'reports' | 'feedback' | 'users' | 'logs' | 'rules';
 
 export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat, onToggleFavorite, onClose }: Props) {
   const [data, setData] = useState<AdminOverview | null>(null);
@@ -40,6 +40,9 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
   const [rulesDraft, setRulesDraft] = useState('');
   const [premodEnabled, setPremodEnabled] = useState(false);
   const [previewApp, setPreviewApp] = useState<Application | null>(null);
+  const [newPollQuestion, setNewPollQuestion] = useState('');
+  const [newPollOptions, setNewPollOptions] = useState<string[]>(['', '']);
+  const [creatingPoll, setCreatingPoll] = useState(false);
 
   // Owner-only chat audit state
   const [auditChats, setAuditChats] = useState<
@@ -182,49 +185,49 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
                   </div>
                 </div>
 
-                {/* Live Community Polls Summary */}
-                {data.polls && data.polls.length > 0 && (
-                  <div className="rounded-2xl bg-[#342C47] p-3 border border-white/10 space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-extrabold text-[#D7BFE8]">📊 Опитування спільноти</span>
-                      <button
-                        onClick={async () => {
-                          await api.toggleAdminPoll(data.polls![0].id);
-                          load();
-                        }}
-                        className={`px-2 py-0.5 rounded-lg text-[10px] font-extrabold cursor-pointer ${
-                          data.polls[0].is_active
-                            ? 'bg-emerald-500/20 text-emerald-300'
-                            : 'bg-white/10 text-white/60'
-                        }`}
-                      >
-                        {data.polls[0].is_active ? 'Активне (закрити)' : 'Закрите (відкрити)'}
-                      </button>
-                    </div>
-                    <div className="text-xs font-bold text-white/90 leading-snug">{data.polls[0].question}</div>
-                    <div className="space-y-1.5">
-                      {data.polls[0].options.map((opt, idx) => {
-                        const cnt = data.polls![0].counts[idx] ?? 0;
-                        const total = data.polls![0].total_votes;
-                        const pct = total > 0 ? Math.round((cnt / total) * 100) : 0;
-                        return (
-                          <div key={idx} className="space-y-0.5">
-                            <div className="flex justify-between text-[10px] text-white/80">
-                              <span>{opt}</span>
-                              <span className="font-extrabold">
-                                {cnt} ({pct}%)
-                              </span>
+                {/* Live Community Poll Summary (shown on menu ONLY when there is an active poll) */}
+                {(() => {
+                  const activePoll = data.polls?.find((p) => p.is_active);
+                  if (!activePoll) return null;
+                  return (
+                    <div className="rounded-2xl bg-[#342C47] p-3 border border-white/10 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-extrabold text-[#D7BFE8]">📊 Активне опитування</span>
+                        <button
+                          onClick={async () => {
+                            await api.toggleAdminPoll(activePoll.id);
+                            load();
+                          }}
+                          className="px-2 py-0.5 rounded-lg text-[10px] font-extrabold bg-emerald-500/20 text-emerald-300 cursor-pointer"
+                        >
+                          Активне (закрити)
+                        </button>
+                      </div>
+                      <div className="text-xs font-bold text-white/90 leading-snug">{activePoll.question}</div>
+                      <div className="space-y-1.5">
+                        {activePoll.options.map((opt, idx) => {
+                          const cnt = activePoll.counts[idx] ?? 0;
+                          const total = activePoll.total_votes;
+                          const pct = total > 0 ? Math.round((cnt / total) * 100) : 0;
+                          return (
+                            <div key={idx} className="space-y-0.5">
+                              <div className="flex justify-between text-[10px] text-white/80">
+                                <span>{opt}</span>
+                                <span className="font-extrabold">
+                                  {cnt} ({pct}%)
+                                </span>
+                              </div>
+                              <div className="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
+                                <div className="h-full bg-[#8B6FC9] rounded-full" style={{ width: `${pct}%` }} />
+                              </div>
                             </div>
-                            <div className="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
-                              <div className="h-full bg-[#8B6FC9] rounded-full" style={{ width: `${pct}%` }} />
-                            </div>
-                          </div>
-                        );
-                      })}
+                          );
+                        })}
+                      </div>
+                      <div className="text-[10px] text-white/50">Усього голосів: {activePoll.total_votes}</div>
                     </div>
-                    <div className="text-[10px] text-white/50">Усього голосів: {data.polls[0].total_votes}</div>
-                  </div>
-                )}
+                  );
+                })()}
               </div>
             )}
 
@@ -232,6 +235,12 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
               icon={<BarChart3 className="w-5 h-5 text-emerald-300" />}
               label="Повна статистика"
               onClick={() => setSection('stats')}
+            />
+            <AdminMenuButton
+              icon={<BarChart3 className="w-5 h-5 text-[#D7BFE8]" />}
+              label={`Опитування спільноти (${data.polls?.length ?? 0})`}
+              badge={data.polls?.filter((p) => p.is_active).length ?? 0}
+              onClick={() => setSection('polls')}
             />
             {currentUser.role === 'owner' && (
               <AdminMenuButton
@@ -355,6 +364,152 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
               </div>
             );
           })()
+        ) : section === 'polls' ? (
+          <div className="space-y-3">
+            {/* Create new poll form */}
+            <div className="rounded-2xl bg-[#342C47] p-3.5 border border-white/10 space-y-2.5">
+              <div className="text-xs font-extrabold text-[#D7BFE8]">➕ Створити нове опитування</div>
+              <input
+                value={newPollQuestion}
+                onChange={(e) => setNewPollQuestion(e.target.value)}
+                placeholder="Питання для спільноти..."
+                maxLength={200}
+                className="w-full px-3 py-2 rounded-xl bg-[#2B243A] border border-white/15 text-xs text-white placeholder-white/40 focus:outline-none focus:border-[#8B6FC9]"
+              />
+              <div className="space-y-1.5">
+                {newPollOptions.map((opt, idx) => (
+                  <div key={idx} className="flex items-center gap-1.5">
+                    <input
+                      value={opt}
+                      onChange={(e) =>
+                        setNewPollOptions((prev) => prev.map((v, i) => (i === idx ? e.target.value : v)))
+                      }
+                      placeholder={`Варіант ${idx + 1}`}
+                      maxLength={80}
+                      className="flex-1 px-3 py-1.5 rounded-xl bg-[#2B243A] border border-white/15 text-xs text-white placeholder-white/40 focus:outline-none focus:border-[#8B6FC9]"
+                    />
+                    {newPollOptions.length > 2 && (
+                      <button
+                        type="button"
+                        onClick={() => setNewPollOptions((prev) => prev.filter((_, i) => i !== idx))}
+                        className="p-1.5 rounded-lg bg-white/10 text-rose-300 cursor-pointer"
+                        title="Прибрати варіант"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+              <div className="flex items-center justify-between gap-2 pt-1">
+                {newPollOptions.length < 5 ? (
+                  <button
+                    type="button"
+                    onClick={() => setNewPollOptions((prev) => [...prev, ''])}
+                    className="text-[11px] font-extrabold text-[#D7BFE8] hover:underline cursor-pointer"
+                  >
+                    + Додати варіант ({newPollOptions.length}/5)
+                  </button>
+                ) : (
+                  <span />
+                )}
+                <button
+                  type="button"
+                  disabled={
+                    creatingPoll ||
+                    newPollQuestion.trim().length < 3 ||
+                    newPollOptions.filter((o) => o.trim()).length < 2
+                  }
+                  onClick={async () => {
+                    setCreatingPoll(true);
+                    try {
+                      await api.createAdminPoll(
+                        newPollQuestion.trim(),
+                        newPollOptions.map((o) => o.trim()).filter(Boolean)
+                      );
+                      setNewPollQuestion('');
+                      setNewPollOptions(['', '']);
+                      load();
+                    } finally {
+                      setCreatingPoll(false);
+                    }
+                  }}
+                  className="px-3.5 py-2 rounded-xl bg-[#8B6FC9] hover:bg-[#7A5EB8] disabled:opacity-45 text-white text-xs font-extrabold cursor-pointer"
+                >
+                  {creatingPoll ? 'Публікуємо...' : 'Опублікувати'}
+                </button>
+              </div>
+            </div>
+
+            {/* Existing polls list */}
+            {!data.polls || data.polls.length === 0 ? (
+              <div className="text-center py-8 text-xs text-white/60">Опитувань поки немає</div>
+            ) : (
+              data.polls.map((poll) => (
+                <div key={poll.id} className="rounded-2xl bg-[#342C47] p-3.5 border border-white/10 space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="text-xs font-extrabold text-white leading-snug">{poll.question}</div>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[9px] font-extrabold shrink-0 ${
+                        poll.is_active ? 'bg-emerald-500/20 text-emerald-300' : 'bg-white/10 text-white/55'
+                      }`}
+                    >
+                      {poll.is_active ? 'Активне' : 'Закрите'}
+                    </span>
+                  </div>
+                  <div className="space-y-1.5">
+                    {poll.options.map((opt, idx) => {
+                      const cnt = poll.counts[idx] ?? 0;
+                      const pct = poll.total_votes > 0 ? Math.round((cnt / poll.total_votes) * 100) : 0;
+                      return (
+                        <div key={idx} className="space-y-0.5">
+                          <div className="flex justify-between text-[10px] text-white/80">
+                            <span>{opt}</span>
+                            <span className="font-extrabold">
+                              {cnt} ({pct}%)
+                            </span>
+                          </div>
+                          <div className="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
+                            <div className="h-full bg-[#8B6FC9] rounded-full" style={{ width: `${pct}%` }} />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    <span className="text-[10px] text-white/50">Голосів: {poll.total_votes}</span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await api.toggleAdminPoll(poll.id);
+                          load();
+                        }}
+                        className={`px-2.5 py-1 rounded-lg text-[10px] font-extrabold cursor-pointer ${
+                          poll.is_active
+                            ? 'bg-amber-500/20 text-amber-200'
+                            : 'bg-emerald-500/20 text-emerald-300'
+                        }`}
+                      >
+                        {poll.is_active ? 'Закрити' : 'Активувати'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (!window.confirm('Видалити це опитування назавжди?')) return;
+                          await api.deleteAdminPoll(poll.id);
+                          load();
+                        }}
+                        className="px-2.5 py-1 rounded-lg text-[10px] font-extrabold bg-rose-500/20 text-rose-300 hover:bg-rose-500/35 cursor-pointer"
+                      >
+                        Видалити
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
         ) : section === 'chat_audit' && currentUser.role === 'owner' ? (
           loadingAudit ? (
             <div className="text-center py-10 text-xs text-white/60">Завантаження чатів...</div>

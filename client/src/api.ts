@@ -359,8 +359,15 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ option_index }),
     }),
+  createAdminPoll: (question: string, options: string[]) =>
+    request<{ id: number }>('/admin/polls', {
+      method: 'POST',
+      body: JSON.stringify({ question, options }),
+    }),
   toggleAdminPoll: (id: number) =>
     request<{ is_active: boolean }>(`/admin/polls/${id}/toggle`, { method: 'POST' }),
+  deleteAdminPoll: (id: number) =>
+    request<{ ok: boolean }>(`/admin/polls/${id}`, { method: 'DELETE' }),
   getAdminChatAudit: () =>
     request<{
       chats: {

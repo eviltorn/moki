@@ -2816,15 +2816,50 @@ export function createApiRoutes(): Hono<Env> {
     });
   });
 
+  api.post('/admin/polls', async (c) => {
+    const admin = c.get('user');
+    const body = await c.req.json();
+    const question = String(body.question ?? '').trim().slice(0, 200);
+    const options = Array.isArray(body.options)
+      ? body.options.map((o: unknown) => String(o).trim().slice(0, 80)).filter(Boolean).slice(0, 5)
+      : [];
+    if (question.length < 3 || options.length < 2) {
+      return c.json({ error: 'Вкажіть питання та щонайменше 2 варіанти відповіді' }, 400);
+    }
+    // Deactivate previous active polls so the newly created one is shown in carousel
+    db.prepare('UPDATE polls SET is_active = 0 WHERE is_active = 1').run();
+    const info = db
+      .prepare('INSERT INTO polls (question, options, is_active) VALUES (?, ?, 1)')
+      .run(question, JSON.stringify(options));
+    const pid = Number(info.lastInsertRowid);
+    addModerationLog(admin.id, admin.display_name, 'Створив опитування', `#${pid}: ${question.slice(0, 50)}`);
+    return c.json({ id: pid }, 201);
+  });
+
   api.post('/admin/polls/:id/toggle', (c) => {
     const admin = c.get('user');
     const pid = Number(c.req.param('id'));
     const row = db.prepare('SELECT * FROM polls WHERE id = ?').get(pid) as Record<string, unknown> | undefined;
     if (!row) return c.json({ error: 'Опитування не знайдено' }, 404);
     const nextActive = row.is_active ? 0 : 1;
+    if (nextActive === 1) {
+      db.prepare('UPDATE polls SET is_active = 0 WHERE is_active = 1 AND id != ?').run(pid);
+    }
     db.prepare('UPDATE polls SET is_active = ? WHERE id = ?').run(nextActive, pid);
     addModerationLog(admin.id, admin.display_name, nextActive ? 'Активував опитування' : 'Закрив опитування', `#${pid}`);
     return c.json({ is_active: Boolean(nextActive) });
+  });
+
+  api.delete('/admin/polls/:id', (c) => {
+    const admin = c.get('user');
+    const pid = Number(c.req.param('id'));
+    const row = db.prepare('SELECT id, question FROM polls WHERE id = ?').get(pid) as
+      | { id: number; question: string }
+      | undefined;
+    if (!row) return c.json({ ok: true });
+    db.prepare('DELETE FROM polls WHERE id = ?').run(pid);
+    addModerationLog(admin.id, admin.display_name, 'Видалив опитування', `#${pid}: ${row.question.slice(0, 50)}`);
+    return c.json({ ok: true });
   });
 
   // --- Owner-only Chat Organicity Audit ---
