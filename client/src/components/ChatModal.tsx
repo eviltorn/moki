@@ -42,9 +42,12 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
   const [activeReactionMsgId, setActiveReactionMsgId] = useState<number | null>(null);
   const [keyboardPad, setKeyboardPad] = useState(0);
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const listRef = useRef<HTMLDivElement | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const sendingRef = useRef(false);
+  const lastMsgIdRef = useRef(0);
+  const [newBelowCount, setNewBelowCount] = useState(0);
   const longPressTimer = useRef<number | null>(null);
   const lastTapRef = useRef<{ msgId: number; time: number }>({ msgId: 0, time: 0 });
   const didLongPress = useRef(false);
@@ -86,32 +89,51 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
   const iSharedTg = isFromMe ? resp.from_shared_tg : resp.to_shared_tg;
   const peerSharedTg = isFromMe ? resp.to_shared_tg : resp.from_shared_tg;
 
+  const isNearBottom = () => {
+    const el = listRef.current;
+    if (!el) return true;
+    return el.scrollHeight - el.scrollTop - el.clientHeight < 150;
+  };
+
   const scrollToBottom = (smooth = true) => {
+    setNewBelowCount(0);
     setTimeout(() => {
       bottomRef.current?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto' });
     }, 60);
   };
 
-  const loadMessages = async () => {
+  const loadMessages = async (initial = false) => {
     try {
+      const wasNearBottom = isNearBottom();
       const data = await api.getChatMessages(resp.id);
       setResp(data.response);
       setMessages(data.messages);
+
+      const nextLastId = data.messages.length > 0 ? data.messages[data.messages.length - 1].id : 0;
+      const prevLastId = lastMsgIdRef.current;
+      if (initial) {
+        lastMsgIdRef.current = nextLastId;
+        scrollToBottom(false);
+      } else if (nextLastId > prevLastId) {
+        const addedCount = data.messages.filter((m) => m.id > prevLastId).length;
+        lastMsgIdRef.current = nextLastId;
+        if (wasNearBottom) {
+          scrollToBottom(true);
+        } else if (addedCount > 0) {
+          setNewBelowCount((c) => c + addedCount);
+        }
+      }
     } catch {
       // Ignore transient poll errors
     }
   };
 
   useEffect(() => {
-    loadMessages();
-    const timer = setInterval(loadMessages, 3500);
+    loadMessages(true);
+    const timer = setInterval(() => loadMessages(false), 3500);
     return () => clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resp.id]);
-
-  useEffect(() => {
-    scrollToBottom(true);
-  }, [messages.length]);
 
   useEffect(() => {
     if (!text && textareaRef.current) {
@@ -382,6 +404,10 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
 
       {/* Messages */}
       <div
+        ref={listRef}
+        onScroll={() => {
+          if (newBelowCount > 0 && isNearBottom()) setNewBelowCount(0);
+        }}
         onClick={() => setActiveReactionMsgId(null)}
         className="flex-1 overflow-y-auto px-3.5 py-3 space-y-2.5"
       >
@@ -548,6 +574,16 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
         )}
         <div ref={bottomRef} />
       </div>
+
+      {newBelowCount > 0 && (
+        <button
+          type="button"
+          onClick={() => scrollToBottom(true)}
+          className="self-end mr-4 -mt-10 mb-2 z-20 px-3 py-1.5 rounded-full bg-[#6C53A8] text-white text-xs font-extrabold shadow-lg cursor-pointer active:scale-95 transition"
+        >
+          ↓ Нові ({newBelowCount})
+        </button>
+      )}
 
       {error && (
         <div className="mx-3 mb-2 p-2 rounded-xl bg-rose-500/15 text-rose-600 text-xs font-bold text-center">

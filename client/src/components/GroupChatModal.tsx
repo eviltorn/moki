@@ -53,9 +53,12 @@ export function GroupChatModal({
   const [keyboardPad, setKeyboardPad] = useState(0);
 
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const listRef = useRef<HTMLDivElement | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const sendingRef = useRef(false);
+  const lastMsgIdRef = useRef(0);
+  const [newBelowCount, setNewBelowCount] = useState(0);
   const longPressTimer = useRef<number | null>(null);
   const lastTapRef = useRef<{ msgId: number; time: number }>({ msgId: 0, time: 0 });
   const didLongPress = useRef(false);
@@ -77,19 +80,41 @@ export function GroupChatModal({
     }, 380);
   };
 
+  const isNearBottom = () => {
+    const el = listRef.current;
+    if (!el) return true;
+    return el.scrollHeight - el.scrollTop - el.clientHeight < 150;
+  };
+
   const scrollToBottom = (smooth = false) => {
+    setNewBelowCount(0);
     setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto' }), 40);
   };
 
   const loadMessages = async (initial = false) => {
     try {
+      const wasNearBottom = isNearBottom();
       const data = await api.getGroupMessages(initialGroup.id);
       setGroupTitle(data.group.title);
       setGroupDesc(data.group.description);
       setMemberCount(data.group.member_count);
       setMembers(data.members ?? []);
       setMessages(data.messages);
-      if (initial) scrollToBottom(false);
+
+      const nextLastId = data.messages.length > 0 ? data.messages[data.messages.length - 1].id : 0;
+      const prevLastId = lastMsgIdRef.current;
+      if (initial) {
+        lastMsgIdRef.current = nextLastId;
+        scrollToBottom(false);
+      } else if (nextLastId > prevLastId) {
+        const addedCount = data.messages.filter((m) => m.id > prevLastId).length;
+        lastMsgIdRef.current = nextLastId;
+        if (wasNearBottom) {
+          scrollToBottom(true);
+        } else if (addedCount > 0) {
+          setNewBelowCount((c) => c + addedCount);
+        }
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не вдалося завантажити груповий чат');
     }
@@ -376,8 +401,12 @@ export function GroupChatModal({
 
       {/* Messages */}
       <div
+        ref={listRef}
+        onScroll={() => {
+          if (newBelowCount > 0 && isNearBottom()) setNewBelowCount(0);
+        }}
         onClick={() => setActiveActionMsgId(null)}
-        className="flex-1 overflow-y-auto px-4 py-3 space-y-2.5"
+        className="flex-1 overflow-y-auto px-4 py-3 space-y-2.5 relative"
       >
         {messages.length === 0 && (
           <div className="text-center text-xs text-[#8C829E] py-8">
@@ -579,6 +608,16 @@ export function GroupChatModal({
         })}
         <div ref={bottomRef} />
       </div>
+
+      {newBelowCount > 0 && (
+        <button
+          type="button"
+          onClick={() => scrollToBottom(true)}
+          className="self-end mr-4 -mt-10 mb-2 z-20 px-3 py-1.5 rounded-full bg-[#6C53A8] text-white text-xs font-extrabold shadow-lg cursor-pointer active:scale-95 transition"
+        >
+          ↓ Нові ({newBelowCount})
+        </button>
+      )}
 
       {error && (
         <div className="mx-4 mb-2 px-3 py-2 rounded-xl bg-rose-500/15 text-rose-500 text-xs font-bold text-center shrink-0">
