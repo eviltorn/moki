@@ -295,7 +295,7 @@ export function GroupChatModal({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: 24 }}
       style={keyboardPad > 0 ? { paddingBottom: keyboardPad } : undefined}
-      className="fixed inset-0 z-50 bg-[#FBF7F2] flex flex-col max-w-[430px] mx-auto"
+      className="absolute inset-0 z-50 bg-[#FBF7F2] flex flex-col"
     >
       {/* Header */}
       <div className="px-4 py-3 bg-white border-b border-[#EAE1D7] flex items-center gap-2.5 shrink-0">
