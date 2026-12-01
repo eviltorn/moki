@@ -50,6 +50,8 @@ interface Props {
   onGoMyProfile: () => void;
   onCreateApp: () => void;
   onCreateResume?: () => void;
+  homeMode?: 'feed' | 'challenges' | 'resumes';
+  onChangeHomeMode?: (mode: 'feed' | 'challenges' | 'resumes') => void;
   onShareInvite: () => void;
   onOpenFeedback: () => void;
 }
@@ -74,10 +76,17 @@ export function FeedScreen({
   onGoMyProfile,
   onCreateApp,
   onCreateResume,
+  homeMode: controlledHomeMode,
+  onChangeHomeMode,
   onShareInvite,
   onOpenFeedback,
 }: Props) {
-  const [homeMode, setHomeMode] = useState<'feed' | 'challenges' | 'resumes'>('feed');
+  const [localHomeMode, setLocalHomeMode] = useState<'feed' | 'challenges' | 'resumes'>('feed');
+  const homeMode = controlledHomeMode ?? localHomeMode;
+  const setHomeMode = (m: 'feed' | 'challenges' | 'resumes') => {
+    setLocalHomeMode(m);
+    onChangeHomeMode?.(m);
+  };
   const [flyDirection, setFlyDirection] = useState<'left' | 'right' | null>(null);
   const current = applications[0];
   const nextCard = applications[1];

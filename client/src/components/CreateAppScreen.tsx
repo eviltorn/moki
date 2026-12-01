@@ -234,7 +234,7 @@ export function CreateAppScreen({
             <div className="flex-1 h-px bg-[#D9CEE2]" />
           </div>
 
-          {(['join_project', 'showcase', 'resume'] as AppCategory[]).map((cat) => {
+          {(['join_project', 'showcase'] as AppCategory[]).map((cat) => {
             const meta = CATEGORY_META[cat];
             const isLocked = cat === 'showcase' && !hasNonShowcaseApp && !isAdmin;
             return (
@@ -280,7 +280,7 @@ export function CreateAppScreen({
     <div className="flex flex-col h-full bg-[#FBF7F2]">
       <div className="px-4 py-3.5 border-b border-[#EAE1D7] flex items-center gap-3">
         <button
-          onClick={() => (editingApp ? onCancel() : setCategory(null))}
+          onClick={() => (editingApp || initialCategory ? onCancel() : setCategory(null))}
           className="p-1.5 rounded-full hover:bg-[#EDE6F7] cursor-pointer"
         >
           <ArrowLeft className="w-5 h-5 text-[#2B243A]" />

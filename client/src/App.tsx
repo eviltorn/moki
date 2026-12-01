@@ -58,6 +58,7 @@ export function App() {
   const [activeGroup, setActiveGroup] = useState<GroupChat | null>(null);
   const [topModal, setTopModal] = useState<'profile' | 'chat'>('profile');
   const [initialCreateCategory, setInitialCreateCategory] = useState<AppCategory | null>(null);
+  const [homeMode, setHomeMode] = useState<'feed' | 'challenges' | 'resumes'>('feed');
   const [showFilters, setShowFilters] = useState(false);
   const [showAdmin, setShowAdmin] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
@@ -486,9 +487,12 @@ export function App() {
                     setTab('create');
                   }}
                   onCreateResume={() => {
+                    setHomeMode('resumes');
                     setInitialCreateCategory('resume');
                     setTab('create');
                   }}
+                  homeMode={homeMode}
+                  onChangeHomeMode={setHomeMode}
                   onShareInvite={handleShareInvite}
                   onOpenFeedback={() => setShowFeedback(true)}
                 />
@@ -508,14 +512,22 @@ export function App() {
                   hasNonShowcaseApp={myApps.some((a) => a.category !== 'showcase' && a.category !== 'resume')}
                   isAdmin={me.user.is_admin}
                   onCancel={() => {
+                    const wasResume = initialCreateCategory === 'resume';
                     setInitialCreateCategory(null);
+                    if (wasResume) setHomeMode('resumes');
                     setTab('feed');
                   }}
                   onCreated={(sentToMod) => {
+                    const wasResume = initialCreateCategory === 'resume';
                     hapticSuccess();
                     setInitialCreateCategory(null);
                     showToast(sentToMod ? '⏳ Надіслано на премодерацію' : '🎨 Заявку опубліковано!');
-                    setTab('profile');
+                    if (wasResume) {
+                      setHomeMode('resumes');
+                      setTab('feed');
+                    } else {
+                      setTab('profile');
+                    }
                     refreshAll();
                   }}
                 />

@@ -40,11 +40,11 @@ export const CATEGORY_META: Record<
     cardBg: 'bg-[#FCEAEF]',
   },
   resume: {
-    label: 'Резюме / Послуги (Комішни)',
+    label: 'Резюме / Послуги',
     short: 'Резюме',
-    description: 'Платні послуги, прайс-грейди, програми та пошук замовників (до 2 карток)',
+    description: 'Картка виконавця: прайс-грейди, терміни, програми та пошук замовників',
     badgeBg: 'bg-[#E2F5EB] text-[#1D7A4F]',
-    cardBg: 'bg-[#E9F7F0]',
+    cardBg: 'bg-[#F8EAE0]',
   },
 };
 

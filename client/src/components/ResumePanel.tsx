@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Briefcase, Clock, Laptop, Plus, Search } from 'lucide-react';
 import { api } from '../api';
-import { AVAILABILITY_META, SOFTWARE_TAGS } from '../constants';
+import { AVAILABILITY_META } from '../constants';
 import type { Application } from '../types';
 
 interface Props {
@@ -15,13 +15,12 @@ export function ResumePanel({ currentUserId, onOpenResume, onRespond, onCreateRe
   const [resumes, setResumes] = useState<Application[]>([]);
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState('');
-  const [software, setSoftware] = useState('');
   const [openOnly, setOpenOnly] = useState(false);
+  const isFirstLoad = useRef(true);
 
-  const load = async (query = q, sw = software, onlyOpen = openOnly) => {
-    setLoading(true);
+  const load = async (query = q, onlyOpen = openOnly) => {
     try {
-      const data = await api.getResumes(query, sw, onlyOpen);
+      const data = await api.getResumes(query, '', onlyOpen);
       setResumes(data.resumes);
     } catch {
       // Ignore transient error
@@ -31,26 +30,43 @@ export function ResumePanel({ currentUserId, onOpenResume, onRespond, onCreateRe
   };
 
   useEffect(() => {
+    if (isFirstLoad.current) {
+      isFirstLoad.current = false;
+      load(q, openOnly);
+      return;
+    }
     const t = setTimeout(() => {
-      load(q, software, openOnly);
-    }, 220);
+      load(q, openOnly);
+    }, 200);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q, software, openOnly]);
+  }, [q, openOnly]);
 
   return (
     <div className="flex-1 overflow-y-auto px-4 pb-6 space-y-3">
-      {/* Header actions: Search + Create Resume */}
+      {/* Header actions: Search + Open filter + Create Resume */}
       <div className="flex items-center gap-2">
         <div className="relative flex-1">
           <Search className="w-4 h-4 text-[#8C829E] absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Пошук виконавців, софту, стилю..."
+            placeholder="Пошук виконавців, стилю, софту..."
             className="w-full pl-9 pr-3 py-2 rounded-2xl bg-white border border-[#E4DAD0] text-xs font-semibold text-[#2B243A] focus:outline-none focus:border-[#6C53A8]"
           />
         </div>
+        <button
+          type="button"
+          onClick={() => setOpenOnly((v) => !v)}
+          className={`px-2.5 py-2 rounded-2xl text-[11px] font-extrabold shrink-0 border transition cursor-pointer ${
+            openOnly
+              ? 'bg-emerald-600 text-white border-emerald-600'
+              : 'bg-white text-[#4A415D] border-[#E4DAD0]'
+          }`}
+          title="Тільки відкриті до замовлень"
+        >
+          🟢
+        </button>
         <button
           type="button"
           onClick={onCreateResume}
@@ -59,46 +75,6 @@ export function ResumePanel({ currentUserId, onOpenResume, onRespond, onCreateRe
           <Plus className="w-3.5 h-3.5" />
           Резюме
         </button>
-      </div>
-
-      {/* Filters: Open only + Software horizontal pills */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
-        <button
-          type="button"
-          onClick={() => setOpenOnly((v) => !v)}
-          className={`px-2.5 py-1 rounded-full text-[11px] font-extrabold shrink-0 border transition cursor-pointer ${
-            openOnly
-              ? 'bg-emerald-600 text-white border-emerald-600'
-              : 'bg-white text-[#4A415D] border-[#E4DAD0]'
-          }`}
-        >
-          🟢 Відкриті
-        </button>
-        <button
-          type="button"
-          onClick={() => setSoftware('')}
-          className={`px-2.5 py-1 rounded-full text-[11px] font-extrabold shrink-0 border transition cursor-pointer ${
-            !software
-              ? 'bg-[#6C53A8] text-white border-[#6C53A8]'
-              : 'bg-white text-[#4A415D] border-[#E4DAD0]'
-          }`}
-        >
-          Усі програми
-        </button>
-        {SOFTWARE_TAGS.map((sw) => (
-          <button
-            key={sw}
-            type="button"
-            onClick={() => setSoftware(software === sw ? '' : sw)}
-            className={`px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 border transition cursor-pointer ${
-              software === sw
-                ? 'bg-[#1D7A4F] text-white border-[#1D7A4F]'
-                : 'bg-white text-[#4A415D] border-[#E4DAD0]'
-            }`}
-          >
-            {sw}
-          </button>
-        ))}
       </div>
 
       {/* List */}
