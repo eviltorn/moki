@@ -1125,7 +1125,11 @@ export function createApiRoutes(): Hono<Env> {
     }
 
     const msgRows = db
-      .prepare('SELECT * FROM chat_messages WHERE response_id = ? ORDER BY id ASC LIMIT 200')
+      .prepare(
+        `SELECT * FROM (
+           SELECT * FROM chat_messages WHERE response_id = ? ORDER BY id DESC LIMIT 300
+         ) sub ORDER BY sub.id ASC`
+      )
       .all(responseId) as Record<string, unknown>[];
 
     const messages = msgRows.map((m) => ({
@@ -1712,12 +1716,14 @@ export function createApiRoutes(): Hono<Env> {
 
     const rows = db
       .prepare(
-        `SELECT m.*, u.display_name as sender_name, u.avatar_url as sender_avatar, u.role as sender_role, u.is_admin as sender_is_admin
-         FROM group_chat_messages m
-         JOIN users u ON u.id = m.sender_id
-         WHERE m.group_id = ?
-         ORDER BY m.id ASC
-         LIMIT 200`
+        `SELECT * FROM (
+           SELECT m.*, u.display_name as sender_name, u.avatar_url as sender_avatar, u.role as sender_role, u.is_admin as sender_is_admin
+           FROM group_chat_messages m
+           JOIN users u ON u.id = m.sender_id
+           WHERE m.group_id = ?
+           ORDER BY m.id DESC
+           LIMIT 300
+         ) sub ORDER BY sub.id ASC`
       )
       .all(gid) as Record<string, unknown>[];
 
