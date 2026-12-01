@@ -1261,6 +1261,8 @@ export function createApiRoutes(): Hono<Env> {
         : '🖼️ Зображення';
       const header = Number(respRow.is_tech)
         ? `🛡️ <b>Технічне повідомлення MOKI від ${me.display_name}:</b>`
+        : Number(respRow.is_work)
+        ? `💼 <b>Робоче повідомлення в MOKI від ${me.display_name}:</b>`
         : `💬 <b>У вас нове повідомлення в MOKI від ${me.display_name}:</b>`;
       await notifyUser(peer.telegram_id, `${header}\n${preview}`, process.env.WEBAPP_URL);
     }
@@ -1480,6 +1482,62 @@ export function createApiRoutes(): Hono<Env> {
          VALUES (?, ?, ?, 'response', 'Технічний чат адміністрації MOKI', 'accepted', 1)`
       )
       .run(appRow.id, me.id, targetId);
+
+    const created = db.prepare('SELECT * FROM responses WHERE id = ?').get(Number(info.lastInsertRowid)) as Record<
+      string,
+      unknown
+    >;
+    return c.json({ response: enrichResponse(created, me.id) }, 201);
+  });
+
+  // --- Direct Work Chat from a Resume Card (no match wait) ---
+  api.post('/resumes/:appId/work-chat', (c) => {
+    const me = c.get('user');
+    const appId = Number(c.req.param('appId'));
+    const appRow = db
+      .prepare("SELECT id, user_id, title FROM applications WHERE id = ? AND category = 'resume' AND status = 'active'")
+      .get(appId) as { id: number; user_id: number; title: string } | undefined;
+    if (!appRow) return c.json({ error: 'Резюме не знайдено' }, 404);
+    const targetId = Number(appRow.user_id);
+    if (targetId === me.id) return c.json({ error: 'Це ваше власне резюме' }, 400);
+
+    // Reuse existing accepted chat with this user if one already exists
+    const existing = db
+      .prepare(
+        `SELECT * FROM responses
+         WHERE status = 'accepted'
+           AND ((from_user_id = ? AND to_user_id = ?) OR (from_user_id = ? AND to_user_id = ?))
+         ORDER BY id ASC LIMIT 1`
+      )
+      .get(me.id, targetId, targetId, me.id) as Record<string, unknown> | undefined;
+
+    if (existing) {
+      if (!existing.is_tech && !existing.is_work) {
+        db.prepare('UPDATE responses SET is_work = 1 WHERE id = ?').run(Number(existing.id));
+        existing.is_work = 1;
+      }
+      return c.json({ response: enrichResponse(existing, me.id) });
+    }
+
+    const existingAny = db
+      .prepare('SELECT * FROM responses WHERE application_id = ? AND from_user_id = ?')
+      .get(appRow.id, me.id) as Record<string, unknown> | undefined;
+
+    if (existingAny) {
+      db.prepare("UPDATE responses SET status = 'accepted', is_work = 1 WHERE id = ?").run(Number(existingAny.id));
+      const updated = db.prepare('SELECT * FROM responses WHERE id = ?').get(Number(existingAny.id)) as Record<
+        string,
+        unknown
+      >;
+      return c.json({ response: enrichResponse(updated, me.id) });
+    }
+
+    const info = db
+      .prepare(
+        `INSERT INTO responses (application_id, from_user_id, to_user_id, kind, message, status, is_work)
+         VALUES (?, ?, ?, 'response', ?, 'accepted', 1)`
+      )
+      .run(appRow.id, me.id, targetId, `Робочий запит по резюме: ${appRow.title}`);
 
     const created = db.prepare('SELECT * FROM responses WHERE id = ?').get(Number(info.lastInsertRowid)) as Record<
       string,

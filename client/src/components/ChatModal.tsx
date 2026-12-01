@@ -293,7 +293,7 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
       {/* Header */}
       <div
         className={`px-3 py-3 flex items-center justify-between gap-2 shrink-0 text-[#FBF7F2] ${
-          resp.is_tech ? 'bg-[#5A1E2B]' : 'bg-[#2B243A]'
+          resp.is_tech ? 'bg-[#5A1E2B]' : resp.is_work ? 'bg-[#164A35]' : 'bg-[#2B243A]'
         }`}
       >
         <div className="flex items-center gap-2.5 min-w-0">
@@ -317,6 +317,8 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
               <div className="text-[10px] text-white/75 truncate">
                 {resp.is_tech
                   ? '🛡️ Технічний чат MOKI'
+                  : resp.is_work
+                  ? '💼 Робочий чат MOKI'
                   : peerSharedTg && peer?.username
                   ? `@${peer.username}`
                   : 'Внутрішній чат MOKI'}

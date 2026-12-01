@@ -113,6 +113,7 @@ export interface AppResponse {
   last_message_at?: string;
   is_pinned?: boolean;
   is_tech?: boolean;
+  is_work?: boolean;
   created_at: string;
   from_user?: User;
   to_user?: User;

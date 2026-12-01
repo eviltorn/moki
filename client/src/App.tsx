@@ -332,6 +332,17 @@ export function App() {
     }
   };
 
+  const handleOpenWorkChat = async (app: Application) => {
+    try {
+      const res = await api.openWorkChat(app.id);
+      setTopModal('chat');
+      setActiveChat(res.response);
+      api.getResponses().then(setResponses).catch(() => {});
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Не вдалося відкрити робочий чат');
+    }
+  };
+
   const handleCreateGroup = async (title: string, description: string) => {
     try {
       await api.adminCreateGroup(title, description);
@@ -469,6 +480,7 @@ export function App() {
                   canUndo={skippedHistory.length > 0}
                   onUndoSkip={handleUndoSkip}
                   onToggleFavorite={handleToggleFavorite}
+                  onOpenWorkChat={handleOpenWorkChat}
                   onRespond={(app) => {
                     if (app.has_chat) {
                       handleOpenChatWithUser(app.user_id);
@@ -786,6 +798,7 @@ export function App() {
                   zClass={topModal === 'profile' ? 'z-[60]' : 'z-50'}
                   onAdminUpdated={() => refreshAll()}
                   onOpenChat={handleOpenChatWithUser}
+                  onOpenWorkChat={handleOpenWorkChat}
                   onAdminDirectChat={handleAdminDirectChat}
                   onClose={() => {
                     setSelectedApp(null);

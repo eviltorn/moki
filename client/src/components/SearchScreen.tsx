@@ -4,6 +4,8 @@ import { api } from '../api';
 import { ALL_TAGS, CATEGORY_META } from '../constants';
 import type { AppCategory, Application } from '../types';
 
+let cachedSearch: { apps: Application[]; total: number } | null = null;
+
 interface Props {
   onSelectApp: (app: Application) => void;
   onOpenFilters: () => void;
@@ -14,24 +16,33 @@ export function SearchScreen({ onSelectApp, onOpenFilters }: Props) {
   const [category, setCategory] = useState<'all' | AppCategory>('all');
   const [selectedTag, setSelectedTag] = useState('');
   const [tagsOpen, setTagsOpen] = useState(false);
-  const [apps, setApps] = useState<Application[]>([]);
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(true);
+  const [apps, setApps] = useState<Application[]>(() => cachedSearch?.apps ?? []);
+  const [total, setTotal] = useState(() => cachedSearch?.total ?? 0);
+  const [loading, setLoading] = useState(() => cachedSearch === null);
 
   useEffect(() => {
     let active = true;
-    const t = setTimeout(async () => {
-      setLoading(true);
+    const isDefault = !query && category === 'all' && !selectedTag;
+    const run = async () => {
+      if (!isDefault || !cachedSearch) setLoading(true);
       try {
         const res = await api.searchApps(query, category, selectedTag);
         if (active) {
           setApps(res.applications);
           setTotal(res.total);
+          if (isDefault) cachedSearch = { apps: res.applications, total: res.total };
         }
       } finally {
         if (active) setLoading(false);
       }
-    }, 180);
+    };
+    if (isDefault) {
+      run();
+      return () => {
+        active = false;
+      };
+    }
+    const t = setTimeout(run, 180);
     return () => {
       active = false;
       clearTimeout(t);

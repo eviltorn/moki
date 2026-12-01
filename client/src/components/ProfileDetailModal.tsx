@@ -13,6 +13,7 @@ interface Props {
   zClass?: string;
   onAdminUpdated?: () => void;
   onOpenChat?: (userId: number) => void;
+  onOpenWorkChat?: (app: Application) => void;
   onAdminDirectChat?: (userId: number) => void;
   onClose: () => void;
   onRespond: (app: Application) => void;
@@ -27,6 +28,7 @@ export function ProfileDetailModal({
   zClass = 'z-[55]',
   onAdminUpdated,
   onOpenChat,
+  onOpenWorkChat,
   onAdminDirectChat,
   onClose,
   onRespond,
@@ -235,12 +237,19 @@ export function ProfileDetailModal({
                 >
                   💬 Повідомлення
                 </button>
+              ) : appState.category === 'resume' && onOpenWorkChat ? (
+                <button
+                  onClick={() => onOpenWorkChat(appState)}
+                  className="py-2.5 rounded-xl bg-[#1D7A4F] hover:bg-[#176340] text-white font-bold text-sm shadow-sm active:scale-95 transition cursor-pointer"
+                >
+                  💼 Написати
+                </button>
               ) : (
                 <button
                   onClick={() => onRespond(appState)}
                   className="py-2.5 rounded-xl bg-[#6C53A8] hover:bg-[#5D4696] text-white font-bold text-sm shadow-sm active:scale-95 transition cursor-pointer"
                 >
-                  {appState.category === 'resume' ? 'Замовити / Відгук' : 'Відгукнутися'}
+                  Відгукнутися
                 </button>
               )}
               <button
@@ -491,8 +500,8 @@ export function ProfileDetailModal({
           )}
         </div>
 
-        {/* About Author */}
-        {author?.bio && (
+        {/* About Author (hidden on Resume cards so personal/casual bio doesn't mix with professional resume) */}
+        {author?.bio && appState.category !== 'resume' && (
           <div>
             <div className="text-xs font-extrabold text-[#6F6680] uppercase tracking-wider mb-1">Про себе</div>
             <p className="text-sm text-[#4A415D] leading-relaxed">{author.bio}</p>
@@ -501,7 +510,10 @@ export function ProfileDetailModal({
 
         {/* Tags (compact, max 8 shown by default with +more expand) */}
         {(() => {
-          const allTags = Array.from(new Set([...appState.tags, ...(author?.tags ?? [])]));
+          const allTags =
+            appState.category === 'resume'
+              ? Array.from(new Set(appState.tags))
+              : Array.from(new Set([...appState.tags, ...(author?.tags ?? [])]));
           if (allTags.length === 0) return null;
           const visibleTags = showAllTags ? allTags : allTags.slice(0, 8);
           const hiddenCount = allTags.length - visibleTags.length;

@@ -1,5 +1,5 @@
 ﻿import { useState } from 'react';
-import { Check, MessageCircle, Plus, Shield, Star, User as UserIcon, Users, X } from 'lucide-react';
+import { Briefcase, Check, MessageCircle, Plus, Shield, Star, User as UserIcon, Users, X } from 'lucide-react';
 import type { AppResponse, GroupChat } from '../types';
 
 interface Props {
@@ -195,6 +195,7 @@ export function ResponsesScreen({
               const unread = resp.unread_count ?? 0;
               const isPinned = Boolean(resp.is_pinned);
               const isTech = Boolean(resp.is_tech);
+              const isWork = Boolean(resp.is_work);
               return (
                 <div
                   key={resp.id}
@@ -202,6 +203,8 @@ export function ResponsesScreen({
                   className={`rounded-2xl p-3.5 border shadow-[0_2px_10px_rgba(43,36,58,0.04)] flex items-center gap-3 cursor-pointer transition ${
                     isTech
                       ? 'bg-rose-500/10 border-rose-500/75 hover:border-rose-500'
+                      : isWork
+                      ? 'bg-emerald-500/10 border-emerald-500/70 hover:border-emerald-500'
                       : unread > 0
                       ? 'bg-[#F3ECFC] border-[#8B6FC9] hover:border-[#6C53A8]'
                       : isPinned
@@ -213,9 +216,13 @@ export function ResponsesScreen({
                     <img
                       src={peer?.avatar_url || '/artlink_logo.svg'}
                       alt={peer?.display_name}
+                      loading="lazy"
+                      decoding="async"
                       className={`w-12 h-12 rounded-full object-cover border ${
                         isTech
                           ? 'border-rose-500 border-2'
+                          : isWork
+                          ? 'border-emerald-500 border-2'
                           : unread > 0
                           ? 'border-[#8B6FC9] border-2'
                           : 'border-[#E6DDD2]'
@@ -237,6 +244,12 @@ export function ResponsesScreen({
                           <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-rose-500/20 text-rose-500 text-[9px] font-extrabold shrink-0">
                             <Shield className="w-2.5 h-2.5" />
                             Технічний
+                          </span>
+                        )}
+                        {!isTech && isWork && (
+                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-600 text-[9px] font-extrabold shrink-0">
+                            <Briefcase className="w-2.5 h-2.5" />
+                            Робочий
                           </span>
                         )}
                       </div>

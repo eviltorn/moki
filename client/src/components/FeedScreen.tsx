@@ -46,6 +46,7 @@ interface Props {
   onUndoSkip?: () => void;
   onToggleFavorite: (app: Application) => void;
   onRespond: (app: Application) => void;
+  onOpenWorkChat?: (app: Application) => void;
   onResetSkips: () => void;
   onGoMyProfile: () => void;
   onCreateApp: () => void;
@@ -72,6 +73,7 @@ export function FeedScreen({
   onUndoSkip,
   onToggleFavorite,
   onRespond,
+  onOpenWorkChat,
   onResetSkips,
   onGoMyProfile,
   onCreateApp,
@@ -194,7 +196,7 @@ export function FeedScreen({
           <ResumePanel
             currentUserId={user.id}
             onOpenResume={onOpenProfile}
-            onRespond={onRespond}
+            onOpenWorkChat={onOpenWorkChat ?? onRespond}
             onCreateResume={onCreateResume ?? onCreateApp}
           />
         </div>

@@ -170,6 +170,8 @@ export const api = {
     request<{ response: AppResponse }>(`/admin/direct-chat/${userId}`, { method: 'POST' }),
   adminDeleteTechChat: (responseId: number) =>
     request<{ ok: boolean }>(`/admin/tech-chat/${responseId}`, { method: 'DELETE' }),
+  openWorkChat: (resumeAppId: number) =>
+    request<{ response: AppResponse }>(`/resumes/${resumeAppId}/work-chat`, { method: 'POST' }),
 
   // Group Chats
   getGroups: () => request<{ groups: GroupChat[] }>('/groups'),
