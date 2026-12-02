@@ -29,6 +29,7 @@ export interface User {
   gender: GenderOption;
   show_nsfw: boolean;
   notifications_enabled: boolean;
+  group_notifications_enabled?: boolean;
   bio: string;
   avatar_url: string;
   cover_url: string;
@@ -171,6 +172,7 @@ export interface GroupChat {
   status?: 'pending' | 'active' | 'rejected';
   member_count: number;
   is_member: boolean;
+  is_muted?: boolean;
   unread_count: number;
   last_message: string;
   last_message_at: string;

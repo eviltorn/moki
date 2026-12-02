@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowLeft, AtSign, ImagePlus, LogOut, Pencil, Reply, Send, Shield, Smile, Trash2, User as UserIcon, Users, X } from 'lucide-react';
+import { ArrowLeft, AtSign, Bell, BellOff, ImagePlus, LogOut, Pencil, Reply, Send, Shield, Smile, Trash2, User as UserIcon, Users, X } from 'lucide-react';
 import { api } from '../api';
 import { haptic } from '../telegram';
 import type { GroupChat, GroupChatMember, GroupChatMessage } from '../types';
@@ -37,6 +37,8 @@ export function GroupChatModal({
 }: Props) {
   const [groupTitle, setGroupTitle] = useState(initialGroup.title);
   const [groupDesc, setGroupDesc] = useState(initialGroup.description);
+  const [isMuted, setIsMuted] = useState(Boolean(initialGroup.is_muted));
+  const [muting, setMuting] = useState(false);
   const [memberCount, setMemberCount] = useState(initialGroup.member_count);
   const [members, setMembers] = useState<GroupChatMember[]>([]);
   const [typingUsers, setTypingUsers] = useState<{ id: number; name: string }[]>([]);
@@ -363,6 +365,31 @@ export function GroupChatModal({
           </div>
         </div>
 
+        <button
+          type="button"
+          disabled={muting}
+          onClick={async () => {
+            if (muting) return;
+            setMuting(true);
+            haptic('light');
+            try {
+              const res = await api.toggleGroupMute(initialGroup.id);
+              setIsMuted(res.is_muted);
+            } catch {
+              // Ignore
+            } finally {
+              setMuting(false);
+            }
+          }}
+          title={isMuted ? 'Увімкнути сповіщення цієї групи' : 'Вимкнути сповіщення цієї групи'}
+          className={`w-8 h-8 rounded-full flex items-center justify-center cursor-pointer shrink-0 transition ${
+            isMuted
+              ? 'bg-[#EFE8F6] text-[#8C829E]'
+              : 'bg-[#EDE6F7] text-[#5B4196]'
+          }`}
+        >
+          {isMuted ? <BellOff className="w-4 h-4" /> : <Bell className="w-4 h-4" />}
+        </button>
         <button
           onClick={handleLeave}
           title="Вийти з групи"

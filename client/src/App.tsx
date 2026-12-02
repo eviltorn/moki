@@ -871,7 +871,7 @@ export function App() {
                     visibleUnread += r.unread_count ?? 0;
                   }
                   const pendingIn = responses.incoming.filter((r) => r.status === 'pending').length;
-                  const groupUnread = groups.reduce((s, g) => s + (g.unread_count ?? 0), 0);
+                  const groupUnread = groups.reduce((s, g) => s + (g.is_muted ? 0 : g.unread_count ?? 0), 0);
                   return pendingIn + visibleUnread + groupUnread;
                 })()}
                 onClick={() => {

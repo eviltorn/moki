@@ -338,6 +338,14 @@ export function createApiRoutes(): Hono<Env> {
         : user.notifications_enabled
         ? 1
         : 0;
+    const groupNotificationsEnabled =
+      typeof body.group_notifications_enabled === 'boolean'
+        ? body.group_notifications_enabled
+          ? 1
+          : 0
+        : user.group_notifications_enabled === false
+        ? 0
+        : 1;
     const bio = typeof body.bio === 'string' ? body.bio.trim().slice(0, 500) : user.bio;
     if (containsLinksOrMentions(displayName) || containsLinksOrMentions(bio)) {
       return c.json(
@@ -362,7 +370,7 @@ export function createApiRoutes(): Hono<Env> {
 
     db.prepare(
       `UPDATE users
-       SET display_name = ?, username = ?, age = ?, initial_age = ?, gender = ?, show_nsfw = ?, notifications_enabled = ?, bio = ?, tags = ?, experience = ?, timezone = ?, portfolio_url = ?, avatar_url = ?, cover_url = ?, is_online = ?
+       SET display_name = ?, username = ?, age = ?, initial_age = ?, gender = ?, show_nsfw = ?, notifications_enabled = ?, group_notifications_enabled = ?, bio = ?, tags = ?, experience = ?, timezone = ?, portfolio_url = ?, avatar_url = ?, cover_url = ?, is_online = ?
        WHERE id = ?`
     ).run(
       displayName || user.display_name,
@@ -372,6 +380,7 @@ export function createApiRoutes(): Hono<Env> {
       gender,
       showNsfw,
       notificationsEnabled,
+      groupNotificationsEnabled,
       bio,
       JSON.stringify(tags),
       experience,
@@ -1688,8 +1697,8 @@ export function createApiRoutes(): Hono<Env> {
         db.prepare('SELECT COUNT(*) as c FROM group_chat_members WHERE group_id = ?').get(gid) as { c: number }
       ).c;
       const myMember = db
-        .prepare('SELECT last_read_msg_id FROM group_chat_members WHERE group_id = ? AND user_id = ?')
-        .get(gid, me.id) as { last_read_msg_id: number } | undefined;
+        .prepare('SELECT last_read_msg_id, is_muted FROM group_chat_members WHERE group_id = ? AND user_id = ?')
+        .get(gid, me.id) as { last_read_msg_id: number; is_muted?: number } | undefined;
 
       const lastRow = db
         .prepare(
@@ -1735,6 +1744,7 @@ export function createApiRoutes(): Hono<Env> {
         status: (String(g.status || 'active') as 'pending' | 'active' | 'rejected'),
         member_count: memberCount,
         is_member: Boolean(myMember),
+        is_muted: Boolean(myMember?.is_muted),
         unread_count: unreadCount,
         last_message: lastMessage,
         last_message_at: lastMessageAt,
@@ -1919,8 +1929,8 @@ export function createApiRoutes(): Hono<Env> {
     const accessErr = checkGroupChatAccess(me);
     if (accessErr) return c.json({ error: accessErr }, 403);
     const gid = Number(c.req.param('id'));
-    const g = db.prepare('SELECT id, is_closed, status, is_nsfw FROM group_chats WHERE id = ?').get(gid) as
-      | { id: number; is_closed: number; status?: string; is_nsfw?: number }
+    const g = db.prepare('SELECT id, title, is_closed, status, is_nsfw FROM group_chats WHERE id = ?').get(gid) as
+      | { id: number; title?: string; is_closed: number; status?: string; is_nsfw?: number }
       | undefined;
     if (!g || g.is_closed || (g.status && g.status !== 'active')) {
       return c.json({ error: 'Груповий чат недоступний' }, 404);
@@ -1937,6 +1947,22 @@ export function createApiRoutes(): Hono<Env> {
     const gid = Number(c.req.param('id'));
     db.prepare('DELETE FROM group_chat_members WHERE group_id = ? AND user_id = ?').run(gid, me.id);
     return c.json({ ok: true });
+  });
+
+  api.post('/groups/:id/mute', (c) => {
+    const me = c.get('user');
+    const gid = Number(c.req.param('id'));
+    db.prepare('INSERT OR IGNORE INTO group_chat_members (group_id, user_id) VALUES (?, ?)').run(gid, me.id);
+    const cur = db
+      .prepare('SELECT is_muted FROM group_chat_members WHERE group_id = ? AND user_id = ?')
+      .get(gid, me.id) as { is_muted?: number } | undefined;
+    const nextMuted = cur?.is_muted ? 0 : 1;
+    db.prepare('UPDATE group_chat_members SET is_muted = ? WHERE group_id = ? AND user_id = ?').run(
+      nextMuted,
+      gid,
+      me.id
+    );
+    return c.json({ is_muted: Boolean(nextMuted) });
   });
 
   api.get('/groups/:id/messages', (c) => {
@@ -2104,8 +2130,8 @@ export function createApiRoutes(): Hono<Env> {
       );
     }
 
-    const g = db.prepare('SELECT id, is_closed, status, is_nsfw FROM group_chats WHERE id = ?').get(gid) as
-      | { id: number; is_closed: number; status?: string; is_nsfw?: number }
+    const g = db.prepare('SELECT id, title, is_closed, status, is_nsfw FROM group_chats WHERE id = ?').get(gid) as
+      | { id: number; title?: string; is_closed: number; status?: string; is_nsfw?: number }
       | undefined;
     if (!g || g.is_closed || (g.status && g.status !== 'active')) {
       return c.json({ error: 'Груповий чат недоступний' }, 404);
@@ -2152,6 +2178,43 @@ export function createApiRoutes(): Hono<Env> {
     db.prepare(
       'UPDATE group_chat_members SET last_read_msg_id = MAX(last_read_msg_id, ?) WHERE group_id = ? AND user_id = ?'
     ).run(newId, gid, me.id);
+
+    // Fire-and-forget TG push to group members who opted in, didn't mute this group, aren't actively online, and haven't been pushed in 15 min
+    const recipients = db
+      .prepare(
+        `SELECT m.user_id, u.telegram_id
+         FROM group_chat_members m
+         JOIN users u ON u.id = m.user_id
+         WHERE m.group_id = ?
+           AND m.user_id != ?
+           AND m.is_muted = 0
+           AND u.is_banned = 0
+           AND u.notifications_enabled = 1
+           AND u.group_notifications_enabled = 1
+           AND (u.last_seen_at = '' OR u.last_seen_at < datetime('now', '-2 minutes'))
+           AND (m.last_notified_at = '' OR m.last_notified_at < datetime('now', '-15 minutes'))`
+      )
+      .all(gid, me.id) as { user_id: number; telegram_id: string }[];
+
+    if (recipients.length > 0) {
+      const preview = text
+        ? text.slice(0, 120)
+        : imageUrl.startsWith('/stickers/')
+        ? '✨ Стікер MOKI'
+        : '🖼️ Зображення';
+      const groupName = String(g.title ?? 'Груповий чат');
+      const updateNotified = db.prepare(
+        "UPDATE group_chat_members SET last_notified_at = datetime('now') WHERE group_id = ? AND user_id = ?"
+      );
+      for (const r of recipients) {
+        updateNotified.run(gid, r.user_id);
+        notifyUser(
+          r.telegram_id,
+          `👥 <b>${groupName}</b> · ${me.display_name}:\n${preview}`,
+          process.env.WEBAPP_URL
+        ).catch(() => {});
+      }
+    }
 
     let replyPreview: { id: number; sender_name: string; sender_avatar: string; text: string } | null = null;
     if (replyToId) {

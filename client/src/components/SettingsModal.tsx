@@ -44,6 +44,9 @@ export function SettingsModal({
   const [showNsfw, setShowNsfw] = useState(user.show_nsfw);
   const [isOnline, setIsOnline] = useState(user.is_online);
   const [notificationsEnabled, setNotificationsEnabled] = useState(user.notifications_enabled ?? true);
+  const [groupNotificationsEnabled, setGroupNotificationsEnabled] = useState(
+    user.group_notifications_enabled ?? true
+  );
   const [showChangelog, setShowChangelog] = useState(false);
 
   const handleUploadCover = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -236,6 +239,23 @@ export function SettingsModal({
               className="w-4 h-4 accent-[#6C53A8]"
             />
           </label>
+          {notificationsEnabled && (
+            <label className="flex items-center justify-between p-3.5 rounded-2xl bg-white border border-[#E4DAD0] cursor-pointer">
+              <div>
+                <div className="text-xs font-extrabold text-[#2B243A]">Сповіщення з групових чатів</div>
+                <div className="text-[10px] text-[#6F6680]">Тільки з груп, до яких ви приєдналися (не частіше 1 разу на 15 хв)</div>
+              </div>
+              <input
+                type="checkbox"
+                checked={groupNotificationsEnabled}
+                onChange={(e) => {
+                  setGroupNotificationsEnabled(e.target.checked);
+                  onUpdateUser({ group_notifications_enabled: e.target.checked });
+                }}
+                className="w-4 h-4 accent-[#6C53A8] shrink-0"
+              />
+            </label>
+          )}
           <label className="flex items-center justify-between p-3.5 rounded-2xl bg-white border border-[#E4DAD0] cursor-pointer">
             <span className="text-xs font-extrabold text-[#2B243A]">Показувати статус "Онлайн"</span>
             <input

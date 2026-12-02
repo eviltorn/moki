@@ -1,5 +1,5 @@
 ﻿import { useState } from 'react';
-import { Briefcase, Check, ImagePlus, Lock, MessageCircle, Plus, Shield, Star, User as UserIcon, Users, X } from 'lucide-react';
+import { BellOff, Briefcase, Check, ImagePlus, Lock, MessageCircle, Plus, Shield, Star, User as UserIcon, Users, X } from 'lucide-react';
 import { api } from '../api';
 import type { AppResponse, GroupChat } from '../types';
 
@@ -82,7 +82,7 @@ export function ResponsesScreen({
     });
 
   const totalUnread = chats.reduce((sum, item) => sum + (item.resp.unread_count ?? 0), 0);
-  const totalGroupUnread = groups.reduce((sum, g) => sum + (g.unread_count ?? 0), 0);
+  const totalGroupUnread = groups.reduce((sum, g) => sum + (g.is_muted ? 0 : g.unread_count ?? 0), 0);
   const pendingIncoming = incoming.filter((r) => r.status !== 'accepted');
   const pendingOutgoing = outgoing.filter((r) => r.status !== 'accepted');
   const pendingCount = incoming.filter((r) => r.status === 'pending').length;
@@ -501,7 +501,11 @@ export function ResponsesScreen({
                       <Users className="w-6 h-6" />
                     )}
                     {g.unread_count > 0 && (
-                      <span className="absolute -top-1 -right-1 min-w-5 h-5 px-1 rounded-full bg-[#FF4F79] text-white text-[10px] font-extrabold flex items-center justify-center shadow">
+                      <span
+                        className={`absolute -top-1 -right-1 min-w-5 h-5 px-1 rounded-full text-white text-[10px] font-extrabold flex items-center justify-center shadow ${
+                          g.is_muted ? 'bg-[#8C829E]' : 'bg-[#FF4F79]'
+                        }`}
+                      >
                         {g.unread_count > 9 ? '9+' : g.unread_count}
                       </span>
                     )}
@@ -514,6 +518,9 @@ export function ResponsesScreen({
                           <span className="px-1.5 py-0.5 rounded-full bg-rose-500/15 text-rose-500 text-[9px] font-extrabold shrink-0">
                             18+
                           </span>
+                        )}
+                        {g.is_muted && (
+                          <BellOff className="w-3.5 h-3.5 text-[#8C829E] shrink-0" />
                         )}
                       </div>
                       <span className="text-[10px] font-bold text-[#8C829E] shrink-0">

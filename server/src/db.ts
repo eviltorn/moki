@@ -231,6 +231,7 @@ function ensureColumn(table: string, column: string, definition: string): void {
 ensureColumn('users', 'gender', "TEXT NOT NULL DEFAULT 'unspecified'");
 ensureColumn('users', 'show_nsfw', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('users', 'notifications_enabled', 'INTEGER NOT NULL DEFAULT 1');
+ensureColumn('users', 'group_notifications_enabled', 'INTEGER NOT NULL DEFAULT 1');
 ensureColumn('users', 'role', "TEXT NOT NULL DEFAULT 'user'");
 ensureColumn('users', 'last_visit_date', "TEXT NOT NULL DEFAULT ''");
 ensureColumn('users', 'visit_streak', 'INTEGER NOT NULL DEFAULT 0');
@@ -282,6 +283,8 @@ ensureColumn('chat_messages', 'reply_to_id', 'INTEGER DEFAULT NULL');
 ensureColumn('group_chats', 'status', "TEXT NOT NULL DEFAULT 'active'");
 ensureColumn('group_chats', 'is_nsfw', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('group_chats', 'avatar_url', "TEXT NOT NULL DEFAULT ''");
+ensureColumn('group_chat_members', 'is_muted', 'INTEGER NOT NULL DEFAULT 0');
+ensureColumn('group_chat_members', 'last_notified_at', "TEXT NOT NULL DEFAULT ''");
 ensureColumn('group_chat_messages', 'reply_to_id', 'INTEGER DEFAULT NULL');
 
 // Promote existing is_admin=1 users to owner if role is still default
@@ -311,6 +314,8 @@ export function mapUser(row: Record<string, unknown>): User {
     gender: (row.gender as User['gender']) ?? 'unspecified',
     show_nsfw: Boolean(row.show_nsfw),
     notifications_enabled: row.notifications_enabled === undefined ? true : Boolean(row.notifications_enabled),
+    group_notifications_enabled:
+      row.group_notifications_enabled === undefined ? true : Boolean(row.group_notifications_enabled),
     bio: String(row.bio ?? ''),
     avatar_url: String(row.avatar_url ?? ''),
     cover_url: String(row.cover_url ?? ''),

@@ -206,6 +206,8 @@ export const api = {
     request<{ ok: boolean }>(`/groups/${groupId}/join`, { method: 'POST' }),
   leaveGroup: (groupId: number) =>
     request<{ ok: boolean }>(`/groups/${groupId}/leave`, { method: 'POST' }),
+  toggleGroupMute: (groupId: number) =>
+    request<{ is_muted: boolean }>(`/groups/${groupId}/mute`, { method: 'POST' }),
   getGroupMessages: (groupId: number) =>
     request<{
       group: { id: number; title: string; description: string; member_count: number };
