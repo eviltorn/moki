@@ -2820,11 +2820,27 @@ export function createApiRoutes(): Hono<Env> {
     const user = c.get('user');
     const body = await c.req.json().catch(() => ({}));
     const id = String(body.id || '').trim();
+
+    if (id === 'matrix') {
+      const prev = Number(user.matrix_glitches ?? 0);
+      if (prev >= 9) {
+        return c.json({ ok: true, newly_unlocked: false, progress: 9, target: 9, title: 'Матриця' });
+      }
+      const next = prev + 1;
+      db.prepare('UPDATE users SET ach_matrix = ? WHERE id = ?').run(next, user.id);
+      return c.json({
+        ok: true,
+        newly_unlocked: next >= 9,
+        progress: next,
+        target: 9,
+        title: 'Матриця',
+      });
+    }
+
     const map: Record<string, { col: string; title: string; had: boolean }> = {
       indecisive: { col: 'ach_indecisive', title: 'Нерішучість', had: Boolean(user.ach_indecisive) },
       witching_hour: { col: 'ach_witching_hour', title: 'Час відьом', had: Boolean(user.ach_witching_hour) },
       disco: { col: 'ach_disco', title: 'Дискотека', had: Boolean(user.ach_disco) },
-      matrix: { col: 'ach_matrix', title: 'Матриця', had: Boolean(user.ach_matrix) },
     };
     const meta = map[id];
     if (!meta) return c.json({ error: 'Невідома ачівка' }, 400);

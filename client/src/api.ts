@@ -365,6 +365,8 @@ export const api = {
       ok: boolean;
       newly_unlocked: boolean;
       title: string;
+      progress?: number;
+      target?: number;
       alchemist_unlocked?: boolean;
     }>('/achievements/trigger', {
       method: 'POST',

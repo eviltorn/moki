@@ -430,12 +430,12 @@ export function computeUserAchievements(user: User): AchievementItem[] {
     {
       id: 'matrix',
       title: 'Матриця',
-      description: 'Вияви збій у матриці та встигни його виправити',
+      description: 'Вияви 9 збоїв у матриці та встигни їх виправити',
       category: 'special',
       icon: '/achieves/matrix.svg',
       badge_icon: '/badges/badge_matrix.svg?v=2',
-      current: user.ach_matrix ? 1 : 0,
-      target: 1,
+      current: Math.min(9, user.matrix_glitches ?? 0),
+      target: 9,
     },
     {
       id: 'alchemist',

@@ -273,6 +273,10 @@ export function App() {
               showToast(`${emoji} Відкрито ачівку "${res.title}"!`);
             }
             api.getMe().then((m) => setMe(m)).catch(() => {});
+          } else if (id === 'matrix' && typeof res.progress === 'number' && typeof res.target === 'number') {
+            haptic('medium');
+            showToast(`🟢 Збій матриці виправлено! (${res.progress}/${res.target})`);
+            api.getMe().then((m) => setMe(m)).catch(() => {});
           }
         })
         .catch(() => {});
@@ -326,7 +330,7 @@ export function App() {
 
   // Matrix Glitch achievement: every few hours a random button glitches for 10 seconds
   useEffect(() => {
-    if (!me || me.user.ach_matrix || showAdmin) return;
+    if (!me || (me.user.matrix_glitches ?? 0) >= 9 || showAdmin) return;
     const KEY = 'moki_matrix_next_at';
     const scheduleNext = (minMs: number, maxMs: number) => {
       const nextAt = Date.now() + minMs + Math.floor(Math.random() * (maxMs - minMs));

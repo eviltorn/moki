@@ -60,6 +60,7 @@ export interface User {
   ach_witching_hour?: boolean;
   ach_disco?: boolean;
   ach_matrix?: boolean;
+  matrix_glitches?: number;
   ach_virus?: boolean;
   badge_changes_count?: number;
   created_at: string;
