@@ -563,7 +563,7 @@ export function createApiRoutes(): Hono<Env> {
            AND a.user_id NOT IN (SELECT blocked_user_id FROM user_blocks WHERE user_id = ?)
          ORDER BY
            CASE WHEN a.promoted_until != '' AND a.promoted_until > datetime('now') THEN 1 ELSE 0 END DESC,
-           a.id DESC
+           RANDOM()
          LIMIT 100`
       )
       .all(user.id, user.id) as Record<string, unknown>[];

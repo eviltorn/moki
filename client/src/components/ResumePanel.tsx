@@ -11,6 +11,24 @@ export function invalidateResumesCache(): void {
   cachedResumes = null;
 }
 
+function shuffleResumes(list: Application[]): Application[] {
+  const nowIso = new Date().toISOString();
+  const promoted: Application[] = [];
+  const regular: Application[] = [];
+  for (const item of list) {
+    if (item.promoted_until && item.promoted_until > nowIso) {
+      promoted.push(item);
+    } else {
+      regular.push(item);
+    }
+  }
+  for (let i = regular.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [regular[i], regular[j]] = [regular[j], regular[i]];
+  }
+  return [...promoted, ...regular];
+}
+
 interface Props {
   currentUserId: number;
   onOpenResume: (app: Application) => void;
@@ -19,7 +37,9 @@ interface Props {
 }
 
 export function ResumePanel({ currentUserId, onOpenResume, onOpenWorkChat, onCreateResume }: Props) {
-  const [resumes, setResumes] = useState<Application[]>(() => cachedResumes ?? []);
+  const [resumes, setResumes] = useState<Application[]>(() =>
+    cachedResumes ? shuffleResumes(cachedResumes) : []
+  );
   const [loading, setLoading] = useState(() => cachedResumes === null);
   const [q, setQ] = useState('');
   const [openOnly, setOpenOnly] = useState(false);
@@ -28,9 +48,23 @@ export function ResumePanel({ currentUserId, onOpenResume, onOpenWorkChat, onCre
   const load = async (query = q, onlyOpen = openOnly) => {
     try {
       const data = await api.getResumes(query, '', onlyOpen);
-      setResumes(data.resumes);
       if (!query && !onlyOpen) {
+        const hadCache = cachedResumes !== null;
         cachedResumes = data.resumes;
+        if (hadCache) {
+          // Keep current shuffled order while updating fresh data & prepending any newly added resumes
+          setResumes((prev) => {
+            const freshById = new Map(data.resumes.map((r) => [r.id, r]));
+            const kept = prev.map((r) => freshById.get(r.id)).filter((r): r is Application => Boolean(r));
+            const keptIds = new Set(kept.map((r) => r.id));
+            const added = data.resumes.filter((r) => !keptIds.has(r.id));
+            return [...added, ...kept];
+          });
+        } else {
+          setResumes(data.resumes);
+        }
+      } else {
+        setResumes(data.resumes);
       }
     } catch {
       // Ignore transient error
