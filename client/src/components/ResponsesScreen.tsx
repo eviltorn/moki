@@ -8,6 +8,7 @@ interface Props {
   groups: GroupChat[];
   isAdmin: boolean;
   canAccessGroups: boolean;
+  canRequestNsfw: boolean;
   onGoProfile: () => void;
   onGoCreateApp: () => void;
   onDecision: (id: number, status: 'accepted' | 'rejected') => void;
@@ -15,7 +16,8 @@ interface Props {
   onOpenUserProfile: (userId: number) => void;
   onOpenChat: (resp: AppResponse) => void;
   onOpenGroup: (group: GroupChat) => void;
-  onCreateGroup: (title: string, description: string) => Promise<void>;
+  onCreateGroup: (title: string, description: string, isNsfw: boolean) => Promise<void>;
+  onRequestGroup: (title: string, description: string, isNsfw: boolean) => Promise<void>;
   onTogglePinChat: (peerUserId: number) => void;
 }
 
@@ -41,6 +43,7 @@ export function ResponsesScreen({
   groups,
   isAdmin,
   canAccessGroups,
+  canRequestNsfw,
   onGoProfile,
   onGoCreateApp,
   onDecision,
@@ -49,6 +52,7 @@ export function ResponsesScreen({
   onOpenChat,
   onOpenGroup,
   onCreateGroup,
+  onRequestGroup,
   onTogglePinChat,
 }: Props) {
   // Deduplicate active chats by peer user ID so the same person never appears twice
@@ -88,16 +92,23 @@ export function ResponsesScreen({
   const [showCreateGroup, setShowCreateGroup] = useState(false);
   const [newGroupTitle, setNewGroupTitle] = useState('');
   const [newGroupDesc, setNewGroupDesc] = useState('');
+  const [newGroupNsfw, setNewGroupNsfw] = useState(false);
   const [creatingGroup, setCreatingGroup] = useState(false);
 
   const handleCreateGroupSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newGroupTitle.trim() || creatingGroup) return;
+    if (!isAdmin && newGroupDesc.trim().length < 5) return;
     setCreatingGroup(true);
     try {
-      await onCreateGroup(newGroupTitle.trim(), newGroupDesc.trim());
+      if (isAdmin) {
+        await onCreateGroup(newGroupTitle.trim(), newGroupDesc.trim(), newGroupNsfw);
+      } else {
+        await onRequestGroup(newGroupTitle.trim(), newGroupDesc.trim(), canRequestNsfw ? newGroupNsfw : false);
+      }
       setNewGroupTitle('');
       setNewGroupDesc('');
+      setNewGroupNsfw(false);
       setShowCreateGroup(false);
     } finally {
       setCreatingGroup(false);
@@ -343,57 +354,83 @@ export function ResponsesScreen({
             </div>
           ) : (
           <div className="space-y-2.5">
-            {isAdmin && (
-              <div>
-                {!showCreateGroup ? (
-                  <button
-                    type="button"
-                    onClick={() => setShowCreateGroup(true)}
-                    className="w-full py-2.5 rounded-2xl bg-[#6C53A8] hover:bg-[#5D4696] text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-sm cursor-pointer transition"
-                  >
-                    <Plus className="w-4 h-4" />
-                    Створити груповий чат
-                  </button>
-                ) : (
-                  <form
-                    onSubmit={handleCreateGroupSubmit}
-                    className="bg-white rounded-2xl p-3.5 border border-[#EAE1D7] space-y-2"
-                  >
-                    <div className="text-xs font-extrabold text-[#2B243A]">Новий груповий чат</div>
-                    <input
-                      value={newGroupTitle}
-                      onChange={(e) => setNewGroupTitle(e.target.value)}
-                      placeholder="Назва (напр. Чат челенджу або Флудилка)"
-                      maxLength={80}
-                      className="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border border-[#E4DAD0] text-xs font-semibold text-[#2B243A]"
-                    />
-                    <input
-                      value={newGroupDesc}
-                      onChange={(e) => setNewGroupDesc(e.target.value)}
-                      placeholder="Короткий опис (необов'язково)"
-                      maxLength={240}
-                      className="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border border-[#E4DAD0] text-xs text-[#2B243A]"
-                    />
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setShowCreateGroup(false)}
-                        className="py-2 rounded-xl border border-[#E4DAD0] text-xs font-bold text-[#6F6680] cursor-pointer"
-                      >
-                        Скасувати
-                      </button>
-                      <button
-                        type="submit"
-                        disabled={creatingGroup || newGroupTitle.trim().length < 2}
-                        className="py-2 rounded-xl bg-[#6C53A8] text-white text-xs font-extrabold disabled:opacity-50 cursor-pointer"
-                      >
-                        {creatingGroup ? 'Створюємо...' : 'Створити'}
-                      </button>
-                    </div>
-                  </form>
-                )}
-              </div>
-            )}
+            <div>
+              {!showCreateGroup ? (
+                <button
+                  type="button"
+                  onClick={() => setShowCreateGroup(true)}
+                  className="w-full py-2.5 rounded-2xl bg-[#6C53A8] hover:bg-[#5D4696] text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-sm cursor-pointer transition"
+                >
+                  <Plus className="w-4 h-4" />
+                  {isAdmin ? 'Створити груповий чат' : 'Запропонувати груповий чат'}
+                </button>
+              ) : (
+                <form
+                  onSubmit={handleCreateGroupSubmit}
+                  className="bg-white rounded-2xl p-3.5 border border-[#EAE1D7] space-y-2"
+                >
+                  <div className="text-xs font-extrabold text-[#2B243A]">
+                    {isAdmin ? 'Новий груповий чат' : 'Запит на створення групового чату'}
+                  </div>
+                  {!isAdmin && (
+                    <p className="text-[11px] text-[#6F6680] leading-snug">
+                      Запит потрапить до модераторів. Після схвалення чат з'явиться в цьому списку!
+                    </p>
+                  )}
+                  <input
+                    value={newGroupTitle}
+                    onChange={(e) => setNewGroupTitle(e.target.value)}
+                    placeholder="Назва (напр. 3D-арт, Анімація, Комікси)"
+                    maxLength={80}
+                    className="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border border-[#E4DAD0] text-xs font-semibold text-[#2B243A]"
+                  />
+                  <textarea
+                    value={newGroupDesc}
+                    onChange={(e) => setNewGroupDesc(e.target.value)}
+                    placeholder={isAdmin ? "Короткий опис (необов'язково)" : 'Про що буде чат і для кого (мін. 5 символів)'}
+                    maxLength={240}
+                    rows={2}
+                    className="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border border-[#E4DAD0] text-xs text-[#2B243A] resize-none"
+                  />
+                  {(isAdmin || canRequestNsfw) && (
+                    <label className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#FBF7F2] border border-[#E4DAD0] cursor-pointer">
+                      <span className="text-[11px] font-bold text-[#2B243A]">
+                        🔞 Чат 18+ (буде прихований для неповнолітніх)
+                      </span>
+                      <input
+                        type="checkbox"
+                        checked={newGroupNsfw}
+                        onChange={(e) => setNewGroupNsfw(e.target.checked)}
+                        className="w-4 h-4 accent-rose-500"
+                      />
+                    </label>
+                  )}
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowCreateGroup(false);
+                        setNewGroupNsfw(false);
+                      }}
+                      className="py-2 rounded-xl border border-[#E4DAD0] text-xs font-bold text-[#6F6680] cursor-pointer"
+                    >
+                      Скасувати
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={
+                        creatingGroup ||
+                        newGroupTitle.trim().length < (isAdmin ? 2 : 3) ||
+                        (!isAdmin && newGroupDesc.trim().length < 5)
+                      }
+                      className="py-2 rounded-xl bg-[#6C53A8] text-white text-xs font-extrabold disabled:opacity-50 cursor-pointer"
+                    >
+                      {creatingGroup ? 'Надсилаємо...' : isAdmin ? 'Створити' : 'Надіслати запит'}
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
 
             {groups.length === 0 ? (
               <div className="text-center py-12 px-6 text-sm text-[#6F6680]">
@@ -420,7 +457,14 @@ export function ResponsesScreen({
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-extrabold text-[#2B243A] text-sm truncate">{g.title}</span>
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="font-extrabold text-[#2B243A] text-sm truncate">{g.title}</span>
+                        {g.is_nsfw && (
+                          <span className="px-1.5 py-0.5 rounded-full bg-rose-500/15 text-rose-500 text-[9px] font-extrabold shrink-0">
+                            18+
+                          </span>
+                        )}
+                      </div>
                       <span className="text-[10px] font-bold text-[#8C829E] shrink-0">
                         {formatChatTime(g.last_message_at || g.created_at)}
                       </span>

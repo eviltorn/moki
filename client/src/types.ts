@@ -163,7 +163,11 @@ export interface GroupChat {
   description: string;
   challenge_id: number | null;
   creator_id: number;
+  creator_name?: string;
+  creator_avatar?: string;
   is_closed: boolean;
+  is_nsfw?: boolean;
+  status?: 'pending' | 'active' | 'rejected';
   member_count: number;
   is_member: boolean;
   unread_count: number;

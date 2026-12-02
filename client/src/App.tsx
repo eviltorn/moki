@@ -543,15 +543,25 @@ export function App() {
     }
   };
 
-  const handleCreateGroup = async (title: string, description: string) => {
+  const handleCreateGroup = async (title: string, description: string, isNsfw: boolean) => {
     try {
-      await api.adminCreateGroup(title, description);
+      await api.adminCreateGroup(title, description, isNsfw);
       hapticSuccess();
       showToast('👥 Груповий чат створено!');
       const data = await api.getGroups();
       setGroups(data.groups);
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Не вдалося створити групу');
+    }
+  };
+
+  const handleRequestGroup = async (title: string, description: string, isNsfw: boolean) => {
+    try {
+      await api.requestGroup(title, description, isNsfw);
+      hapticSuccess();
+      showToast('📩 Запит на груповий чат надіслано модераторам!');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Не вдалося надіслати запит');
     }
   };
 
@@ -761,6 +771,7 @@ export function App() {
                       me.user.bio.trim().length >= 3 &&
                       myApps.length > 0)
                   }
+                  canRequestNsfw={me.user.is_admin || me.user.age === null || me.user.age >= 18}
                   onGoProfile={() => setTab('profile')}
                   onGoCreateApp={() => {
                     setInitialCreateCategory(null);
@@ -787,6 +798,7 @@ export function App() {
                   }}
                   onOpenGroup={(g) => setActiveGroup(g)}
                   onCreateGroup={handleCreateGroup}
+                  onRequestGroup={handleRequestGroup}
                   onTogglePinChat={handleTogglePinChat}
                 />
               )}

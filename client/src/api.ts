@@ -184,10 +184,21 @@ export const api = {
 
   // Group Chats
   getGroups: () => request<{ groups: GroupChat[] }>('/groups'),
-  adminCreateGroup: (title: string, description: string, challenge_id?: number | null) =>
+  adminCreateGroup: (title: string, description: string, is_nsfw = false, challenge_id?: number | null) =>
     request<{ id: number }>('/admin/groups', {
       method: 'POST',
-      body: JSON.stringify({ title, description, challenge_id: challenge_id ?? null }),
+      body: JSON.stringify({ title, description, is_nsfw, challenge_id: challenge_id ?? null }),
+    }),
+  requestGroup: (title: string, description: string, is_nsfw = false) =>
+    request<{ id: number; status: string }>('/groups/request', {
+      method: 'POST',
+      body: JSON.stringify({ title, description, is_nsfw }),
+    }),
+  adminGetGroupRequests: () => request<{ requests: GroupChat[] }>('/admin/group-requests'),
+  adminDecideGroupRequest: (id: number, action: 'approve' | 'reject', is_nsfw?: boolean) =>
+    request<{ ok: boolean; status: string }>(`/admin/group-requests/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ action, is_nsfw }),
     }),
   adminCloseGroup: (groupId: number) =>
     request<{ ok: boolean }>(`/admin/groups/${groupId}`, { method: 'DELETE' }),

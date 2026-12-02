@@ -1668,13 +1668,21 @@ export function createApiRoutes(): Hono<Env> {
   });
 
   // --- Group Chats (Admin / Moderator created; no TG share, no TG push) ---
+  function canSeeNsfwGroups(u: User): boolean {
+    if (u.is_admin) return true;
+    return Boolean(u.show_nsfw) && (u.age === null || u.age >= 18);
+  }
+
   api.get('/groups', (c) => {
     const me = c.get('user');
+    const allowNsfw = canSeeNsfwGroups(me);
     const rows = db
-      .prepare('SELECT * FROM group_chats WHERE is_closed = 0 ORDER BY id DESC')
+      .prepare("SELECT * FROM group_chats WHERE is_closed = 0 AND status = 'active' ORDER BY id DESC")
       .all() as Record<string, unknown>[];
 
-    const groups = rows.map((g) => {
+    const visibleRows = allowNsfw ? rows : rows.filter((g) => !g.is_nsfw);
+
+    const groups = visibleRows.map((g) => {
       const gid = Number(g.id);
       const memberCount = (
         db.prepare('SELECT COUNT(*) as c FROM group_chat_members WHERE group_id = ?').get(gid) as { c: number }
@@ -1722,6 +1730,8 @@ export function createApiRoutes(): Hono<Env> {
         challenge_id: g.challenge_id !== null && g.challenge_id !== undefined ? Number(g.challenge_id) : null,
         creator_id: Number(g.creator_id),
         is_closed: Boolean(g.is_closed),
+        is_nsfw: Boolean(g.is_nsfw),
+        status: (String(g.status || 'active') as 'pending' | 'active' | 'rejected'),
         member_count: memberCount,
         is_member: Boolean(myMember),
         unread_count: unreadCount,
@@ -1748,15 +1758,129 @@ export function createApiRoutes(): Hono<Env> {
     const title = String(body.title ?? '').trim().slice(0, 80);
     const description = String(body.description ?? '').trim().slice(0, 240);
     const challengeId = body.challenge_id ? Number(body.challenge_id) : null;
+    const isNsfw = body.is_nsfw ? 1 : 0;
     if (title.length < 2) return c.json({ error: 'Вкажіть назву групового чату' }, 400);
 
     const info = db
-      .prepare('INSERT INTO group_chats (title, description, challenge_id, creator_id) VALUES (?, ?, ?, ?)')
-      .run(title, description, challengeId, me.id);
+      .prepare("INSERT INTO group_chats (title, description, challenge_id, creator_id, status, is_nsfw) VALUES (?, ?, ?, ?, 'active', ?)")
+      .run(title, description, challengeId, me.id, isNsfw);
     const gid = Number(info.lastInsertRowid);
     db.prepare('INSERT OR IGNORE INTO group_chat_members (group_id, user_id) VALUES (?, ?)').run(gid, me.id);
-    addModerationLog(me.id, me.display_name, 'create_group_chat', `Група #${gid}: ${title}`);
+    addModerationLog(me.id, me.display_name, 'create_group_chat', `Група #${gid}: ${title}${isNsfw ? ' (18+)' : ''}`);
     return c.json({ id: gid }, 201);
+  });
+
+  api.post('/groups/request', async (c) => {
+    const me = c.get('user');
+    const accessErr = checkGroupChatAccess(me);
+    if (accessErr) return c.json({ error: accessErr }, 403);
+    const body = await c.req.json().catch(() => ({}));
+    const title = String(body.title ?? '').trim().slice(0, 80);
+    const description = String(body.description ?? '').trim().slice(0, 240);
+    const isNsfw = Boolean(body.is_nsfw);
+    if (title.length < 3) return c.json({ error: 'Назва чату має містити мінімум 3 символи' }, 400);
+    if (description.length < 5) return c.json({ error: 'Опишіть тему чату (мінімум 5 символів)' }, 400);
+    if (containsLinksOrMentions(title) || containsLinksOrMentions(description)) {
+      return c.json({ error: 'Посилання та @згадки заборонені в запиті на чат' }, 400);
+    }
+    if (isNsfw && me.age !== null && me.age < 18) {
+      return c.json({ error: 'Запропонувати чат 18+ можуть лише повнолітні користувачі' }, 400);
+    }
+
+    const pendingCount = (
+      db
+        .prepare("SELECT COUNT(*) as c FROM group_chats WHERE creator_id = ? AND status = 'pending'")
+        .get(me.id) as { c: number }
+    ).c;
+    if (pendingCount >= 2 && !me.is_admin) {
+      return c.json({ error: 'У вас уже є 2 запити на модерації. Зачекайте на рішення.' }, 400);
+    }
+
+    const info = db
+      .prepare("INSERT INTO group_chats (title, description, creator_id, status, is_nsfw) VALUES (?, ?, ?, 'pending', ?)")
+      .run(title, description, me.id, isNsfw ? 1 : 0);
+    return c.json({ id: Number(info.lastInsertRowid), status: 'pending' }, 201);
+  });
+
+  api.get('/admin/group-requests', (c) => {
+    const me = c.get('user');
+    if (!me.is_admin) return c.json({ error: 'Тільки для адмінів та модераторів' }, 403);
+    const rows = db
+      .prepare(
+        `SELECT g.*, u.display_name as creator_name, u.avatar_url as creator_avatar
+         FROM group_chats g
+         JOIN users u ON u.id = g.creator_id
+         WHERE g.status = 'pending' AND g.is_closed = 0
+         ORDER BY g.id DESC`
+      )
+      .all() as Record<string, unknown>[];
+    const requests = rows.map((g) => ({
+      id: Number(g.id),
+      title: String(g.title ?? ''),
+      description: String(g.description ?? ''),
+      challenge_id: null,
+      creator_id: Number(g.creator_id),
+      creator_name: String(g.creator_name ?? 'Митець'),
+      creator_avatar: String(g.creator_avatar ?? ''),
+      is_closed: Boolean(g.is_closed),
+      is_nsfw: Boolean(g.is_nsfw),
+      status: 'pending' as const,
+      member_count: 0,
+      is_member: false,
+      unread_count: 0,
+      last_message: '',
+      last_message_at: '',
+      created_at: String(g.created_at ?? ''),
+    }));
+    return c.json({ requests });
+  });
+
+  api.patch('/admin/group-requests/:id', async (c) => {
+    const me = c.get('user');
+    if (!me.is_admin) return c.json({ error: 'Тільки для адмінів та модераторів' }, 403);
+    const gid = Number(c.req.param('id'));
+    const body = await c.req.json().catch(() => ({}));
+    const action = String(body.action ?? '');
+    const g = db
+      .prepare("SELECT * FROM group_chats WHERE id = ? AND status = 'pending'")
+      .get(gid) as Record<string, unknown> | undefined;
+    if (!g) return c.json({ error: 'Запит не знайдено' }, 404);
+
+    const creator = getUserById(Number(g.creator_id));
+    const title = String(g.title ?? '');
+
+    if (action === 'approve') {
+      const nextNsfw = typeof body.is_nsfw === 'boolean' ? (body.is_nsfw ? 1 : 0) : Number(g.is_nsfw ? 1 : 0);
+      db.prepare("UPDATE group_chats SET status = 'active', is_nsfw = ? WHERE id = ?").run(nextNsfw, gid);
+      db.prepare('INSERT OR IGNORE INTO group_chat_members (group_id, user_id) VALUES (?, ?)').run(
+        gid,
+        Number(g.creator_id)
+      );
+      addModerationLog(me.id, me.display_name, 'approve_group_chat', `Схвалено групу #${gid}: ${title}${nextNsfw ? ' (18+)' : ''}`);
+      if (creator && creator.notifications_enabled) {
+        await notifyUser(
+          creator.telegram_id,
+          `🎉 <b>Твій запит на груповий чат "${title}" схвалено!</b>\nЗаходь спілкуватись у вкладку "Групи".`,
+          process.env.WEBAPP_URL
+        );
+      }
+      return c.json({ ok: true, status: 'active' });
+    }
+
+    if (action === 'reject') {
+      db.prepare("UPDATE group_chats SET status = 'rejected', is_closed = 1 WHERE id = ?").run(gid);
+      addModerationLog(me.id, me.display_name, 'reject_group_chat', `Відхилено групу #${gid}: ${title}`);
+      if (creator && creator.notifications_enabled) {
+        await notifyUser(
+          creator.telegram_id,
+          `Запит на створення групового чату "${title}" відхилено модератором.`,
+          process.env.WEBAPP_URL
+        );
+      }
+      return c.json({ ok: true, status: 'rejected' });
+    }
+
+    return c.json({ error: 'Невідома дія' }, 400);
   });
 
   api.delete('/admin/groups/:id', (c) => {
@@ -1787,10 +1911,15 @@ export function createApiRoutes(): Hono<Env> {
     const accessErr = checkGroupChatAccess(me);
     if (accessErr) return c.json({ error: accessErr }, 403);
     const gid = Number(c.req.param('id'));
-    const g = db.prepare('SELECT id, is_closed FROM group_chats WHERE id = ?').get(gid) as
-      | { id: number; is_closed: number }
+    const g = db.prepare('SELECT id, is_closed, status, is_nsfw FROM group_chats WHERE id = ?').get(gid) as
+      | { id: number; is_closed: number; status?: string; is_nsfw?: number }
       | undefined;
-    if (!g || g.is_closed) return c.json({ error: 'Груповий чат недоступний' }, 404);
+    if (!g || g.is_closed || (g.status && g.status !== 'active')) {
+      return c.json({ error: 'Груповий чат недоступний' }, 404);
+    }
+    if (g.is_nsfw && !canSeeNsfwGroups(me)) {
+      return c.json({ error: 'Цей груповий чат доступний лише для 18+' }, 403);
+    }
     db.prepare('INSERT OR IGNORE INTO group_chat_members (group_id, user_id) VALUES (?, ?)').run(gid, me.id);
     return c.json({ ok: true });
   });
@@ -1807,10 +1936,13 @@ export function createApiRoutes(): Hono<Env> {
     const accessErr = checkGroupChatAccess(me);
     if (accessErr) return c.json({ error: accessErr }, 403);
     const gid = Number(c.req.param('id'));
-    const g = db.prepare('SELECT * FROM group_chats WHERE id = ? AND is_closed = 0').get(gid) as
-      | Record<string, unknown>
-      | undefined;
+    const g = db
+      .prepare("SELECT * FROM group_chats WHERE id = ? AND is_closed = 0 AND status = 'active'")
+      .get(gid) as Record<string, unknown> | undefined;
     if (!g) return c.json({ error: 'Груповий чат недоступний' }, 404);
+    if (g.is_nsfw && !canSeeNsfwGroups(me)) {
+      return c.json({ error: 'Цей груповий чат доступний лише для 18+' }, 403);
+    }
 
     // Auto-join on open so clicking a group seamlessly enters it
     db.prepare('INSERT OR IGNORE INTO group_chat_members (group_id, user_id) VALUES (?, ?)').run(gid, me.id);
@@ -1964,10 +2096,15 @@ export function createApiRoutes(): Hono<Env> {
       );
     }
 
-    const g = db.prepare('SELECT id, is_closed FROM group_chats WHERE id = ?').get(gid) as
-      | { id: number; is_closed: number }
+    const g = db.prepare('SELECT id, is_closed, status, is_nsfw FROM group_chats WHERE id = ?').get(gid) as
+      | { id: number; is_closed: number; status?: string; is_nsfw?: number }
       | undefined;
-    if (!g || g.is_closed) return c.json({ error: 'Груповий чат недоступний' }, 404);
+    if (!g || g.is_closed || (g.status && g.status !== 'active')) {
+      return c.json({ error: 'Груповий чат недоступний' }, 404);
+    }
+    if (g.is_nsfw && !canSeeNsfwGroups(me)) {
+      return c.json({ error: 'Цей груповий чат доступний лише для 18+' }, 403);
+    }
 
     db.prepare('INSERT OR IGNORE INTO group_chat_members (group_id, user_id) VALUES (?, ?)').run(gid, me.id);
 

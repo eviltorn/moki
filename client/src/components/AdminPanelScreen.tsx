@@ -21,7 +21,7 @@ import {
 import { api } from '../api';
 import { CATEGORY_META } from '../constants';
 import { openTelegramChat } from '../telegram';
-import type { AdminOverview, Application, User } from '../types';
+import type { AdminOverview, Application, GroupChat, User } from '../types';
 import { ProfileDetailModal } from './ProfileDetailModal';
 
 interface Props {
@@ -44,7 +44,7 @@ const OWNER_AWARDS: {
   { key: 'idea_maker', field: 'is_idea_maker', label: 'Ідейник', desc: 'За гарні ідеї', icon: '/badges/badge_bot.svg' },
 ];
 
-type Section = 'menu' | 'stats' | 'polls' | 'chat_audit' | 'premod' | 'reports' | 'feedback' | 'users' | 'logs' | 'rules';
+type Section = 'menu' | 'stats' | 'polls' | 'chat_audit' | 'premod' | 'group_requests' | 'reports' | 'feedback' | 'users' | 'logs' | 'rules';
 
 export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat, onToggleFavorite, onClose }: Props) {
   const [data, setData] = useState<AdminOverview | null>(null);
@@ -56,6 +56,9 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
   const [newPollOptions, setNewPollOptions] = useState<string[]>(['', '']);
   const [creatingPoll, setCreatingPoll] = useState(false);
   const [openAwardsUserId, setOpenAwardsUserId] = useState<number | null>(null);
+  const [groupRequests, setGroupRequests] = useState<GroupChat[]>([]);
+  const [reqNsfwOverrides, setReqNsfwOverrides] = useState<Record<number, boolean>>({});
+  const [decidingGroupId, setDecidingGroupId] = useState<number | null>(null);
 
   // Owner-only chat audit state
   const [auditChats, setAuditChats] = useState<
@@ -84,10 +87,26 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
   const [userGenderFilter, setUserGenderFilter] = useState<'all' | 'female' | 'male' | 'nonbinary'>('all');
 
   const load = async () => {
-    const res = await api.getAdminOverview();
+    const [res, grRes] = await Promise.all([
+      api.getAdminOverview(),
+      api.adminGetGroupRequests().catch(() => ({ requests: [] as GroupChat[] })),
+    ]);
     setData(res);
+    setGroupRequests(grRes.requests);
     setRulesDraft(res.rules);
     setPremodEnabled(res.premoderation);
+  };
+
+  const handleDecideGroupRequest = async (req: GroupChat, action: 'approve' | 'reject') => {
+    if (decidingGroupId !== null) return;
+    setDecidingGroupId(req.id);
+    try {
+      const nsfwVal = reqNsfwOverrides[req.id] ?? Boolean(req.is_nsfw);
+      await api.adminDecideGroupRequest(req.id, action, nsfwVal);
+      setGroupRequests((prev) => prev.filter((r) => r.id !== req.id));
+    } finally {
+      setDecidingGroupId(null);
+    }
   };
 
   useEffect(() => {
@@ -278,6 +297,12 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
               label="Премодерація анкет"
               badge={data.pending_applications.length}
               onClick={() => setSection('premod')}
+            />
+            <AdminMenuButton
+              icon={<Users className="w-5 h-5 text-[#9EE7B8]" />}
+              label="Запити на групові чати"
+              badge={groupRequests.length}
+              onClick={() => setSection('group_requests')}
             />
             <AdminMenuButton
               icon={<AlertTriangle className="w-5 h-5 text-[#E47982]" />}
@@ -690,6 +715,85 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
               </div>
             ))
           )
+        ) : section === 'group_requests' ? (
+          <div className="space-y-3">
+            <h2 className="text-sm font-extrabold text-[#D7BFE8] uppercase tracking-wider">
+              Запити на групові чати ({groupRequests.length})
+            </h2>
+            {groupRequests.length === 0 ? (
+              <div className="p-6 rounded-2xl bg-white/5 border border-white/10 text-center text-xs text-white/60">
+                Нових запитів на створення групових чатів немає
+              </div>
+            ) : (
+              groupRequests.map((req) => {
+                const isNsfw = reqNsfwOverrides[req.id] ?? Boolean(req.is_nsfw);
+                const busy = decidingGroupId === req.id;
+                return (
+                  <div key={req.id} className="p-3.5 rounded-2xl bg-white/5 border border-white/10 space-y-2.5">
+                    <div className="flex items-center gap-2.5">
+                      <img
+                        src={req.creator_avatar || '/artlink_logo.svg'}
+                        alt=""
+                        className="w-9 h-9 rounded-full object-cover border border-white/15 shrink-0"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="text-sm font-extrabold text-white truncate">{req.title}</span>
+                          {isNsfw && (
+                            <span className="px-1.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300 text-[10px] font-extrabold">
+                              18+
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-white/60">
+                          Запит від: {req.creator_name || `ID #${req.creator_id}`}
+                        </div>
+                      </div>
+                    </div>
+
+                    <p className="text-xs text-white/85 leading-relaxed bg-black/20 rounded-xl p-2.5">
+                      {req.description}
+                    </p>
+
+                    <label className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white/5 border border-white/10 cursor-pointer">
+                      <span className="text-xs font-bold text-white/85">
+                        🔞 Позначити чат як 18+ (приховати від &lt;18)
+                      </span>
+                      <input
+                        type="checkbox"
+                        checked={isNsfw}
+                        onChange={(e) =>
+                          setReqNsfwOverrides((prev) => ({ ...prev, [req.id]: e.target.checked }))
+                        }
+                        className="w-4 h-4 accent-rose-500"
+                      />
+                    </label>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => handleDecideGroupRequest(req, 'approve')}
+                        className="py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold flex items-center justify-center gap-1 disabled:opacity-50 cursor-pointer"
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                        Схвалити
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => handleDecideGroupRequest(req, 'reject')}
+                        className="py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 text-xs font-extrabold flex items-center justify-center gap-1 disabled:opacity-50 cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                        Відхилити
+                      </button>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
         ) : section === 'reports' ? (
           data.reports.length === 0 ? (
             <p className="text-center py-10 text-sm text-white/60">Активних скарг немає ✅</p>
