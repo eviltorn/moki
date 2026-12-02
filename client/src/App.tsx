@@ -696,6 +696,8 @@ export function App() {
                   onOpenWorkChat={handleOpenWorkChat}
                   onRespond={(app) => {
                     if (app.has_chat) {
+                      setFeed((prev) => prev.filter((a) => a.id !== app.id));
+                      api.skipApp(app.id).catch(() => {});
                       handleOpenChatWithUser(app.user_id);
                       return;
                     }
