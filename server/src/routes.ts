@@ -40,6 +40,20 @@ export function createApiRoutes(): Hono<Env> {
   // In-memory typing indicators (TTL 5.5s, zero DB load)
   const dmTypingMap = new Map<number, Map<number, number>>();
   const groupTypingMap = new Map<number, Map<number, { name: string; expiresAt: number }>>();
+  // In-memory active group chat viewers (groupId -> (userId -> lastPollMs))
+  const groupViewingMap = new Map<number, Map<number, number>>();
+  const markGroupViewing = (gid: number, uid: number) => {
+    let m = groupViewingMap.get(gid);
+    if (!m) {
+      m = new Map();
+      groupViewingMap.set(gid, m);
+    }
+    m.set(uid, Date.now());
+  };
+  const isActivelyViewingGroup = (gid: number, uid: number): boolean => {
+    const ts = groupViewingMap.get(gid)?.get(uid);
+    return ts !== undefined && Date.now() - ts <= 10_000;
+  };
 
   // Auth middleware
   api.use('*', async (c: Context<Env>, next: Next) => {
@@ -1980,6 +1994,7 @@ export function createApiRoutes(): Hono<Env> {
 
     // Auto-join on open so clicking a group seamlessly enters it
     db.prepare('INSERT OR IGNORE INTO group_chat_members (group_id, user_id) VALUES (?, ?)').run(gid, me.id);
+    markGroupViewing(gid, me.id);
 
     const rows = db
       .prepare(
@@ -2175,11 +2190,69 @@ export function createApiRoutes(): Hono<Env> {
       .run(gid, me.id, text, imageUrl, replyToId);
     groupTypingMap.get(gid)?.delete(me.id);
     const newId = Number(info.lastInsertRowid);
+    markGroupViewing(gid, me.id);
     db.prepare(
       'UPDATE group_chat_members SET last_read_msg_id = MAX(last_read_msg_id, ?) WHERE group_id = ? AND user_id = ?'
     ).run(newId, gid, me.id);
 
-    // Fire-and-forget TG push to group members who opted in, didn't mute this group, aren't actively online, and haven't been pushed in 15 min
+    const preview = text
+      ? text.slice(0, 120)
+      : imageUrl.startsWith('/stickers/')
+      ? '✨ Стікер MOKI'
+      : '🖼️ Зображення';
+    const groupName = String(g.title ?? 'Груповий чат');
+    const updateNotified = db.prepare(
+      "UPDATE group_chat_members SET last_notified_at = datetime('now') WHERE group_id = ? AND user_id = ?"
+    );
+
+    // 1. Priority notifications for direct reply or @/name mention (only if user does NOT have this chat open right now)
+    const alreadyNotified = new Set<number>([me.id]);
+    let repliedUserId: number | null = null;
+    if (replyToId) {
+      const refOwner = db
+        .prepare('SELECT sender_id FROM group_chat_messages WHERE id = ? AND group_id = ?')
+        .get(replyToId, gid) as { sender_id?: number } | undefined;
+      if (refOwner?.sender_id && Number(refOwner.sender_id) !== me.id) {
+        repliedUserId = Number(refOwner.sender_id);
+      }
+    }
+
+    const memberCandidates = db
+      .prepare(
+        `SELECT m.user_id, u.telegram_id, u.display_name
+         FROM group_chat_members m
+         JOIN users u ON u.id = m.user_id
+         WHERE m.group_id = ?
+           AND m.user_id != ?
+           AND m.is_muted = 0
+           AND u.is_banned = 0
+           AND u.notifications_enabled = 1
+           AND u.group_notifications_enabled = 1`
+      )
+      .all(gid, me.id) as { user_id: number; telegram_id: string; display_name: string }[];
+
+    const textLower = text.toLowerCase();
+    for (const cand of memberCandidates) {
+      if (isActivelyViewingGroup(gid, cand.user_id)) continue;
+      const nameLower = cand.display_name.trim().toLowerCase();
+      const isReplyTarget = repliedUserId === cand.user_id;
+      const isMentionTarget =
+        nameLower.length >= 2 &&
+        (textLower.startsWith(`${nameLower},`) ||
+          textLower.includes(`@${nameLower}`) ||
+          textLower.includes(` ${nameLower},`));
+
+      if (isReplyTarget || isMentionTarget) {
+        alreadyNotified.add(cand.user_id);
+        updateNotified.run(gid, cand.user_id);
+        const msgText = isReplyTarget
+          ? `↩️ <b>${me.display_name}</b> відповів(-ла) тобі в групі <b>${groupName}</b>:\n${preview}`
+          : `🔔 <b>${me.display_name}</b> згадав(-ла) тебе в групі <b>${groupName}</b>:\n${preview}`;
+        notifyUser(cand.telegram_id, msgText, process.env.WEBAPP_URL).catch(() => {});
+      }
+    }
+
+    // 2. General group TG push (15 min cooldown, offline > 2 min, not actively viewing)
     const recipients = db
       .prepare(
         `SELECT m.user_id, u.telegram_id
@@ -2196,24 +2269,14 @@ export function createApiRoutes(): Hono<Env> {
       )
       .all(gid, me.id) as { user_id: number; telegram_id: string }[];
 
-    if (recipients.length > 0) {
-      const preview = text
-        ? text.slice(0, 120)
-        : imageUrl.startsWith('/stickers/')
-        ? '✨ Стікер MOKI'
-        : '🖼️ Зображення';
-      const groupName = String(g.title ?? 'Груповий чат');
-      const updateNotified = db.prepare(
-        "UPDATE group_chat_members SET last_notified_at = datetime('now') WHERE group_id = ? AND user_id = ?"
-      );
-      for (const r of recipients) {
-        updateNotified.run(gid, r.user_id);
-        notifyUser(
-          r.telegram_id,
-          `👥 <b>${groupName}</b> · ${me.display_name}:\n${preview}`,
-          process.env.WEBAPP_URL
-        ).catch(() => {});
-      }
+    for (const r of recipients) {
+      if (alreadyNotified.has(r.user_id) || isActivelyViewingGroup(gid, r.user_id)) continue;
+      updateNotified.run(gid, r.user_id);
+      notifyUser(
+        r.telegram_id,
+        `👥 <b>${groupName}</b> · ${me.display_name}:\n${preview}`,
+        process.env.WEBAPP_URL
+      ).catch(() => {});
     }
 
     let replyPreview: { id: number; sender_name: string; sender_avatar: string; text: string } | null = null;
