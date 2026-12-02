@@ -30,3 +30,17 @@ export function getActiveProfileSkin(badges?: { id: string }[] | string[]): Prof
   }
   return null;
 }
+
+const preloadedImages: HTMLImageElement[] = [];
+
+export function preloadProfileSkins(): void {
+  if (preloadedImages.length > 0 || typeof window === 'undefined') return;
+  for (const skin of Object.values(PROFILE_SKINS)) {
+    for (const url of [skin.avatarFrame, skin.coverLeft, skin.coverRight]) {
+      const img = new Image();
+      img.decoding = 'sync';
+      img.src = url;
+      preloadedImages.push(img);
+    }
+  }
+}

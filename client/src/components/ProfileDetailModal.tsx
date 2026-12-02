@@ -22,6 +22,8 @@ interface Props {
   onReport: (app: Application, reason: string) => void;
 }
 
+const authorBadgesCache = new Map<number, AchievementItem[]>();
+
 export function ProfileDetailModal({
   application,
   isOwn = false,
@@ -38,7 +40,9 @@ export function ProfileDetailModal({
 }: Props) {
   const [appState, setAppState] = useState<Application>(application);
   const [authorApps, setAuthorApps] = useState<Application[]>(application.id > 0 ? [application] : []);
-  const [authorBadges, setAuthorBadges] = useState<AchievementItem[]>([]);
+  const [authorBadges, setAuthorBadges] = useState<AchievementItem[]>(
+    () => authorBadgesCache.get(application.user_id) ?? []
+  );
   const [activeBadgeId, setActiveBadgeId] = useState<string | null>(null);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [showReport, setShowReport] = useState(false);
@@ -74,11 +78,13 @@ export function ProfileDetailModal({
       .getUserAchievements(application.user_id)
       .then((res) => {
         if (cancelled) return;
-        if (res.intentionally_empty) {
-          setAuthorBadges([]);
-        } else {
-          setAuthorBadges(res.pinned.length > 0 ? res.pinned.slice(0, 5) : res.unlocked.slice(0, 3));
-        }
+        const nextBadges = res.intentionally_empty
+          ? []
+          : res.pinned.length > 0
+          ? res.pinned.slice(0, 5)
+          : res.unlocked.slice(0, 3);
+        authorBadgesCache.set(application.user_id, nextBadges);
+        setAuthorBadges(nextBadges);
       })
       .catch(() => {});
     return () => {
@@ -151,6 +157,8 @@ export function ProfileDetailModal({
                 src={activeSkin.coverLeft}
                 alt=""
                 aria-hidden="true"
+                loading="eager"
+                decoding="sync"
                 className="pointer-events-none select-none absolute -left-[13px] -top-[9px] h-[136px] w-[136px] max-w-none object-contain z-[5]"
                 style={{ filter: activeSkin.shadow }}
               />
@@ -158,6 +166,8 @@ export function ProfileDetailModal({
                 src={activeSkin.coverRight}
                 alt=""
                 aria-hidden="true"
+                loading="eager"
+                decoding="sync"
                 className="pointer-events-none select-none absolute -right-[14px] -top-[9px] h-[136px] w-[136px] max-w-none object-contain z-[5]"
                 style={{ filter: activeSkin.shadow }}
               />

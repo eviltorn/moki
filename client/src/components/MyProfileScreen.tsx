@@ -162,6 +162,8 @@ export function MyProfileScreen({
                       src={activeSkin.coverLeft}
                       alt=""
                       aria-hidden="true"
+                      loading="eager"
+                      decoding="sync"
                       className="pointer-events-none select-none absolute -left-[16px] -top-[9px] h-[136px] w-[136px] max-w-none object-contain z-[5]"
                       style={{ filter: activeSkin.shadow }}
                     />
@@ -169,6 +171,8 @@ export function MyProfileScreen({
                       src={activeSkin.coverRight}
                       alt=""
                       aria-hidden="true"
+                      loading="eager"
+                      decoding="sync"
                       className="pointer-events-none select-none absolute -right-[17px] -top-[9px] h-[136px] w-[136px] max-w-none object-contain z-[5]"
                       style={{ filter: activeSkin.shadow }}
                     />
@@ -184,6 +188,8 @@ export function MyProfileScreen({
                       src={activeSkin.avatarFrame}
                       alt=""
                       aria-hidden="true"
+                      loading="eager"
+                      decoding="sync"
                       className="pointer-events-none select-none absolute -left-[15px] -top-[13px] w-[110px] h-[110px] max-w-none object-contain z-0"
                       style={{ filter: activeSkin.shadow }}
                     />
@@ -200,6 +206,8 @@ export function MyProfileScreen({
                       src={activeSkin.avatarFrame}
                       alt=""
                       aria-hidden="true"
+                      loading="eager"
+                      decoding="sync"
                       className="pointer-events-none select-none absolute -left-[15px] -top-[13px] w-[110px] h-[110px] max-w-none object-contain z-20"
                       style={{ filter: activeSkin.shadow }}
                     />

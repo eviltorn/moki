@@ -23,6 +23,7 @@ import { QuickAppWizardModal } from './components/QuickAppWizardModal';
 import { GhostPonyOverlay } from './components/GhostPonyOverlay';
 import { SnowOverlay } from './components/SnowOverlay';
 import { invalidateResumesCache } from './components/ResumePanel';
+import { preloadProfileSkins } from './utils/profileSkins';
 
 type Tab = 'feed' | 'search' | 'create' | 'responses' | 'profile';
 
@@ -264,6 +265,7 @@ export function App() {
 
   // Listen to achievement unlock events from child modals (e.g. Virus badge)
   useEffect(() => {
+    preloadProfileSkins();
     const onUnlocked = (e: Event) => {
       const detail = (e as CustomEvent<{ text?: string }>).detail;
       if (detail?.text) {
