@@ -541,7 +541,7 @@ export function ResponsesScreen({
                       )
                     )}
                     <div className="text-[10px] font-bold text-[#8C829E] mt-1">
-                      👥 {g.member_count} учасн. {!g.is_member && '· Натисни, щоб приєднатися'}
+                      👥 {g.member_count} учасн. · 💬 {g.message_count ?? 0} пов. {!g.is_member && '· Натисни, щоб приєднатися'}
                     </div>
                   </div>
                 </div>

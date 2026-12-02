@@ -40,6 +40,7 @@ export function GroupChatModal({
   const [isMuted, setIsMuted] = useState(Boolean(initialGroup.is_muted));
   const [muting, setMuting] = useState(false);
   const [memberCount, setMemberCount] = useState(initialGroup.member_count);
+  const [messageCount, setMessageCount] = useState(initialGroup.message_count ?? 0);
   const [members, setMembers] = useState<GroupChatMember[]>([]);
   const [typingUsers, setTypingUsers] = useState<{ id: number; name: string }[]>([]);
   const [messages, setMessages] = useState<GroupChatMessage[]>([]);
@@ -106,6 +107,9 @@ export function GroupChatModal({
       setGroupTitle(data.group.title);
       setGroupDesc(data.group.description);
       setMemberCount(data.group.member_count);
+      if (typeof data.group.message_count === 'number') {
+        setMessageCount(data.group.message_count);
+      }
       setMembers(data.members ?? []);
       setTypingUsers(data.typing_users ?? []);
       setMessages(data.messages);
@@ -388,7 +392,7 @@ export function GroupChatModal({
         <div className="flex-1 min-w-0">
           <div className="text-sm font-extrabold text-[#2B243A] truncate">{groupTitle}</div>
           <div className="text-[10px] font-bold text-[#6F6680] truncate">
-            Груповий чат · {memberCount} учасн.
+            Груповий чат · {memberCount} учасн. · {messageCount} пов.
           </div>
         </div>
 

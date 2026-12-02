@@ -1743,6 +1743,9 @@ export function createApiRoutes(): Hono<Env> {
       const memberCount = (
         db.prepare('SELECT COUNT(*) as c FROM group_chat_members WHERE group_id = ?').get(gid) as { c: number }
       ).c;
+      const messageCount = (
+        db.prepare('SELECT COUNT(*) as c FROM group_chat_messages WHERE group_id = ?').get(gid) as { c: number }
+      ).c;
       const myMember = db
         .prepare('SELECT last_read_msg_id, is_muted FROM group_chat_members WHERE group_id = ? AND user_id = ?')
         .get(gid, me.id) as { last_read_msg_id: number; is_muted?: number } | undefined;
@@ -1790,6 +1793,7 @@ export function createApiRoutes(): Hono<Env> {
         avatar_url: String(g.avatar_url ?? ''),
         status: (String(g.status || 'active') as 'pending' | 'active' | 'rejected'),
         member_count: memberCount,
+        message_count: messageCount,
         is_member: Boolean(myMember),
         is_muted: Boolean(myMember?.is_muted),
         unread_count: unreadCount,
@@ -2132,12 +2136,17 @@ export function createApiRoutes(): Hono<Env> {
           a.display_name.localeCompare(b.display_name)
       );
 
+    const totalMessageCount = (
+      db.prepare('SELECT COUNT(*) as c FROM group_chat_messages WHERE group_id = ?').get(gid) as { c: number }
+    ).c;
+
     return c.json({
       group: {
         id: gid,
         title: String(g.title ?? ''),
         description: String(g.description ?? ''),
         member_count: members.length,
+        message_count: totalMessageCount,
       },
       members,
       typing_users: typingUsers,

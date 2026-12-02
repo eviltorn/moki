@@ -172,6 +172,7 @@ export interface GroupChat {
   avatar_url?: string;
   status?: 'pending' | 'active' | 'rejected';
   member_count: number;
+  message_count?: number;
   is_member: boolean;
   is_muted?: boolean;
   unread_count: number;

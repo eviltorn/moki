@@ -215,7 +215,7 @@ export const api = {
     request<{ is_muted: boolean }>(`/groups/${groupId}/mute`, { method: 'POST' }),
   getGroupMessages: (groupId: number) =>
     request<{
-      group: { id: number; title: string; description: string; member_count: number };
+      group: { id: number; title: string; description: string; member_count: number; message_count?: number };
       members: GroupChatMember[];
       typing_users?: { id: number; name: string }[];
       messages: GroupChatMessage[];
