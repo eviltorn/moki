@@ -10,10 +10,10 @@ export interface ProfileSkin {
 export const PROFILE_SKINS: Record<string, ProfileSkin> = {
   virus: {
     badgeId: 'virus',
-    avatarFrame: '/skins/avatar_virus.svg',
+    avatarFrame: '/skins/avatar_virus.svg?v=2',
     avatarLayer: 'under',
-    coverLeft: '/skins/cover_left_virus.svg',
-    coverRight: '/skins/cover_right_virus.svg',
+    coverLeft: '/skins/cover_left_virus.svg?v=2',
+    coverRight: '/skins/cover_right_virus.svg?v=2',
     shadow: 'drop-shadow(0 4px 8px rgba(0, 0, 0, 0.36))',
   },
 };

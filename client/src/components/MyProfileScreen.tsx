@@ -162,14 +162,14 @@ export function MyProfileScreen({
                       src={activeSkin.coverLeft}
                       alt=""
                       aria-hidden="true"
-                      className="pointer-events-none select-none absolute -left-[16px] -top-[12px] h-[136px] w-[136px] max-w-none object-contain z-[5]"
+                      className="pointer-events-none select-none absolute -left-[16px] -top-[9px] h-[136px] w-[136px] max-w-none object-contain z-[5]"
                       style={{ filter: activeSkin.shadow }}
                     />
                     <img
                       src={activeSkin.coverRight}
                       alt=""
                       aria-hidden="true"
-                      className="pointer-events-none select-none absolute -right-[17px] -top-[12px] h-[136px] w-[136px] max-w-none object-contain z-[5]"
+                      className="pointer-events-none select-none absolute -right-[17px] -top-[9px] h-[136px] w-[136px] max-w-none object-contain z-[5]"
                       style={{ filter: activeSkin.shadow }}
                     />
                   </>
