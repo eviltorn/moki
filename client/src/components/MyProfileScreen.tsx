@@ -1,4 +1,4 @@
-﻿import { useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import { Ban, BookOpen, MessageSquarePlus, Pencil, Settings, Shield, Star, Trash2, Trophy, X } from 'lucide-react';
 import { api } from '../api';
 import { CATEGORY_META, EXPERIENCE_LEVELS, GENDER_OPTIONS } from '../constants';
@@ -88,6 +88,21 @@ export function MyProfileScreen({
   };
 
   const activeSkin = getActiveProfileSkin(me.user.display_badges);
+  const [virusIntroAnim, setVirusIntroAnim] = useState(false);
+
+  useEffect(() => {
+    if (activeSkin?.badgeId !== 'virus') return;
+    try {
+      if (localStorage.getItem('moki_virus_intro_pending') === '1') {
+        localStorage.removeItem('moki_virus_intro_pending');
+        setVirusIntroAnim(true);
+        const t = window.setTimeout(() => setVirusIntroAnim(false), 1800);
+        return () => window.clearTimeout(t);
+      }
+    } catch {
+      // Ignore
+    }
+  }, [activeSkin?.badgeId]);
 
   return (
     <div className="flex flex-col h-full bg-[#FBF7F2] relative">
@@ -164,8 +179,13 @@ export function MyProfileScreen({
                       aria-hidden="true"
                       loading="eager"
                       decoding="sync"
-                      className="pointer-events-none select-none absolute -left-[16px] -top-[9px] h-[136px] w-[136px] max-w-none object-contain z-[5]"
-                      style={{ filter: activeSkin.shadow }}
+                      className={`pointer-events-none select-none absolute -left-[16px] -top-[9px] h-[136px] w-[136px] max-w-none object-contain z-[5] ${
+                        virusIntroAnim ? 'virus-slime-rise' : ''
+                      }`}
+                      style={{
+                        filter: activeSkin.shadow,
+                        animationDelay: virusIntroAnim ? '180ms' : undefined,
+                      }}
                     />
                     <img
                       src={activeSkin.coverRight}
@@ -173,8 +193,13 @@ export function MyProfileScreen({
                       aria-hidden="true"
                       loading="eager"
                       decoding="sync"
-                      className="pointer-events-none select-none absolute -right-[17px] -top-[9px] h-[136px] w-[136px] max-w-none object-contain z-[5]"
-                      style={{ filter: activeSkin.shadow }}
+                      className={`pointer-events-none select-none absolute -right-[17px] -top-[9px] h-[136px] w-[136px] max-w-none object-contain z-[5] ${
+                        virusIntroAnim ? 'virus-slime-rise' : ''
+                      }`}
+                      style={{
+                        filter: activeSkin.shadow,
+                        animationDelay: virusIntroAnim ? '320ms' : undefined,
+                      }}
                     />
                   </>
                 )}
@@ -190,7 +215,9 @@ export function MyProfileScreen({
                       aria-hidden="true"
                       loading="eager"
                       decoding="sync"
-                      className="pointer-events-none select-none absolute -left-[15px] -top-[13px] w-[110px] h-[110px] max-w-none object-contain z-0"
+                      className={`pointer-events-none select-none absolute -left-[15px] -top-[13px] w-[110px] h-[110px] max-w-none object-contain z-0 ${
+                        virusIntroAnim ? 'virus-slime-rise' : ''
+                      }`}
                       style={{ filter: activeSkin.shadow }}
                     />
                   )}
@@ -208,7 +235,9 @@ export function MyProfileScreen({
                       aria-hidden="true"
                       loading="eager"
                       decoding="sync"
-                      className="pointer-events-none select-none absolute -left-[15px] -top-[13px] w-[110px] h-[110px] max-w-none object-contain z-20"
+                      className={`pointer-events-none select-none absolute -left-[15px] -top-[13px] w-[110px] h-[110px] max-w-none object-contain z-20 ${
+                        virusIntroAnim ? 'virus-slime-rise' : ''
+                      }`}
                       style={{ filter: activeSkin.shadow }}
                     />
                   )}

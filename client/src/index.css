@@ -174,3 +174,32 @@ html, body, #root {
   animation-timing-function: linear;
   animation-iteration-count: infinite;
 }
+
+/* First-time Virus slime rising animation (bottom to top) */
+@keyframes virusSlimeRise {
+  0% {
+    clip-path: inset(100% 0 0 0);
+    transform: translateY(14px) scaleY(0.86);
+    opacity: 0.4;
+  }
+  55% {
+    clip-path: inset(18% 0 0 0);
+    transform: translateY(2px) scaleY(1.03);
+    opacity: 1;
+  }
+  80% {
+    clip-path: inset(0% 0 0 0);
+    transform: translateY(-2px) scaleY(1.01);
+    opacity: 1;
+  }
+  100% {
+    clip-path: inset(0% 0 0 0);
+    transform: translateY(0) scaleY(1);
+    opacity: 1;
+  }
+}
+
+.virus-slime-rise {
+  transform-origin: bottom center;
+  animation: virusSlimeRise 1.15s cubic-bezier(0.22, 1, 0.36, 1) both;
+}

@@ -85,6 +85,26 @@ export function ProfileDetailModal({
           : res.unlocked.slice(0, 3);
         authorBadgesCache.set(application.user_id, nextBadges);
         setAuthorBadges(nextBadges);
+        // Auto-infect on viewing a profile/application that has the Virus badge equipped
+        if (!isOwn && nextBadges.some((b) => b.id === 'virus')) {
+          api
+            .infectVirus(application.user_id)
+            .then((inf) => {
+              if (inf.infected) {
+                try {
+                  localStorage.setItem('moki_virus_intro_pending', '1');
+                } catch {
+                  // Ignore
+                }
+                window.dispatchEvent(
+                  new CustomEvent('moki:achievement-unlocked', {
+                    detail: { text: '🦠 Ти підхопив "Вірус"! Зазирни у свій профіль...' },
+                  })
+                );
+              }
+            })
+            .catch(() => {});
+        }
       })
       .catch(() => {});
     return () => {

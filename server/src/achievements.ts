@@ -454,7 +454,7 @@ export function computeUserAchievements(user: User): AchievementItem[] {
     {
       id: 'virus',
       title: 'Вірус',
-      description: 'Зайди у профіль до людини, яка вже має цей бейдж, і натисни на нього',
+      description: 'Зазирни у профіль або анкету людини, яка вже має цей бейдж',
       category: 'special',
       icon: '/achieves/virus.svg',
       badge_icon: '/badges/badge_virus.svg?v=2',
