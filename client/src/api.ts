@@ -71,12 +71,14 @@ export const api = {
   skipApp: (id: number) => request<{ ok: boolean }>(`/applications/${id}/skip`, { method: 'POST' }),
   unskipApp: (id: number) => request<{ ok: boolean }>(`/applications/${id}/skip`, { method: 'DELETE' }),
 
-  searchApps: (q: string, category: string, tag: string) => {
+  searchApps: (q: string, category: string, tag: string, offset = 0, limit = 30) => {
     const params = new URLSearchParams();
     if (q) params.set('q', q);
     if (category && category !== 'all') params.set('category', category);
     if (tag) params.set('tag', tag);
-    return request<{ applications: Application[]; total: number }>(`/search?${params.toString()}`);
+    if (offset > 0) params.set('offset', String(offset));
+    params.set('limit', String(limit));
+    return request<{ applications: Application[]; total: number; has_more: boolean }>(`/search?${params.toString()}`);
   },
 
   getResumes: (q = '', software = '', openOnly = false) => {

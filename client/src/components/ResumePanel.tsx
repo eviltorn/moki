@@ -43,6 +43,7 @@ export function ResumePanel({ currentUserId, onOpenResume, onOpenWorkChat, onCre
   const [loading, setLoading] = useState(() => cachedResumes === null);
   const [q, setQ] = useState('');
   const [openOnly, setOpenOnly] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(24);
   const isFirstLoad = useRef(true);
 
   const load = async (query = q, onlyOpen = openOnly) => {
@@ -87,7 +88,16 @@ export function ResumePanel({ currentUserId, onOpenResume, onOpenWorkChat, onCre
   }, [q, openOnly]);
 
   return (
-    <div className="flex-1 overflow-y-auto px-4 pb-6 space-y-3">
+    <div
+      onScroll={(e) => {
+        if (visibleCount >= resumes.length) return;
+        const el = e.currentTarget;
+        if (el.scrollHeight - el.scrollTop - el.clientHeight < 260) {
+          setVisibleCount((c) => Math.min(resumes.length, c + 24));
+        }
+      }}
+      className="flex-1 overflow-y-auto px-4 pb-6 space-y-3"
+    >
       {/* Header actions: Search + Open filter + Create Resume */}
       <div className="flex items-center gap-2">
         <div className="relative flex-1">
@@ -143,7 +153,7 @@ export function ResumePanel({ currentUserId, onOpenResume, onOpenWorkChat, onCre
         </div>
       ) : (
         <div className="space-y-3">
-          {resumes.map((app) => {
+          {resumes.slice(0, visibleCount).map((app) => {
             const avail = AVAILABILITY_META[app.availability ?? 'open'];
             const grades = app.grades ?? [];
             const swList = app.software ?? [];

@@ -1,10 +1,11 @@
-﻿import { useEffect, useState } from 'react';
+﻿import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronDown, Search, SlidersHorizontal } from 'lucide-react';
 import { api } from '../api';
 import { ALL_TAGS, CATEGORY_META } from '../constants';
 import type { AppCategory, Application } from '../types';
 
-let cachedSearch: { apps: Application[]; total: number } | null = null;
+let cachedSearch: { apps: Application[]; total: number; hasMore: boolean } | null = null;
+const PAGE_SIZE = 30;
 
 interface Props {
   onSelectApp: (app: Application) => void;
@@ -18,7 +19,10 @@ export function SearchScreen({ onSelectApp, onOpenFilters }: Props) {
   const [tagsOpen, setTagsOpen] = useState(false);
   const [apps, setApps] = useState<Application[]>(() => cachedSearch?.apps ?? []);
   const [total, setTotal] = useState(() => cachedSearch?.total ?? 0);
+  const [hasMore, setHasMore] = useState(() => cachedSearch?.hasMore ?? false);
   const [loading, setLoading] = useState(() => cachedSearch === null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const loadingMoreRef = useRef(false);
 
   useEffect(() => {
     let active = true;
@@ -26,11 +30,12 @@ export function SearchScreen({ onSelectApp, onOpenFilters }: Props) {
     const run = async () => {
       if (!isDefault || !cachedSearch) setLoading(true);
       try {
-        const res = await api.searchApps(query, category, selectedTag);
+        const res = await api.searchApps(query, category, selectedTag, 0, PAGE_SIZE);
         if (active) {
           setApps(res.applications);
           setTotal(res.total);
-          if (isDefault) cachedSearch = { apps: res.applications, total: res.total };
+          setHasMore(res.has_more);
+          if (isDefault) cachedSearch = { apps: res.applications, total: res.total, hasMore: res.has_more };
         }
       } finally {
         if (active) setLoading(false);
@@ -48,6 +53,38 @@ export function SearchScreen({ onSelectApp, onOpenFilters }: Props) {
       clearTimeout(t);
     };
   }, [query, category, selectedTag]);
+
+  const loadMore = useCallback(async () => {
+    if (!hasMore || loadingMoreRef.current || loading) return;
+    loadingMoreRef.current = true;
+    setLoadingMore(true);
+    try {
+      const res = await api.searchApps(query, category, selectedTag, apps.length, PAGE_SIZE);
+      setApps((prev) => {
+        const seen = new Set(prev.map((a) => a.id));
+        const next = [...prev, ...res.applications.filter((a) => !seen.has(a.id))];
+        if (!query && category === 'all' && !selectedTag) {
+          cachedSearch = { apps: next, total: res.total, hasMore: res.has_more };
+        }
+        return next;
+      });
+      setTotal(res.total);
+      setHasMore(res.has_more);
+    } catch {
+      // Ignore transient error
+    } finally {
+      loadingMoreRef.current = false;
+      setLoadingMore(false);
+    }
+  }, [apps.length, category, hasMore, loading, query, selectedTag]);
+
+  const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
+    if (!hasMore || loadingMoreRef.current) return;
+    const el = e.currentTarget;
+    if (el.scrollHeight - el.scrollTop - el.clientHeight < 240) {
+      loadMore();
+    }
+  };
 
   const catTabs: { key: 'all' | AppCategory; label: string }[] = [
     { key: 'all', label: 'Усі' },
@@ -104,7 +141,7 @@ export function SearchScreen({ onSelectApp, onOpenFilters }: Props) {
       </div>
 
       {/* Scrollable Content */}
-      <div className="flex-1 overflow-y-auto px-4 pb-4 space-y-4">
+      <div onScroll={handleScroll} className="flex-1 overflow-y-auto px-4 pb-4 space-y-4">
         {/* Popular Tags under neat spoiler */}
         <div className="rounded-2xl bg-white border border-[#E6DDD2] overflow-hidden">
           <button
@@ -198,6 +235,11 @@ export function SearchScreen({ onSelectApp, onOpenFilters }: Props) {
                   </div>
                 </button>
               ))}
+            </div>
+          )}
+          {loadingMore && (
+            <div className="py-4 text-center text-xs font-bold text-[#8C829E]">
+              Завантаження ще анкет...
             </div>
           )}
         </div>

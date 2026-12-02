@@ -229,6 +229,36 @@ export function App() {
   const themeToggleTimesRef = useRef<number[]>([]);
   const cancelStreakRef = useRef<number>(0);
   const witchTriggeredRef = useRef<boolean>(false);
+  const fetchingMoreFeedRef = useRef<boolean>(false);
+  const feedExhaustedRef = useRef<boolean>(false);
+
+  // Auto-prefetch next batch of swipe cards when <= 5 cards remain (infinite Tinder-like feed)
+  useEffect(() => {
+    feedExhaustedRef.current = false;
+  }, [filters]);
+
+  useEffect(() => {
+    if (!me || loading || feed.length === 0 || feed.length > 5) return;
+    if (fetchingMoreFeedRef.current || feedExhaustedRef.current) return;
+    fetchingMoreFeedRef.current = true;
+    api
+      .getFeed(filters)
+      .then((res) => {
+        setFeed((prev) => {
+          const seen = new Set(prev.map((a) => a.id));
+          const fresh = res.applications.filter((a) => !seen.has(a.id));
+          if (fresh.length === 0) {
+            feedExhaustedRef.current = true;
+            return prev;
+          }
+          return [...prev, ...fresh];
+        });
+      })
+      .catch(() => {})
+      .finally(() => {
+        fetchingMoreFeedRef.current = false;
+      });
+  }, [feed.length, filters, loading, me]);
 
   const triggerSpecialAchievement = useCallback(
     (id: 'indecisive' | 'witching_hour' | 'disco' | 'matrix', emoji: string) => {

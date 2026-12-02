@@ -492,6 +492,8 @@ export function createApiRoutes(): Hono<Env> {
     const q = (c.req.query('q') ?? '').trim().toLowerCase();
     const category = c.req.query('category') ?? '';
     const tag = c.req.query('tag') ?? '';
+    const offset = Math.max(0, Number(c.req.query('offset') ?? '0') || 0);
+    const limit = Math.min(60, Math.max(10, Number(c.req.query('limit') ?? '30') || 30));
 
     const rows = db
       .prepare(
@@ -501,8 +503,7 @@ export function createApiRoutes(): Hono<Env> {
            AND a.category != 'resume'
            AND u.is_banned = 0
            AND a.user_id NOT IN (SELECT blocked_user_id FROM user_blocks WHERE user_id = ?)
-         ORDER BY a.id DESC
-         LIMIT 80`
+         ORDER BY a.id DESC`
       )
       .all(user.id) as Record<string, unknown>[];
 
@@ -534,7 +535,9 @@ export function createApiRoutes(): Hono<Env> {
       });
     }
 
-    return c.json({ applications: apps, total: apps.length });
+    const total = apps.length;
+    const page = apps.slice(offset, offset + limit);
+    return c.json({ applications: page, total, has_more: offset + page.length < total });
   });
 
   // --- My Applications ---
@@ -563,8 +566,7 @@ export function createApiRoutes(): Hono<Env> {
            AND a.user_id NOT IN (SELECT blocked_user_id FROM user_blocks WHERE user_id = ?)
          ORDER BY
            CASE WHEN a.promoted_until != '' AND a.promoted_until > datetime('now') THEN 1 ELSE 0 END DESC,
-           RANDOM()
-         LIMIT 100`
+           RANDOM()`
       )
       .all(user.id, user.id) as Record<string, unknown>[];
 
