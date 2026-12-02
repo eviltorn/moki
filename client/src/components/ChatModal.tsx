@@ -557,7 +557,7 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
                           className={`w-full text-left mb-1.5 px-2 py-1 rounded-xl border-l-2 text-[11px] leading-tight cursor-pointer transition ${
                             mine
                               ? 'bg-black/20 border-white/75 text-white/90 hover:bg-black/25'
-                              : 'bg-[#EDE6F7]/70 border-[#6C53A8] text-[#4A415D] hover:bg-[#EDE6F7]'
+                              : 'bg-[#EDE6F7] border-[#6C53A8] text-[#4A415D] hover:brightness-95'
                           }`}
                         >
                           <div className={`font-extrabold truncate ${mine ? 'text-white' : 'text-[#5B4196]'}`}>
