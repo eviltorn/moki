@@ -316,9 +316,35 @@ export function App() {
       }
       api.getMe().then((m) => setMe(m)).catch(() => {});
     };
+    const onTestSuperMatch = () => {
+      if (!me) return;
+      hapticSuccess();
+      setSuperMatchData({
+        peer: {
+          display_name: 'Тестовий Митець',
+          avatar_url: me.user.avatar_url || '/artlink_logo.svg',
+        },
+        response: {
+          id: 0,
+          application_id: 0,
+          from_user_id: me.user.id,
+          to_user_id: me.user.id,
+          kind: 'like',
+          message: '',
+          status: 'accepted',
+          from_shared_tg: false,
+          to_shared_tg: false,
+          created_at: new Date().toISOString(),
+        },
+      });
+    };
     window.addEventListener('moki:achievement-unlocked', onUnlocked);
-    return () => window.removeEventListener('moki:achievement-unlocked', onUnlocked);
-  }, []);
+    window.addEventListener('moki:test-super-match', onTestSuperMatch);
+    return () => {
+      window.removeEventListener('moki:achievement-unlocked', onUnlocked);
+      window.removeEventListener('moki:test-super-match', onTestSuperMatch);
+    };
+  }, [me]);
 
   // Witching Hour achievement (03:33 local time)
   useEffect(() => {
@@ -1128,8 +1154,10 @@ export function App() {
               matchResponse={superMatchData.response}
               onOpenChat={(resp) => {
                 setSuperMatchData(null);
-                setTopModal('chat');
-                setActiveChat(resp);
+                if (resp.id > 0) {
+                  setTopModal('chat');
+                  setActiveChat(resp);
+                }
               }}
               onClose={() => setSuperMatchData(null)}
             />
