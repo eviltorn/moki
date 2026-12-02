@@ -1,6 +1,6 @@
 ﻿import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Coffee, ExternalLink, ImagePlus, MessageSquareHeart, Moon, Share2, Sparkles, Sun, X } from 'lucide-react';
+import { Coffee, ExternalLink, ImagePlus, MessageSquareHeart, Moon, Share2, Snowflake, Sparkles, Sun, X } from 'lucide-react';
 import { api } from '../api';
 import { PATCH_NOTES, SUPPORT_JAR_URL } from '../constants';
 import { openExternalLink } from '../telegram';
@@ -9,7 +9,9 @@ import type { User } from '../types';
 interface Props {
   user: User;
   theme: 'light' | 'dark';
+  snowEnabled: boolean;
   onChangeTheme: (next: 'light' | 'dark') => void;
+  onToggleSnow: (next: boolean) => void;
   onUpdateUser: (data: Partial<User>) => Promise<void>;
   onShareInvite: () => void;
   onOpenFeedback: () => void;
@@ -28,7 +30,9 @@ const COVER_PRESETS = [
 export function SettingsModal({
   user,
   theme,
+  snowEnabled,
   onChangeTheme,
+  onToggleSnow,
   onUpdateUser,
   onShareInvite,
   onOpenFeedback,
@@ -123,6 +127,33 @@ export function SettingsModal({
               <Moon className="w-4 h-4" /> Темна (Студія)
             </button>
           </div>
+
+          <button
+            type="button"
+            onClick={() => onToggleSnow(!snowEnabled)}
+            className="mt-2.5 w-full p-3 rounded-2xl border border-[#E4DAD0] bg-white flex items-center justify-between gap-3 cursor-pointer"
+          >
+            <div className="flex items-center gap-2.5 text-left">
+              <div className="w-8 h-8 rounded-xl bg-[#EDE6F7] text-[#6C53A8] flex items-center justify-center shrink-0">
+                <Snowflake className="w-4 h-4" />
+              </div>
+              <div>
+                <div className="text-xs font-extrabold text-[#2B243A]">Снігопад</div>
+                <div className="text-[11px] text-[#6F6680]">Зимові сніжинки на фоні</div>
+              </div>
+            </div>
+            <div
+              className={`w-11 h-6 rounded-full p-0.5 transition-colors shrink-0 ${
+                snowEnabled ? 'bg-[#6C53A8]' : 'bg-[#D6CFC7]'
+              }`}
+            >
+              <div
+                className={`w-5 h-5 rounded-full bg-white shadow transition-transform ${
+                  snowEnabled ? 'translate-x-5' : 'translate-x-0'
+                }`}
+              />
+            </div>
+          </button>
         </div>
 
         {/* Profile Cover & Avatar */}

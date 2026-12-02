@@ -21,6 +21,7 @@ import { ChatModal } from './components/ChatModal';
 import { GroupChatModal } from './components/GroupChatModal';
 import { QuickAppWizardModal } from './components/QuickAppWizardModal';
 import { GhostPonyOverlay } from './components/GhostPonyOverlay';
+import { SnowOverlay } from './components/SnowOverlay';
 import { invalidateResumesCache } from './components/ResumePanel';
 
 type Tab = 'feed' | 'search' | 'create' | 'responses' | 'profile';
@@ -77,6 +78,9 @@ export function App() {
   const [swipeCount, setSwipeCount] = useState(0);
   const [theme, setTheme] = useState<'light' | 'dark'>(() =>
     localStorage.getItem('artlink_theme') === 'dark' ? 'dark' : 'light'
+  );
+  const [snowEnabled, setSnowEnabled] = useState<boolean>(
+    () => localStorage.getItem('moki_snow_enabled') !== '0'
   );
   const [toast, setToast] = useState<string | null>(null);
   const [blockedError, setBlockedError] = useState<string | null>(null);
@@ -880,7 +884,13 @@ export function App() {
                   key="settings-modal"
                   user={me.user}
                   theme={theme}
+                  snowEnabled={snowEnabled}
                   onChangeTheme={handleChangeTheme}
+                  onToggleSnow={(next) => {
+                    haptic('light');
+                    setSnowEnabled(next);
+                    localStorage.setItem('moki_snow_enabled', next ? '1' : '0');
+                  }}
                   onUpdateUser={async (data) => {
                     resetActionCancel();
                     await handleUpdateProfile(data);
@@ -1022,6 +1032,9 @@ export function App() {
             </AnimatePresence>
           </>
         )}
+
+        {/* Winter Snowfall Overlay */}
+        {snowEnabled && <SnowOverlay theme={theme} />}
 
         {/* Ghost Pony Easter Egg (never appears in Admin Panel) */}
         {me && (
