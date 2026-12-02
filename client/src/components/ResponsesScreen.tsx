@@ -11,6 +11,7 @@ interface Props {
   onGoProfile: () => void;
   onGoCreateApp: () => void;
   onDecision: (id: number, status: 'accepted' | 'rejected') => void;
+  onWithdraw: (id: number) => void;
   onOpenUserProfile: (userId: number) => void;
   onOpenChat: (resp: AppResponse) => void;
   onOpenGroup: (group: GroupChat) => void;
@@ -43,6 +44,7 @@ export function ResponsesScreen({
   onGoProfile,
   onGoCreateApp,
   onDecision,
+  onWithdraw,
   onOpenUserProfile,
   onOpenChat,
   onOpenGroup,
@@ -517,6 +519,17 @@ export function ResponsesScreen({
                     >
                       <UserIcon className="w-3.5 h-3.5" />
                       Профіль
+                    </button>
+                  )}
+
+                  {tab === 'outgoing' && resp.status !== 'accepted' && (
+                    <button
+                      type="button"
+                      onClick={() => onWithdraw(resp.id)}
+                      className="px-3.5 py-2 rounded-xl bg-rose-500/12 hover:bg-rose-500/20 text-rose-500 font-bold text-xs flex items-center justify-center gap-1 cursor-pointer transition"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                      Відкликати
                     </button>
                   )}
 

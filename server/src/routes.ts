@@ -1056,6 +1056,23 @@ export function createApiRoutes(): Hono<Env> {
     }
   });
 
+  api.delete('/responses/:id', (c) => {
+    const user = c.get('user');
+    const id = Number(c.req.param('id'));
+    const existing = db
+      .prepare('SELECT id, from_user_id, status FROM responses WHERE id = ?')
+      .get(id) as { id: number; from_user_id: number; status: string } | undefined;
+    if (!existing) return c.json({ error: 'Відгук не знайдено' }, 404);
+    if (Number(existing.from_user_id) !== user.id) {
+      return c.json({ error: 'Можна відкликати лише власний відгук' }, 403);
+    }
+    if (existing.status === 'accepted') {
+      return c.json({ error: 'Прийнятий чат не можна відкликати як заявку' }, 400);
+    }
+    db.prepare('DELETE FROM responses WHERE id = ? AND from_user_id = ?').run(id, user.id);
+    return c.json({ ok: true });
+  });
+
   api.patch('/responses/:id', async (c) => {
     const user = c.get('user');
     const id = Number(c.req.param('id'));

@@ -151,6 +151,10 @@ export const api = {
       method: 'PATCH',
       body: JSON.stringify({ status }),
     }),
+  withdrawResponse: (id: number) =>
+    request<{ ok: boolean }>(`/responses/${id}`, {
+      method: 'DELETE',
+    }),
 
   // Minor In-App Chat
   getChatMessages: (responseId: number) =>

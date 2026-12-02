@@ -763,6 +763,19 @@ export function App() {
                     setTab('create');
                   }}
                   onDecision={handleDecision}
+                  onWithdraw={async (id) => {
+                    try {
+                      await api.withdrawResponse(id);
+                      setResponses((prev) => ({
+                        ...prev,
+                        outgoing: prev.outgoing.filter((r) => r.id !== id),
+                      }));
+                      haptic('light');
+                      showToast('Відгук відкликано');
+                    } catch (err) {
+                      showToast(err instanceof Error ? err.message : 'Не вдалося відкликати');
+                    }
+                  }}
                   onOpenUserProfile={handleOpenUserProfile}
                   onOpenChat={(resp) => {
                     setTopModal('chat');
