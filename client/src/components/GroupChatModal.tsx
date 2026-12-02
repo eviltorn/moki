@@ -44,13 +44,14 @@ export function GroupChatModal({
   const [typingUsers, setTypingUsers] = useState<{ id: number; name: string }[]>([]);
   const [messages, setMessages] = useState<GroupChatMessage[]>([]);
   const [text, setText] = useState('');
-  const [attachedImage, setAttachedImage] = useState('');
+  const [attachedImages, setAttachedImages] = useState<string[]>([]);
   const [uploadingImg, setUploadingImg] = useState(false);
   const [showStickers, setShowStickers] = useState(false);
   const [editingMsg, setEditingMsg] = useState<GroupChatMessage | null>(null);
   const [replyTo, setReplyTo] = useState<GroupChatMessage | null>(null);
+  const [highlightedMsgId, setHighlightedMsgId] = useState<number | null>(null);
   const [selectedMember, setSelectedMember] = useState<GroupChatMember | null>(null);
-  const [lightboxImg, setLightboxImg] = useState<string | null>(null);
+  const [lightboxState, setLightboxState] = useState<{ images: string[]; index: number } | null>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const [activeActionMsgId, setActiveActionMsgId] = useState<number | null>(null);
@@ -163,7 +164,7 @@ export function GroupChatModal({
     };
   }, []);
 
-  // Auto-grow textarea height (up to 4 lines)
+  // Auto-grow textarea height (up to 4 lines, including edit mode)
   useEffect(() => {
     const el = textareaRef.current;
     if (!el) return;
@@ -171,16 +172,36 @@ export function GroupChatModal({
     if (!text) {
       el.style.height = '40px';
     } else {
-      el.style.height = `${Math.min(el.scrollHeight, 104)}px`;
+      el.style.height = `${Math.min(el.scrollHeight, 108)}px`;
     }
-  }, [text]);
+  }, [text, editingMsg]);
 
-  const uploadImageFile = async (file: File) => {
+  const jumpToMessage = (msgId: number) => {
+    const targetEl = document.getElementById(`group-msg-${msgId}`);
+    if (!targetEl) return;
+    targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setHighlightedMsgId(msgId);
+    window.setTimeout(() => {
+      setHighlightedMsgId((cur) => (cur === msgId ? null : cur));
+    }, 1500);
+  };
+
+  const uploadImageFiles = async (files: File[]) => {
+    const remaining = Math.max(0, 4 - attachedImages.length);
+    if (remaining === 0) {
+      setError('Можна прикріпити максимум 4 зображення за раз');
+      return;
+    }
+    const batch = files.slice(0, remaining);
     setUploadingImg(true);
     setError('');
     try {
-      const res = await api.uploadImage(file);
-      setAttachedImage(res.url);
+      const uploaded: string[] = [];
+      for (const file of batch) {
+        const res = await api.uploadImage(file);
+        uploaded.push(res.url);
+      }
+      setAttachedImages((prev) => [...prev, ...uploaded].slice(0, 4));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не вдалося завантажити фото');
     } finally {
@@ -189,9 +210,9 @@ export function GroupChatModal({
   };
 
   const handleUploadImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    await uploadImageFile(file);
+    const files = Array.from(e.target.files ?? []);
+    if (files.length === 0) return;
+    await uploadImageFiles(files);
     e.target.value = '';
   };
 
@@ -199,15 +220,16 @@ export function GroupChatModal({
     if (editingMsg || uploadingImg) return;
     const items = e.clipboardData?.items;
     if (!items) return;
+    const files: File[] = [];
     for (const item of Array.from(items)) {
       if (item.type.startsWith('image/')) {
         const file = item.getAsFile();
-        if (file) {
-          e.preventDefault();
-          uploadImageFile(file);
-          return;
-        }
+        if (file) files.push(file);
       }
+    }
+    if (files.length > 0) {
+      e.preventDefault();
+      uploadImageFiles(files);
     }
   };
 
@@ -256,24 +278,29 @@ export function GroupChatModal({
       return;
     }
 
-    if (!clean && !attachedImage) return;
-    const imgToSend = attachedImage;
+    if (!clean && attachedImages.length === 0) return;
+    const imgsToSend = attachedImages;
     const replySnapshot = replyTo;
     sendingRef.current = true;
     setSending(true);
     setText('');
-    setAttachedImage('');
+    setAttachedImages([]);
     setReplyTo(null);
     setIAmTyping(false);
     setError('');
     try {
-      const res = await api.sendGroupMessage(initialGroup.id, clean, imgToSend || undefined, replySnapshot?.id ?? null);
+      const res = await api.sendGroupMessage(
+        initialGroup.id,
+        clean,
+        imgsToSend.length > 0 ? imgsToSend : undefined,
+        replySnapshot?.id ?? null
+      );
       setMessages((prev) => (prev.some((m) => m.id === res.message.id) ? prev : [...prev, res.message]));
       haptic('light');
       scrollToBottom(true);
     } catch (err) {
       setText(clean);
-      setAttachedImage(imgToSend);
+      setAttachedImages(imgsToSend);
       setReplyTo(replySnapshot);
       setError(err instanceof Error ? err.message : 'Не вдалося надіслати');
     } finally {
@@ -542,7 +569,9 @@ export function GroupChatModal({
 
         {messages.map((m) => {
           const isMe = m.sender_id === currentUserId;
-          const isSticker = Boolean(m.image_url?.startsWith('/stickers/'));
+          const imgs = m.image_urls && m.image_urls.length > 0 ? m.image_urls : m.image_url ? [m.image_url] : [];
+          const isSticker = imgs.length === 1 && imgs[0].startsWith('/stickers/') && !m.text && !m.reply_to;
+          const isHighlighted = highlightedMsgId === m.id;
           const reactions = m.reactions ?? {};
           const groupedReactions = Object.values(reactions).reduce<Record<string, number>>((acc, em) => {
             acc[em] = (acc[em] ?? 0) + 1;
@@ -552,7 +581,13 @@ export function GroupChatModal({
           const showMenu = activeActionMsgId === m.id;
 
           return (
-            <div key={m.id} className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}>
+            <div
+              key={m.id}
+              id={`group-msg-${m.id}`}
+              className={`flex flex-col ${isMe ? 'items-end' : 'items-start'} rounded-2xl transition-all duration-300 ${
+                isHighlighted ? 'ring-2 ring-[#F3B76B] bg-[#F3B76B]/15 p-1 -m-1' : ''
+              }`}
+            >
               {!isMe && (
                 <button
                   type="button"
@@ -661,11 +696,16 @@ export function GroupChatModal({
                   }
                 >
                   {m.reply_to && (
-                    <div
-                      className={`mb-1.5 px-2.5 py-1.5 rounded-xl border-l-3 text-[11px] leading-tight ${
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        jumpToMessage(m.reply_to!.id);
+                      }}
+                      className={`w-full text-left mb-1.5 px-2.5 py-1.5 rounded-xl border-l-3 text-[11px] leading-tight cursor-pointer transition ${
                         isMe
-                          ? 'bg-white/15 border-white/70 text-white/95'
-                          : 'bg-[#F3ECFC] border-[#6C53A8] text-[#4A415D]'
+                          ? 'bg-white/15 border-white/70 text-white/95 hover:bg-white/20'
+                          : 'bg-[#F3ECFC] border-[#6C53A8] text-[#4A415D] hover:brightness-95'
                       }`}
                     >
                       <div className="flex items-center gap-1.5 font-extrabold mb-0.5">
@@ -677,27 +717,43 @@ export function GroupChatModal({
                         <span className="truncate">Відповідь для {m.reply_to.sender_name}</span>
                       </div>
                       <div className="truncate opacity-80">{m.reply_to.text}</div>
-                    </div>
+                    </button>
                   )}
-                  {m.image_url &&
-                    (isSticker ? (
+                  {imgs.length === 1 &&
+                    (imgs[0].startsWith('/stickers/') ? (
                       <img
-                        src={m.image_url}
+                        src={imgs[0]}
                         alt="Стікер"
                         className="w-28 h-28 object-contain"
                         style={{ filter: 'drop-shadow(0 4px 8px rgba(43, 36, 58, 0.28))' }}
                       />
                     ) : (
                       <img
-                        src={m.image_url}
+                        src={imgs[0]}
                         alt="Вкладення"
                         onClick={(e) => {
                           e.stopPropagation();
-                          setLightboxImg(m.image_url || null);
+                          setLightboxState({ images: imgs, index: 0 });
                         }}
                         className="max-w-[220px] max-h-[240px] rounded-xl object-cover mb-1.5 cursor-zoom-in"
                       />
                     ))}
+                  {imgs.length > 1 && (
+                    <div className="grid grid-cols-2 gap-1 mb-1.5 max-w-[230px]">
+                      {imgs.map((url, idx) => (
+                        <img
+                          key={`${url}-${idx}`}
+                          src={url}
+                          alt={`Вкладення ${idx + 1}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setLightboxState({ images: imgs, index: idx });
+                          }}
+                          className="w-full aspect-square rounded-lg object-cover cursor-zoom-in"
+                        />
+                      ))}
+                    </div>
+                  )}
                   {m.text && <span>{m.text}</span>}
                   {m.edited_at && (
                     <span className={`ml-1.5 text-[10px] opacity-70 ${isMe ? 'text-white/80' : 'text-[#8C829E]'}`}>
@@ -834,18 +890,22 @@ export function GroupChatModal({
         </div>
       )}
 
-      {/* Attached image preview */}
-      {attachedImage && (
-        <div className="px-4 py-2 bg-white border-t border-[#EAE1D7] flex items-center gap-2 shrink-0">
-          <img src={attachedImage} alt="Прев'ю" className="w-12 h-12 rounded-xl object-cover border border-[#E4DAD0]" />
-          <span className="text-xs font-bold text-[#6F6680] flex-1 truncate">Зображення прикріплено</span>
-          <button
-            type="button"
-            onClick={() => setAttachedImage('')}
-            className="p-1.5 rounded-full bg-rose-50 text-rose-500 cursor-pointer"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
+      {/* Attached images preview */}
+      {attachedImages.length > 0 && (
+        <div className="px-4 py-2 bg-white border-t border-[#EAE1D7] flex items-center gap-2 overflow-x-auto no-scrollbar shrink-0">
+          {attachedImages.map((url, idx) => (
+            <div key={`${url}-${idx}`} className="relative w-12 h-12 rounded-xl overflow-hidden border border-[#E4DAD0] shrink-0">
+              <img src={url} alt="Прев'ю" className="w-full h-full object-cover" />
+              <button
+                type="button"
+                onClick={() => setAttachedImages((prev) => prev.filter((_, i) => i !== idx))}
+                className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-black/70 text-white flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-2.5 h-2.5" />
+              </button>
+            </div>
+          ))}
+          <span className="text-[11px] font-bold text-[#6F6680] shrink-0">{attachedImages.length}/4 фото</span>
         </div>
       )}
 
@@ -864,14 +924,17 @@ export function GroupChatModal({
 
         {!editingMsg && (
           <label
-            className="w-10 h-10 rounded-full bg-[#EFE8F6] text-[#5B4196] flex items-center justify-center shrink-0 cursor-pointer"
-            title="Прикріпити зображення"
+            className={`w-10 h-10 rounded-full bg-[#EFE8F6] text-[#5B4196] flex items-center justify-center shrink-0 cursor-pointer ${
+              uploadingImg || attachedImages.length >= 4 ? 'opacity-50 pointer-events-none' : ''
+            }`}
+            title="Прикріпити зображення (до 4 фото)"
           >
             <ImagePlus className="w-5 h-5" />
             <input
               type="file"
               accept="image/*"
-              disabled={uploadingImg}
+              multiple
+              disabled={uploadingImg || attachedImages.length >= 4}
               onChange={handleUploadImage}
               className="hidden"
             />
@@ -910,15 +973,19 @@ export function GroupChatModal({
 
         <button
           type="submit"
-          disabled={sending || uploadingImg || (!text.trim() && !attachedImage)}
+          disabled={sending || uploadingImg || (!text.trim() && attachedImages.length === 0)}
           className="w-10 h-10 rounded-full bg-[#6C53A8] hover:bg-[#5D4696] disabled:opacity-45 text-white flex items-center justify-center shrink-0 cursor-pointer transition active:scale-95"
         >
           <Send className="w-4 h-4" />
         </button>
       </form>
 
-      {lightboxImg && (
-        <ZoomableLightbox artworks={[lightboxImg]} initialIndex={0} onClose={() => setLightboxImg(null)} />
+      {lightboxState && (
+        <ZoomableLightbox
+          artworks={lightboxState.images}
+          initialIndex={lightboxState.index}
+          onClose={() => setLightboxState(null)}
+        />
       )}
     </motion.div>
   );

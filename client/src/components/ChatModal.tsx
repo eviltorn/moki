@@ -31,12 +31,13 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
   const [resp, setResp] = useState<AppResponse>(initialResponse);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [text, setText] = useState('');
-  const [attachedImage, setAttachedImage] = useState('');
+  const [attachedImages, setAttachedImages] = useState<string[]>([]);
   const [uploadingImg, setUploadingImg] = useState(false);
   const [showStickers, setShowStickers] = useState(false);
   const [editingMsg, setEditingMsg] = useState<ChatMessage | null>(null);
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
-  const [lightboxImg, setLightboxImg] = useState<string | null>(null);
+  const [highlightedMsgId, setHighlightedMsgId] = useState<number | null>(null);
+  const [lightboxState, setLightboxState] = useState<{ images: string[]; index: number } | null>(null);
   const [sending, setSending] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [error, setError] = useState('');
@@ -140,10 +141,21 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
   }, [resp.id]);
 
   useEffect(() => {
-    if (!text && textareaRef.current) {
-      textareaRef.current.style.height = 'auto';
-    }
-  }, [text]);
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 108)}px`;
+  }, [text, editingMsg]);
+
+  const jumpToMessage = (msgId: number) => {
+    const targetEl = document.getElementById(`dm-msg-${msgId}`);
+    if (!targetEl) return;
+    targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setHighlightedMsgId(msgId);
+    window.setTimeout(() => {
+      setHighlightedMsgId((cur) => (cur === msgId ? null : cur));
+    }, 1500);
+  };
 
   // Android virtual keyboard lift (disabled on iOS because Telegram iOS WebView already resizes viewport cleanly)
   useEffect(() => {
@@ -168,12 +180,22 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
     };
   }, []);
 
-  const uploadImageFile = async (file: File) => {
+  const uploadImageFiles = async (files: File[]) => {
+    const remaining = Math.max(0, 4 - attachedImages.length);
+    if (remaining === 0) {
+      setError('Можна прикріпити максимум 4 зображення за раз');
+      return;
+    }
+    const batch = files.slice(0, remaining);
     setUploadingImg(true);
     setError('');
     try {
-      const res = await api.uploadImage(file);
-      setAttachedImage(res.url);
+      const uploaded: string[] = [];
+      for (const file of batch) {
+        const res = await api.uploadImage(file);
+        uploaded.push(res.url);
+      }
+      setAttachedImages((prev) => [...prev, ...uploaded].slice(0, 4));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не вдалося завантажити фото');
     } finally {
@@ -182,9 +204,9 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
   };
 
   const handleUploadImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    await uploadImageFile(file);
+    const files = Array.from(e.target.files ?? []);
+    if (files.length === 0) return;
+    await uploadImageFiles(files);
     e.target.value = '';
   };
 
@@ -192,15 +214,16 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
     if (editingMsg || uploadingImg) return;
     const items = e.clipboardData?.items;
     if (!items) return;
+    const files: File[] = [];
     for (const item of Array.from(items)) {
       if (item.type.startsWith('image/')) {
         const file = item.getAsFile();
-        if (file) {
-          e.preventDefault();
-          uploadImageFile(file);
-          return;
-        }
+        if (file) files.push(file);
       }
+    }
+    if (files.length > 0) {
+      e.preventDefault();
+      uploadImageFiles(files);
     }
   };
 
@@ -249,23 +272,28 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
       return;
     }
 
-    if (!clean && !attachedImage) return;
-    const imgToSend = attachedImage;
+    if (!clean && attachedImages.length === 0) return;
+    const imgsToSend = attachedImages;
     const replyToSend = replyTo;
     sendingRef.current = true;
     setSending(true);
     setText('');
-    setAttachedImage('');
+    setAttachedImages([]);
     setReplyTo(null);
     setError('');
     try {
-      const res = await api.sendChatMessage(resp.id, clean, imgToSend || undefined, replyToSend?.id);
+      const res = await api.sendChatMessage(
+        resp.id,
+        clean,
+        imgsToSend.length > 0 ? imgsToSend : undefined,
+        replyToSend?.id
+      );
       setMessages((prev) => (prev.some((m) => m.id === res.message.id) ? prev : [...prev, res.message]));
       haptic('light');
       scrollToBottom(true);
     } catch (err) {
       setText(clean);
-      setAttachedImage(imgToSend);
+      setAttachedImages(imgsToSend);
       setReplyTo(replyToSend);
       setError(err instanceof Error ? err.message : 'Не вдалося надіслати');
     } finally {
@@ -460,8 +488,18 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
             }
             const showPicker = activeReactionMsgId === m.id;
 
+            const imgs = m.image_urls && m.image_urls.length > 0 ? m.image_urls : m.image_url ? [m.image_url] : [];
+            const isStickerOnly = imgs.length === 1 && imgs[0].startsWith('/stickers/') && !m.text && !m.reply_to;
+            const isHighlighted = highlightedMsgId === m.id;
+
             return (
-              <div key={m.id} id={`dm-msg-${m.id}`} className={`relative flex flex-col ${mine ? 'items-end' : 'items-start'}`}>
+              <div
+                key={m.id}
+                id={`dm-msg-${m.id}`}
+                className={`relative flex flex-col ${mine ? 'items-end' : 'items-start'} rounded-2xl transition-all duration-300 ${
+                  isHighlighted ? 'ring-2 ring-[#F3B76B] bg-[#F3B76B]/15 p-1 -m-1' : ''
+                }`}
+              >
                 {/* Floating Emoji Reaction Picker ABOVE the bubble (never shifts layout!) */}
                 {showPicker && (
                   <div
@@ -501,8 +539,9 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
                           setEditingMsg(m);
                           setReplyTo(null);
                           setText(m.text);
-                          setAttachedImage('');
+                          setAttachedImages([]);
                           setActiveReactionMsgId(null);
+                          window.setTimeout(() => textareaRef.current?.focus(), 40);
                         }}
                         title="Редагувати повідомлення"
                         className="pl-1 w-7 h-7 flex items-center justify-center text-[#D7BFE8] hover:text-white cursor-pointer"
@@ -526,10 +565,10 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
                   }}
                   onClick={(e) => e.stopPropagation()}
                   className={
-                    m.image_url?.startsWith('/stickers/') && !m.text
+                    isStickerOnly
                       ? 'select-none cursor-pointer transition active:scale-95'
                       : `max-w-[82%] select-none text-left rounded-2xl text-sm leading-snug break-words cursor-pointer transition active:scale-[0.98] overflow-hidden ${
-                          m.image_url ? 'p-1.5' : 'px-3.5 py-2'
+                          imgs.length > 0 ? 'p-1.5' : 'px-3.5 py-2'
                         } ${
                           mine
                             ? 'bg-[#6C53A8] text-white rounded-br-md'
@@ -537,9 +576,9 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
                         }`
                   }
                 >
-                  {m.image_url?.startsWith('/stickers/') && !m.text ? (
+                  {isStickerOnly ? (
                     <img
-                      src={m.image_url}
+                      src={imgs[0]}
                       alt="MOKI Sticker"
                       draggable={false}
                       className="w-28 h-28 object-contain drop-shadow-[0_4px_8px_rgba(0,0,0,0.22)]"
@@ -551,8 +590,7 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
-                            const targetEl = document.getElementById(`dm-msg-${m.reply_to!.id}`);
-                            targetEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                            jumpToMessage(m.reply_to!.id);
                           }}
                           className={`w-full text-left mb-1.5 px-2 py-1 rounded-xl border-l-2 text-[11px] leading-tight cursor-pointer transition ${
                             mine
@@ -572,19 +610,41 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
                           </div>
                         </button>
                       )}
-                      {m.image_url && (
+                      {imgs.length === 1 && (
                         <img
-                          src={m.image_url}
+                          src={imgs[0]}
                           alt="Chat attachment"
                           onClick={(e) => {
                             e.stopPropagation();
-                            setLightboxImg(m.image_url!);
+                            if (!imgs[0].startsWith('/stickers/')) {
+                              setLightboxState({ images: imgs, index: 0 });
+                            }
                           }}
-                          className="rounded-xl max-h-60 w-full object-cover cursor-zoom-in"
+                          className={
+                            imgs[0].startsWith('/stickers/')
+                              ? 'w-24 h-24 object-contain mx-auto my-1'
+                              : 'rounded-xl max-h-60 w-full object-cover cursor-zoom-in'
+                          }
                         />
                       )}
+                      {imgs.length > 1 && (
+                        <div className="grid grid-cols-2 gap-1">
+                          {imgs.map((url, idx) => (
+                            <img
+                              key={`${url}-${idx}`}
+                              src={url}
+                              alt={`Attachment ${idx + 1}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setLightboxState({ images: imgs, index: idx });
+                              }}
+                              className="rounded-lg w-full aspect-square object-cover cursor-zoom-in"
+                            />
+                          ))}
+                        </div>
+                      )}
                       {m.text && (
-                        <div className={`whitespace-pre-wrap ${m.image_url ? 'px-2 pt-1.5 pb-0.5' : ''}`}>
+                        <div className={`whitespace-pre-wrap ${imgs.length > 0 ? 'px-2 pt-1.5 pb-0.5' : ''}`}>
                           {m.text}
                         </div>
                       )}
@@ -592,7 +652,7 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
                         <div
                           className={`text-[9px] mt-0.5 text-right ${
                             mine ? 'text-white/65' : 'text-[#8C829E]'
-                          } ${m.image_url ? 'px-2' : ''}`}
+                          } ${imgs.length > 0 ? 'px-2' : ''}`}
                         >
                           (ред.)
                         </div>
@@ -692,19 +752,23 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
         </div>
       )}
 
-      {attachedImage && !editingMsg && (
-        <div className="px-3 py-2 bg-[#FBF7F2] border-t border-[#EAE1D7] flex items-center gap-2 shrink-0">
-          <div className="relative w-14 h-14 rounded-xl overflow-hidden border border-[#E4DAD0]">
-            <img src={attachedImage} alt="" className="w-full h-full object-cover" />
-            <button
-              type="button"
-              onClick={() => setAttachedImage('')}
-              className="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-black/70 text-white flex items-center justify-center cursor-pointer"
-            >
-              <X className="w-3 h-3" />
-            </button>
-          </div>
-          <span className="text-xs font-bold text-[#6F6680]">Зображення прикріплено (можна додати підпис)</span>
+      {attachedImages.length > 0 && !editingMsg && (
+        <div className="px-3 py-2 bg-[#FBF7F2] border-t border-[#EAE1D7] flex items-center gap-2 overflow-x-auto no-scrollbar shrink-0">
+          {attachedImages.map((url, idx) => (
+            <div key={`${url}-${idx}`} className="relative w-14 h-14 rounded-xl overflow-hidden border border-[#E4DAD0] shrink-0">
+              <img src={url} alt="" className="w-full h-full object-cover" />
+              <button
+                type="button"
+                onClick={() => setAttachedImages((prev) => prev.filter((_, i) => i !== idx))}
+                className="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-black/70 text-white flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </div>
+          ))}
+          <span className="text-[11px] font-bold text-[#6F6680] shrink-0">
+            {attachedImages.length}/4 фото
+          </span>
         </div>
       )}
 
@@ -762,13 +826,13 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
               <Smile className="w-5 h-5" />
             </button>
             <label
-              title="Надіслати картинку / арт"
+              title="Надіслати картинку / арт (до 4 фото)"
               className={`w-10 h-10 rounded-2xl bg-[#EFE8F6] hover:bg-[#E4D8F4] text-[#5B4196] flex items-center justify-center shrink-0 cursor-pointer transition ${
-                uploadingImg ? 'opacity-50 pointer-events-none' : ''
+                uploadingImg || attachedImages.length >= 4 ? 'opacity-50 pointer-events-none' : ''
               }`}
             >
               <ImagePlus className="w-5 h-5" />
-              <input type="file" accept="image/*" onChange={handleUploadImage} className="sr-only" />
+              <input type="file" accept="image/*" multiple onChange={handleUploadImage} className="sr-only" />
             </label>
           </>
         )}
@@ -795,21 +859,25 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
             }
           }}
           onFocus={() => scrollToBottom(true)}
-          placeholder={editingMsg ? 'Змінити текст...' : attachedImage ? 'Додати підпис...' : 'Написати повідомлення...'}
+          placeholder={editingMsg ? 'Змінити текст...' : attachedImages.length > 0 ? 'Додати підпис...' : 'Написати повідомлення...'}
           maxLength={600}
-          className="flex-1 px-3.5 py-2.5 rounded-2xl bg-[#FBF7F2] border border-[#E4DAD0] text-sm leading-snug resize-none overflow-y-auto max-h-24 focus:outline-none focus:border-[#6C53A8]"
+          className="flex-1 px-3.5 py-2.5 rounded-2xl bg-[#FBF7F2] border border-[#E4DAD0] text-sm leading-snug resize-none overflow-y-auto max-h-[108px] focus:outline-none focus:border-[#6C53A8]"
         />
         <button
           type="submit"
-          disabled={(!text.trim() && !attachedImage) || sending || uploadingImg}
+          disabled={(!text.trim() && attachedImages.length === 0) || sending || uploadingImg}
           className="w-11 h-11 rounded-2xl bg-[#6C53A8] hover:bg-[#5B4394] text-white flex items-center justify-center shrink-0 cursor-pointer disabled:opacity-40"
         >
           <Send className="w-4 h-4" />
         </button>
       </form>
 
-      {lightboxImg && (
-        <ZoomableLightbox artworks={[lightboxImg]} initialIndex={0} onClose={() => setLightboxImg(null)} />
+      {lightboxState && (
+        <ZoomableLightbox
+          artworks={lightboxState.images}
+          initialIndex={lightboxState.index}
+          onClose={() => setLightboxState(null)}
+        />
       )}
     </motion.div>
   );

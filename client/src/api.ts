@@ -161,10 +161,15 @@ export const api = {
     request<{ response: AppResponse; messages: ChatMessage[]; peer_typing?: boolean }>(`/chats/${responseId}/messages`),
   sendChatTyping: (responseId: number) =>
     request<{ ok: boolean }>(`/chats/${responseId}/typing`, { method: 'POST' }),
-  sendChatMessage: (responseId: number, text: string, image_url?: string, reply_to_id?: number) =>
+  sendChatMessage: (responseId: number, text: string, image_urls?: string | string[], reply_to_id?: number) =>
     request<{ message: ChatMessage }>(`/chats/${responseId}/messages`, {
       method: 'POST',
-      body: JSON.stringify({ text, image_url, reply_to_id }),
+      body: JSON.stringify({
+        text,
+        image_url: typeof image_urls === 'string' ? image_urls : undefined,
+        image_urls: Array.isArray(image_urls) ? image_urls : undefined,
+        reply_to_id,
+      }),
     }),
   editChatMessage: (responseId: number, msgId: number, text: string) =>
     request<{ message: ChatMessage }>(`/chats/${responseId}/messages/${msgId}`, {
@@ -217,10 +222,15 @@ export const api = {
     }>(`/groups/${groupId}/messages`),
   sendGroupTyping: (groupId: number) =>
     request<{ ok: boolean }>(`/groups/${groupId}/typing`, { method: 'POST' }),
-  sendGroupMessage: (groupId: number, text: string, image_url?: string, reply_to_id?: number | null) =>
+  sendGroupMessage: (groupId: number, text: string, image_urls?: string | string[], reply_to_id?: number | null) =>
     request<{ message: GroupChatMessage }>(`/groups/${groupId}/messages`, {
       method: 'POST',
-      body: JSON.stringify({ text, image_url, reply_to_id: reply_to_id ?? null }),
+      body: JSON.stringify({
+        text,
+        image_url: typeof image_urls === 'string' ? image_urls : undefined,
+        image_urls: Array.isArray(image_urls) ? image_urls : undefined,
+        reply_to_id: reply_to_id ?? null,
+      }),
     }),
   editGroupMessage: (groupId: number, msgId: number, text: string) =>
     request<{ message: GroupChatMessage }>(`/groups/${groupId}/messages/${msgId}`, {

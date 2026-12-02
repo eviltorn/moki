@@ -136,6 +136,8 @@ export interface ChatMessage {
   response_id: number;
   sender_id: number;
   text: string;
+  image_url?: string;
+  image_urls?: string[];
   reactions: Record<string, string>;
   reply_to_id?: number | null;
   reply_to?: {

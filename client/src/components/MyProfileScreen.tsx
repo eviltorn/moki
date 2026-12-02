@@ -163,7 +163,11 @@ export function MyProfileScreen({
           title="Змінити шапку в налаштуваннях"
           className="relative h-28 mt-1 cursor-pointer group"
         >
-                <div className="w-full h-full rounded-2xl overflow-hidden bg-[#2B243A] shadow-xs border border-[#EAE1D7]">
+                <div
+                  className={`relative w-full h-full rounded-2xl overflow-hidden bg-[#2B243A] shadow-xs border border-[#EAE1D7] ${
+                    activeSkin?.coverClassName ?? ''
+                  }`}
+                >
                   <img
                     src={me.user.cover_url || '/uploads/covers/cover_3.png'}
                     alt="Обкладинка профілю"
@@ -171,7 +175,7 @@ export function MyProfileScreen({
                   />
                   <div className="absolute inset-0 rounded-2xl bg-gradient-to-t from-[#2B243A]/45 via-transparent to-transparent pointer-events-none" />
                 </div>
-                {activeSkin && (
+                {activeSkin?.coverLeft && activeSkin?.coverRight && (
                   <>
                     <img
                       src={activeSkin.coverLeft}
@@ -208,7 +212,7 @@ export function MyProfileScreen({
               {/* User Summary */}
               <div className="flex items-start gap-3.5 -mt-8 px-1 relative z-10">
                 <div className="relative w-20 h-20 shrink-0">
-                  {activeSkin && activeSkin.avatarLayer === 'under' && (
+                  {activeSkin?.avatarFrame && activeSkin.avatarLayer === 'under' && (
                     <img
                       src={activeSkin.avatarFrame}
                       alt=""
@@ -225,10 +229,10 @@ export function MyProfileScreen({
                     src={me.user.avatar_url || '/artlink_logo.svg'}
                     alt={me.user.display_name}
                     className={`relative z-10 w-20 h-20 rounded-full object-cover shadow-md bg-[#2B243A] ${
-                      activeSkin ? 'border-2 border-[#2B243A]/35' : 'border-4 border-[#FBF7F2]'
+                      activeSkin?.avatarFrame ? 'border-2 border-[#2B243A]/35' : 'border-4 border-[#FBF7F2]'
                     }`}
                   />
-                  {activeSkin && activeSkin.avatarLayer === 'over' && (
+                  {activeSkin?.avatarFrame && activeSkin.avatarLayer === 'over' && (
                     <img
                       src={activeSkin.avatarFrame}
                       alt=""

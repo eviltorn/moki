@@ -1,10 +1,11 @@
 export interface ProfileSkin {
   badgeId: string;
-  avatarFrame: string;
-  avatarLayer: 'under' | 'over';
-  coverLeft: string;
-  coverRight: string;
-  shadow: string;
+  avatarFrame?: string;
+  avatarLayer?: 'under' | 'over';
+  coverLeft?: string;
+  coverRight?: string;
+  coverClassName?: string;
+  shadow?: string;
 }
 
 export const PROFILE_SKINS: Record<string, ProfileSkin> = {
@@ -16,11 +17,15 @@ export const PROFILE_SKINS: Record<string, ProfileSkin> = {
     coverRight: '/skins/cover_right_virus.svg?v=2',
     shadow: 'drop-shadow(0 4px 8px rgba(0, 0, 0, 0.36))',
   },
+  matrix: {
+    badgeId: 'matrix',
+    coverClassName: 'matrix-cover-glitch',
+  },
 };
 
 export function getActiveProfileSkin(badges?: { id: string }[] | string[]): ProfileSkin | null {
   if (!badges || badges.length === 0) return null;
-  // Pick the last pinned badge that has a matching profile skin
+  // Pick the last pinned badge that has a matching profile skin (each skin badge replaces any previous one)
   for (let i = badges.length - 1; i >= 0; i -= 1) {
     const item = badges[i];
     const id = typeof item === 'string' ? item : item.id;
@@ -37,6 +42,7 @@ export function preloadProfileSkins(): void {
   if (preloadedImages.length > 0 || typeof window === 'undefined') return;
   for (const skin of Object.values(PROFILE_SKINS)) {
     for (const url of [skin.avatarFrame, skin.coverLeft, skin.coverRight]) {
+      if (!url) continue;
       const img = new Image();
       img.decoding = 'sync';
       img.src = url;

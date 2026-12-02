@@ -55,6 +55,36 @@ export function createApiRoutes(): Hono<Env> {
     return ts !== undefined && Date.now() - ts <= 10_000;
   };
 
+  function parseChatImages(raw: unknown): string[] {
+    const s = String(raw ?? '').trim();
+    if (!s) return [];
+    if (s.startsWith('[')) {
+      try {
+        const arr = JSON.parse(s);
+        if (Array.isArray(arr)) {
+          return arr.map((x) => String(x ?? '').trim()).filter(Boolean).slice(0, 4);
+        }
+      } catch {
+        // Fallback to single string
+      }
+    }
+    return [s];
+  }
+
+  function serializeChatImages(body: Record<string, unknown>): { stored: string; urls: string[] } {
+    let urls: string[] = [];
+    if (Array.isArray(body.image_urls)) {
+      urls = body.image_urls
+        .map((x) => String(x ?? '').trim().slice(0, 300))
+        .filter(Boolean)
+        .slice(0, 4);
+    } else if (typeof body.image_url === 'string' && body.image_url.trim()) {
+      urls = [body.image_url.trim().slice(0, 300)];
+    }
+    const stored = urls.length === 0 ? '' : urls.length === 1 ? urls[0] : JSON.stringify(urls);
+    return { stored, urls };
+  }
+
   // Auth middleware
   api.use('*', async (c: Context<Env>, next: Next) => {
     const botToken = process.env.BOT_TOKEN ?? '';
@@ -1213,12 +1243,14 @@ export function createApiRoutes(): Hono<Env> {
 
     const messages = msgRows.map((m) => {
       const replyToId = m.reply_to_id ? Number(m.reply_to_id) : null;
+      const imgs = parseChatImages(m.image_url);
       return {
         id: Number(m.id),
         response_id: Number(m.response_id),
         sender_id: Number(m.sender_id),
         text: String(m.text ?? ''),
-        image_url: String(m.image_url ?? ''),
+        image_url: imgs[0] ?? '',
+        image_urls: imgs,
         edited_at: String(m.edited_at ?? ''),
         reactions: JSON.parse(String(m.reactions || '{}')) as Record<string, string>,
         reply_to_id: replyToId,
@@ -1283,9 +1315,9 @@ export function createApiRoutes(): Hono<Env> {
     const responseId = Number(c.req.param('responseId'));
     const body = await c.req.json();
     const text = String(body.text ?? '').trim().slice(0, 600);
-    const imageUrl = String(body.image_url ?? '').trim().slice(0, 300);
+    const { stored: imageUrl, urls: imageUrls } = serializeChatImages(body);
     const rawReplyId = body.reply_to_id ? Number(body.reply_to_id) : null;
-    if (!text && !imageUrl) return c.json({ error: 'Повідомлення порожнє' }, 400);
+    if (!text && imageUrls.length === 0) return c.json({ error: 'Повідомлення порожнє' }, 400);
     if (!me.is_admin && text && containsLinksOrMentions(text)) {
       return c.json(
         {
@@ -1407,7 +1439,8 @@ export function createApiRoutes(): Hono<Env> {
           response_id: Number(row.response_id),
           sender_id: Number(row.sender_id),
           text: String(row.text ?? ''),
-          image_url: String(row.image_url ?? ''),
+          image_url: imageUrls[0] ?? '',
+          image_urls: imageUrls,
           edited_at: String(row.edited_at ?? ''),
           reactions: {},
           reply_to_id: validReplyId,
@@ -2034,7 +2067,8 @@ export function createApiRoutes(): Hono<Env> {
         sender_is_admin:
           Boolean(m.sender_is_admin) || String(m.sender_role) === 'owner' || String(m.sender_role) === 'moderator',
         text: String(m.text ?? ''),
-        image_url: String(m.image_url ?? ''),
+        image_url: parseChatImages(m.image_url)[0] ?? '',
+        image_urls: parseChatImages(m.image_url),
         edited_at: String(m.edited_at ?? ''),
         reactions: JSON.parse(String(m.reactions || '{}')) as Record<string, string>,
         reply_to_id: replyId,
@@ -2130,9 +2164,9 @@ export function createApiRoutes(): Hono<Env> {
     const gid = Number(c.req.param('id'));
     const body = await c.req.json();
     const text = String(body.text ?? '').trim().slice(0, 600);
-    const imageUrl = String(body.image_url ?? '').trim().slice(0, 300);
+    const { stored: imageUrl, urls: imageUrls } = serializeChatImages(body);
     const replyToId = body.reply_to_id ? Number(body.reply_to_id) : null;
-    if (!text && !imageUrl) return c.json({ error: 'Повідомлення порожнє' }, 400);
+    if (!text && imageUrls.length === 0) return c.json({ error: 'Повідомлення порожнє' }, 400);
 
     // Links & @mentions are allowed ONLY for admins / moderators in group chats
     if (!me.is_admin && text && containsLinksOrMentions(text)) {
@@ -2314,7 +2348,8 @@ export function createApiRoutes(): Hono<Env> {
           sender_avatar: me.avatar_url || '/artlink_logo.svg',
           sender_is_admin: me.is_admin,
           text: String(row.text ?? ''),
-          image_url: String(row.image_url ?? ''),
+          image_url: imageUrls[0] ?? '',
+          image_urls: imageUrls,
           edited_at: String(row.edited_at ?? ''),
           reactions: {},
           reply_to_id: replyToId,

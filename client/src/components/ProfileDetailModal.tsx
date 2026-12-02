@@ -162,7 +162,7 @@ export function ProfileDetailModal({
       <div className="shrink-0 bg-[#FBF7F2] border-b border-[#EAE1D7] shadow-[0_4px_14px_rgba(43,36,58,0.06)] z-20">
         {/* Cover */}
         <div className="relative h-28">
-          <div className="w-full h-full bg-[#2B243A] overflow-hidden">
+          <div className={`relative w-full h-full bg-[#2B243A] overflow-hidden ${activeSkin?.coverClassName ?? ''}`}>
             <img
               src={author?.cover_url || '/uploads/covers/cover_3.png'}
               alt="Cover"
@@ -171,7 +171,7 @@ export function ProfileDetailModal({
             <div className="absolute inset-0 bg-gradient-to-b from-[#2B243A]/55 via-transparent to-[#2B243A]/45 pointer-events-none" />
           </div>
 
-          {activeSkin && (
+          {activeSkin?.coverLeft && activeSkin?.coverRight && (
             <>
               <img
                 src={activeSkin.coverLeft}
@@ -214,7 +214,7 @@ export function ProfileDetailModal({
         <div className="px-4 pb-3.5 relative">
           <div className="flex items-end gap-3 -mt-9">
             <div className="relative w-20 h-20 shrink-0 z-10">
-              {activeSkin && activeSkin.avatarLayer === 'under' && (
+              {activeSkin?.avatarFrame && activeSkin.avatarLayer === 'under' && (
                 <img
                   src={activeSkin.avatarFrame}
                   alt=""
@@ -225,7 +225,7 @@ export function ProfileDetailModal({
               )}
               <div
                 className={`relative z-10 w-20 h-20 rounded-full overflow-hidden shadow-md bg-[#2B243A] ${
-                  activeSkin ? 'border-2 border-[#2B243A]/35' : 'border-4 border-[#FBF7F2]'
+                  activeSkin?.avatarFrame ? 'border-2 border-[#2B243A]/35' : 'border-4 border-[#FBF7F2]'
                 }`}
               >
                 <img
@@ -234,7 +234,7 @@ export function ProfileDetailModal({
                   className="w-full h-full object-cover"
                 />
               </div>
-              {activeSkin && activeSkin.avatarLayer === 'over' && (
+              {activeSkin?.avatarFrame && activeSkin.avatarLayer === 'over' && (
                 <img
                   src={activeSkin.avatarFrame}
                   alt=""

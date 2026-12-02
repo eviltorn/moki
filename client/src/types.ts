@@ -145,6 +145,7 @@ export interface ChatMessage {
   sender_id: number;
   text: string;
   image_url?: string;
+  image_urls?: string[];
   edited_at?: string;
   reactions?: Record<string, string>;
   reply_to_id?: number | null;
@@ -197,6 +198,7 @@ export interface GroupChatMessage {
   sender_is_admin: boolean;
   text: string;
   image_url?: string;
+  image_urls?: string[];
   edited_at?: string;
   reactions?: Record<string, string>;
   reply_to_id?: number | null;
