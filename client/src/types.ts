@@ -146,6 +146,14 @@ export interface ChatMessage {
   image_url?: string;
   edited_at?: string;
   reactions?: Record<string, string>;
+  reply_to_id?: number | null;
+  reply_to?: {
+    id: number;
+    sender_id: number;
+    sender_name: string;
+    text: string;
+    image_url?: string;
+  } | null;
   created_at: string;
 }
 

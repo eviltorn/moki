@@ -161,10 +161,10 @@ export const api = {
     request<{ response: AppResponse; messages: ChatMessage[]; peer_typing?: boolean }>(`/chats/${responseId}/messages`),
   sendChatTyping: (responseId: number) =>
     request<{ ok: boolean }>(`/chats/${responseId}/typing`, { method: 'POST' }),
-  sendChatMessage: (responseId: number, text: string, image_url?: string) =>
+  sendChatMessage: (responseId: number, text: string, image_url?: string, reply_to_id?: number) =>
     request<{ message: ChatMessage }>(`/chats/${responseId}/messages`, {
       method: 'POST',
-      body: JSON.stringify({ text, image_url }),
+      body: JSON.stringify({ text, image_url, reply_to_id }),
     }),
   editChatMessage: (responseId: number, msgId: number, text: string) =>
     request<{ message: ChatMessage }>(`/chats/${responseId}/messages/${msgId}`, {

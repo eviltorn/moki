@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowLeft, ExternalLink, ImagePlus, Lock, Pencil, Send, Share2, Smile, Trash2, X } from 'lucide-react';
+import { ArrowLeft, ExternalLink, ImagePlus, Lock, Pencil, Reply, Send, Share2, Smile, Trash2, X } from 'lucide-react';
 import { api } from '../api';
 import { haptic, hapticSuccess, openTelegramChat } from '../telegram';
 import type { AppResponse, ChatMessage, User } from '../types';
@@ -35,6 +35,7 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
   const [uploadingImg, setUploadingImg] = useState(false);
   const [showStickers, setShowStickers] = useState(false);
   const [editingMsg, setEditingMsg] = useState<ChatMessage | null>(null);
+  const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const [lightboxImg, setLightboxImg] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [sharing, setSharing] = useState(false);
@@ -205,12 +206,14 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
 
   const handleSendSticker = async (stickerUrl: string) => {
     if (sendingRef.current || sending) return;
+    const replyIdToSend = replyTo?.id;
     sendingRef.current = true;
     setSending(true);
     setShowStickers(false);
+    setReplyTo(null);
     setError('');
     try {
-      const res = await api.sendChatMessage(resp.id, '', stickerUrl);
+      const res = await api.sendChatMessage(resp.id, '', stickerUrl, replyIdToSend);
       setMessages((prev) => (prev.some((m) => m.id === res.message.id) ? prev : [...prev, res.message]));
       haptic('light');
       scrollToBottom(true);
@@ -248,19 +251,22 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
 
     if (!clean && !attachedImage) return;
     const imgToSend = attachedImage;
+    const replyToSend = replyTo;
     sendingRef.current = true;
     setSending(true);
     setText('');
     setAttachedImage('');
+    setReplyTo(null);
     setError('');
     try {
-      const res = await api.sendChatMessage(resp.id, clean, imgToSend || undefined);
+      const res = await api.sendChatMessage(resp.id, clean, imgToSend || undefined, replyToSend?.id);
       setMessages((prev) => (prev.some((m) => m.id === res.message.id) ? prev : [...prev, res.message]));
       haptic('light');
       scrollToBottom(true);
     } catch (err) {
       setText(clean);
       setAttachedImage(imgToSend);
+      setReplyTo(replyToSend);
       setError(err instanceof Error ? err.message : 'Не вдалося надіслати');
     } finally {
       sendingRef.current = false;
@@ -455,7 +461,7 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
             const showPicker = activeReactionMsgId === m.id;
 
             return (
-              <div key={m.id} className={`relative flex flex-col ${mine ? 'items-end' : 'items-start'}`}>
+              <div key={m.id} id={`dm-msg-${m.id}`} className={`relative flex flex-col ${mine ? 'items-end' : 'items-start'}`}>
                 {/* Floating Emoji Reaction Picker ABOVE the bubble (never shifts layout!) */}
                 {showPicker && (
                   <div
@@ -474,17 +480,32 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
                         {emoji}
                       </button>
                     ))}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        haptic('light');
+                        setReplyTo(m);
+                        setEditingMsg(null);
+                        setActiveReactionMsgId(null);
+                        window.setTimeout(() => textareaRef.current?.focus(), 40);
+                      }}
+                      title="Відповісти"
+                      className="ml-0.5 pl-1.5 border-l border-white/15 w-8 h-7 flex items-center justify-center text-[#D7BFE8] hover:text-white cursor-pointer"
+                    >
+                      <Reply className="w-3.5 h-3.5" />
+                    </button>
                     {mine && m.text && (
                       <button
                         type="button"
                         onClick={() => {
                           setEditingMsg(m);
+                          setReplyTo(null);
                           setText(m.text);
                           setAttachedImage('');
                           setActiveReactionMsgId(null);
                         }}
                         title="Редагувати повідомлення"
-                        className="ml-0.5 pl-1.5 border-l border-white/15 w-8 h-7 flex items-center justify-center text-[#D7BFE8] hover:text-white cursor-pointer"
+                        className="pl-1 w-7 h-7 flex items-center justify-center text-[#D7BFE8] hover:text-white cursor-pointer"
                       >
                         <Pencil className="w-3.5 h-3.5" />
                       </button>
@@ -525,6 +546,32 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
                     />
                   ) : (
                     <>
+                      {m.reply_to && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            const targetEl = document.getElementById(`dm-msg-${m.reply_to!.id}`);
+                            targetEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                          }}
+                          className={`w-full text-left mb-1.5 px-2 py-1 rounded-xl border-l-2 text-[11px] leading-tight cursor-pointer transition ${
+                            mine
+                              ? 'bg-black/20 border-white/75 text-white/90 hover:bg-black/25'
+                              : 'bg-[#EDE6F7]/70 border-[#6C53A8] text-[#4A415D] hover:bg-[#EDE6F7]'
+                          }`}
+                        >
+                          <div className={`font-extrabold truncate ${mine ? 'text-white' : 'text-[#5B4196]'}`}>
+                            {m.reply_to.sender_name}
+                          </div>
+                          <div className="truncate opacity-80">
+                            {m.reply_to.text
+                              ? m.reply_to.text
+                              : m.reply_to.image_url?.startsWith('/stickers/')
+                              ? '✨ Стікер'
+                              : '🖼️ Зображення'}
+                          </div>
+                        </button>
+                      )}
                       {m.image_url && (
                         <img
                           src={m.image_url}
@@ -597,6 +644,34 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
       {error && (
         <div className="mx-3 mb-2 p-2 rounded-xl bg-rose-500/15 text-rose-600 text-xs font-bold text-center">
           {error}
+        </div>
+      )}
+
+      {/* Replying banner */}
+      {replyTo && !editingMsg && (
+        <div className="px-3 py-1.5 bg-[#EDE6F7] border-t border-[#EAE1D7] flex items-center justify-between gap-2 text-xs shrink-0">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
+            <Reply className="w-3.5 h-3.5 text-[#5B4196] shrink-0" />
+            <div className="min-w-0 flex-1">
+              <div className="text-[11px] font-extrabold text-[#5B4196] truncate">
+                Відповідь для {replyTo.sender_id === currentUser.id ? currentUser.display_name : peer?.display_name ?? 'Співрозмовника'}
+              </div>
+              <div className="text-[11px] text-[#4A415D] truncate">
+                {replyTo.text
+                  ? replyTo.text
+                  : replyTo.image_url?.startsWith('/stickers/')
+                  ? '✨ Стікер'
+                  : '🖼️ Зображення'}
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setReplyTo(null)}
+            className="p-1 rounded-full hover:bg-white/50 text-[#5B4196] cursor-pointer shrink-0"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
         </div>
       )}
 

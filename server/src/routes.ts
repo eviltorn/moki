@@ -1153,19 +1153,58 @@ export function createApiRoutes(): Hono<Env> {
       )
       .all(responseId) as Record<string, unknown>[];
 
-    const messages = msgRows.map((m) => ({
-      id: Number(m.id),
-      response_id: Number(m.response_id),
-      sender_id: Number(m.sender_id),
-      text: String(m.text ?? ''),
-      image_url: String(m.image_url ?? ''),
-      edited_at: String(m.edited_at ?? ''),
-      reactions: JSON.parse(String(m.reactions || '{}')) as Record<string, string>,
-      created_at: String(m.created_at ?? ''),
-    }));
+    const peerId = Number(respRow.from_user_id) === me.id ? Number(respRow.to_user_id) : Number(respRow.from_user_id);
+    const peerUser = getUserById(peerId);
+    const nameById = new Map<number, string>([
+      [me.id, me.display_name],
+      [peerId, peerUser?.display_name ?? 'Співрозмовник'],
+    ]);
+
+    const replyIds = Array.from(
+      new Set(
+        msgRows
+          .map((m) => (m.reply_to_id ? Number(m.reply_to_id) : 0))
+          .filter((rid) => rid > 0)
+      )
+    );
+    const replyMap = new Map<
+      number,
+      { id: number; sender_id: number; sender_name: string; text: string; image_url: string }
+    >();
+    if (replyIds.length > 0) {
+      const placeholders = replyIds.map(() => '?').join(',');
+      const rRows = db
+        .prepare(`SELECT id, sender_id, text, image_url FROM chat_messages WHERE id IN (${placeholders})`)
+        .all(...replyIds) as Record<string, unknown>[];
+      for (const rr of rRows) {
+        const sid = Number(rr.sender_id);
+        replyMap.set(Number(rr.id), {
+          id: Number(rr.id),
+          sender_id: sid,
+          sender_name: nameById.get(sid) ?? 'Користувач',
+          text: String(rr.text ?? ''),
+          image_url: String(rr.image_url ?? ''),
+        });
+      }
+    }
+
+    const messages = msgRows.map((m) => {
+      const replyToId = m.reply_to_id ? Number(m.reply_to_id) : null;
+      return {
+        id: Number(m.id),
+        response_id: Number(m.response_id),
+        sender_id: Number(m.sender_id),
+        text: String(m.text ?? ''),
+        image_url: String(m.image_url ?? ''),
+        edited_at: String(m.edited_at ?? ''),
+        reactions: JSON.parse(String(m.reactions || '{}')) as Record<string, string>,
+        reply_to_id: replyToId,
+        reply_to: replyToId ? replyMap.get(replyToId) ?? null : null,
+        created_at: String(m.created_at ?? ''),
+      };
+    });
 
     // Mark all currently loaded messages as read for the viewer (and clear any legacy duplicate match rows with same peer)
-    const peerId = Number(respRow.from_user_id) === me.id ? Number(respRow.to_user_id) : Number(respRow.from_user_id);
     const maxPeerMsg = (
       db
         .prepare(
@@ -1222,6 +1261,7 @@ export function createApiRoutes(): Hono<Env> {
     const body = await c.req.json();
     const text = String(body.text ?? '').trim().slice(0, 600);
     const imageUrl = String(body.image_url ?? '').trim().slice(0, 300);
+    const rawReplyId = body.reply_to_id ? Number(body.reply_to_id) : null;
     if (!text && !imageUrl) return c.json({ error: 'Повідомлення порожнє' }, 400);
     if (!me.is_admin && text && containsLinksOrMentions(text)) {
       return c.json(
@@ -1268,9 +1308,29 @@ export function createApiRoutes(): Hono<Env> {
       );
     }
 
+    let validReplyId: number | null = null;
+    let replyToObj: { id: number; sender_id: number; sender_name: string; text: string; image_url: string } | null = null;
+    if (rawReplyId && Number.isFinite(rawReplyId)) {
+      const rRow = db
+        .prepare('SELECT id, sender_id, text, image_url FROM chat_messages WHERE id = ? AND response_id = ?')
+        .get(rawReplyId, responseId) as Record<string, unknown> | undefined;
+      if (rRow) {
+        validReplyId = Number(rRow.id);
+        const rSenderId = Number(rRow.sender_id);
+        const rSender = rSenderId === me.id ? me : getUserById(rSenderId);
+        replyToObj = {
+          id: validReplyId,
+          sender_id: rSenderId,
+          sender_name: rSender?.display_name ?? 'Користувач',
+          text: String(rRow.text ?? ''),
+          image_url: String(rRow.image_url ?? ''),
+        };
+      }
+    }
+
     const info = db
-      .prepare('INSERT INTO chat_messages (response_id, sender_id, text, image_url) VALUES (?, ?, ?, ?)')
-      .run(responseId, me.id, text, imageUrl);
+      .prepare('INSERT INTO chat_messages (response_id, sender_id, text, image_url, reply_to_id) VALUES (?, ?, ?, ?, ?)')
+      .run(responseId, me.id, text, imageUrl, validReplyId);
     dmTypingMap.get(responseId)?.delete(me.id);
 
     const newMsgId = Number(info.lastInsertRowid);
@@ -1327,6 +1387,8 @@ export function createApiRoutes(): Hono<Env> {
           image_url: String(row.image_url ?? ''),
           edited_at: String(row.edited_at ?? ''),
           reactions: {},
+          reply_to_id: validReplyId,
+          reply_to: replyToObj,
           created_at: String(row.created_at),
         },
       },
