@@ -2837,8 +2837,22 @@ export function createApiRoutes(): Hono<Env> {
     if (user.ach_virus) {
       return c.json({ ok: true, infected: false, already_had: true });
     }
-    db.prepare('UPDATE users SET ach_virus = 1 WHERE id = ?').run(user.id);
-    return c.json({ ok: true, infected: true, title: 'Вірус' });
+
+    // Automatically equip the Virus badge into the last (5th) slot to infect the profile
+    const prevPinned = Array.isArray(user.pinned_badges) ? user.pinned_badges.filter((id) => id !== 'virus') : [];
+    const baseBadges =
+      prevPinned.length > 0 || (user.badge_changes_count ?? 0) > 0
+        ? prevPinned
+        : getUserDisplayBadges(user, 4)
+            .map((b) => b.id)
+            .filter((id) => id !== 'virus');
+    const nextPinned = [...baseBadges.slice(0, 4), 'virus'];
+
+    db.prepare('UPDATE users SET ach_virus = 1, pinned_badges = ? WHERE id = ?').run(
+      JSON.stringify(nextPinned),
+      user.id
+    );
+    return c.json({ ok: true, infected: true, title: 'Вірус', pinned_badges: nextPinned });
   });
 
   // --- Art Challenges & Leaderboard ---
