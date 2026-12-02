@@ -83,6 +83,9 @@ export function App() {
   const [snowEnabled, setSnowEnabled] = useState<boolean>(
     () => localStorage.getItem('moki_snow_enabled') !== '0'
   );
+  const [showFirstRules, setShowFirstRules] = useState<boolean>(
+    () => localStorage.getItem('moki_rules_accepted_v3') !== '1'
+  );
   const [toast, setToast] = useState<string | null>(null);
   const [blockedError, setBlockedError] = useState<string | null>(null);
 
@@ -1093,6 +1096,38 @@ export function App() {
               )}
             </AnimatePresence>
           </>
+        )}
+
+        {/* First-launch Community Rules Banner */}
+        {me && !showOnboarding && showFirstRules && me.rules && (
+          <div className="absolute inset-0 z-[80] bg-[#2B243A]/75 backdrop-blur-sm flex items-center justify-center p-4">
+            <div className="w-full max-w-sm max-h-[82%] bg-[#FBF7F2] rounded-3xl p-5 shadow-2xl border border-[#EAE1D7] flex flex-col gap-3">
+              <div className="text-center space-y-1">
+                <div className="text-base font-extrabold text-[#2B243A]">📜 Правила спільноти MOKI</div>
+                <p className="text-[11px] font-bold text-[#6F6680]">
+                  Будь ласка, ознайомся перед початком спілкування
+                </p>
+              </div>
+              <div className="flex-1 min-h-0 overflow-y-auto rounded-2xl bg-white border border-[#EAE1D7] p-3.5 text-xs text-[#4A415D] whitespace-pre-line leading-relaxed">
+                {me.rules}
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  hapticSuccess();
+                  try {
+                    localStorage.setItem('moki_rules_accepted_v3', '1');
+                  } catch {
+                    // Ignore
+                  }
+                  setShowFirstRules(false);
+                }}
+                className="w-full py-3 rounded-2xl bg-[#6C53A8] hover:bg-[#5B4394] text-white font-extrabold text-sm shadow-sm cursor-pointer active:scale-[0.98] transition"
+              >
+                Ознайомився(-лась) і приймаю
+              </button>
+            </div>
+          </div>
         )}
 
         {/* Winter Snowfall Overlay */}

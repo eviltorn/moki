@@ -82,13 +82,21 @@ const PHONE_REGEX = /(\+?\d[\d\s\-().]{8,}\d)/;
 const SOCIAL_HANDLE_REGEX =
   /(?:^|[\s,.;:!?()\-–—])(tgk|tg|тгк|тгшка|тгшку|тг|telegram|телеграм|inst|інст|інста|инст|инста|instagram|discord|діскорд|дискорд|дс|tiktok|тікток|тикток|viber|вайбер|whatsapp|ватсап)(?:\s*[:=\-–—]\s*|\s+)[a-zA-Z0-9_.-]{3,}/i;
 
+// Catches sneaky handles without @ that use 2+ underscores (e.g. art_studio_creative_person)
+const UNDERSCORE_HANDLE_REGEX = /\b[a-zA-Z0-9]{2,}(?:_[a-zA-Z0-9]{2,}){2,}\b/;
+
 /**
  * Blocks external links, URLs, @mentions, email addresses, phone numbers, and external contact handles
  * in bios, titles, application descriptions, responses, and private chat messages.
  */
 export function containsLinksOrMentions(text: string): boolean {
   if (!text) return false;
-  if (LINK_OR_MENTION_REGEX.test(text) || EMAIL_REGEX.test(text) || SOCIAL_HANDLE_REGEX.test(text)) {
+  if (
+    LINK_OR_MENTION_REGEX.test(text) ||
+    EMAIL_REGEX.test(text) ||
+    SOCIAL_HANDLE_REGEX.test(text) ||
+    UNDERSCORE_HANDLE_REGEX.test(text)
+  ) {
     return true;
   }
   const phoneMatch = text.match(PHONE_REGEX);
