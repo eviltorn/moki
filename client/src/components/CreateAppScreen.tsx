@@ -109,21 +109,23 @@ export function CreateAppScreen({
   const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files || files.length === 0) return;
+    const batch = Array.from(files).slice(0, Math.max(0, 9 - artworks.length));
+    if (batch.length === 0) return;
     setUploading(true);
     setError('');
     try {
-      const uploaded: string[] = [];
-      for (const file of Array.from(files).slice(0, 9 - artworks.length)) {
-        const res = await api.uploadImage(file);
-        uploaded.push(res.url);
-        if (res.is_ai_suspected) {
-          setIsAi(true);
-          setAiDetectedReason(res.ai_reason);
+      for (const file of batch) {
+        try {
+          const res = await api.uploadImage(file);
+          setArtworks((prev) => (prev.length < 9 ? [...prev, res.url] : prev));
+          if (res.is_ai_suspected) {
+            setIsAi(true);
+            setAiDetectedReason(res.ai_reason);
+          }
+        } catch (err) {
+          setError(err instanceof Error ? err.message : 'Помилка завантаження одного з фото');
         }
       }
-      setArtworks((prev) => [...prev, ...uploaded].slice(0, 9));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Помилка завантаження фото');
     } finally {
       setUploading(false);
       e.target.value = '';
@@ -572,7 +574,13 @@ export function CreateAppScreen({
               <label className="relative aspect-square rounded-2xl border-2 border-dashed border-[#CFC4B8] bg-white hover:border-[#6C53A8] flex flex-col items-center justify-center gap-1 text-[#6F6680] cursor-pointer">
                 <ImagePlus className="w-6 h-6 text-[#6C53A8]" />
                 <span className="text-[10px] font-bold">{uploading ? 'Перевірка...' : 'Додати арт'}</span>
-                <input type="file" accept="image/*" multiple onChange={handleUpload} className="sr-only" />
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/*"
+                  multiple
+                  onChange={handleUpload}
+                  className="sr-only"
+                />
               </label>
             )}
           </div>

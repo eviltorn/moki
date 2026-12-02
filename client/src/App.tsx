@@ -636,9 +636,9 @@ export function App() {
 
   return (
     <div className={`min-h-full w-full bg-[#1F1A2B] flex items-center justify-center sm:p-4 ${theme === 'dark' ? 'theme-dark' : ''}`}>
-      {/* Mobile-frame container (full screen on mobile / Telegram Mini App, sleek phone frame on desktop) */}
+      {/* Mobile-frame container (full screen on mobile / Telegram Mini App, responsive frame on iPad/desktop) */}
       <div
-        className="w-full h-dvh sm:h-[820px] sm:max-w-[410px] sm:rounded-[36px] sm:border-[6px] sm:border-[#342C47] sm:shadow-[0_24px_70px_rgba(0,0,0,0.55)] bg-[#FBF7F2] overflow-hidden flex flex-col"
+        className="w-full h-dvh sm:h-[min(820px,100dvh)] sm:max-w-[430px] sm:rounded-[36px] sm:border-[6px] sm:border-[#342C47] sm:shadow-[0_24px_70px_rgba(0,0,0,0.55)] bg-[#FBF7F2] overflow-hidden flex flex-col"
         style={{ paddingBottom: 'var(--app-safe-bottom, 0px)' }}
       >
         {/* Dedicated Telegram Fullscreen Safe Area top bar so UI never overlaps status bar or Close/Menu pills */}

@@ -18,6 +18,10 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+button, a, label, [role="button"] {
+  touch-action: manipulation;
+}
+
 html, body, #root {
   height: 100%;
   margin: 0;

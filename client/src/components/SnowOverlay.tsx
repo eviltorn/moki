@@ -37,6 +37,7 @@ export const SnowOverlay = memo(function SnowOverlay({ theme }: Props) {
     <div
       aria-hidden="true"
       className="pointer-events-none absolute inset-0 z-[35] overflow-hidden select-none"
+      style={{ contain: 'strict' }}
     >
       {FLAKES.map((f) => (
         <span
