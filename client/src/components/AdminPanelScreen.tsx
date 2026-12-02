@@ -126,20 +126,23 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
 
   const handleReportModStatus = async (id: number, status: 'new' | 'reviewed' | 'resolved') => {
     const res = await api.updateReportStatus(id, status);
-    if (status === 'resolved') {
-      setData((prev) => (prev ? { ...prev, reports: prev.reports.filter((r) => r.id !== id) } : prev));
-    } else {
-      setData((prev) =>
-        prev
-          ? {
-              ...prev,
-              reports: prev.reports.map((r) =>
-                r.id === id ? { ...r, mod_status: res.mod_status, handled_by: res.handled_by } : r
-              ),
-            }
-          : prev
-      );
-    }
+    setData((prev) =>
+      prev
+        ? {
+            ...prev,
+            reports: prev.reports.map((r) =>
+              r.id === id
+                ? {
+                    ...r,
+                    status: status === 'resolved' ? 'resolved' : 'open',
+                    mod_status: res.mod_status,
+                    handled_by: res.handled_by,
+                  }
+                : r
+            ),
+          }
+        : prev
+    );
   };
 
   const handleFeedbackModStatus = async (id: number, status: 'new' | 'reviewed' | 'resolved') => {
@@ -339,7 +342,7 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
             <AdminMenuButton
               icon={<AlertTriangle className="w-5 h-5 text-[#E47982]" />}
               label="Скарги"
-              badge={data.reports.length}
+              badge={data.reports.filter((r) => r.status === 'open').length}
               onClick={() => setSection('reports')}
             />
             <AdminMenuButton
@@ -831,12 +834,18 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
             <p className="text-center py-10 text-sm text-white/60">Активних скарг немає ✅</p>
           ) : (
             data.reports.map((r) => {
-              const rStatus = r.mod_status ?? 'new';
+              const isClosed = r.status !== 'open' || r.mod_status === 'resolved';
+              const rStatus = isClosed ? 'resolved' : r.mod_status ?? 'new';
               return (
-              <div key={r.id} className="rounded-2xl bg-[#342C47] p-3.5 border border-white/10 space-y-2">
+              <div
+                key={r.id}
+                className={`rounded-2xl bg-[#342C47] p-3.5 border space-y-2 transition ${
+                  isClosed ? 'border-emerald-500/25 opacity-75' : 'border-white/10'
+                }`}
+              >
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div className="text-xs text-[#F3B76B] font-bold">
-                    Скарга від {r.reporter_name} на {r.application_author}
+                    Скарга від {r.reporter_name} на {r.application_author || 'користувача'}
                   </div>
                   <span
                     className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold shrink-0 ${
@@ -854,7 +863,7 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
                       : '🟡 Нова'}
                   </span>
                 </div>
-                <div className="text-sm font-extrabold">{r.application_title}</div>
+                <div className="text-sm font-extrabold">{r.application_title || 'Анкета видалена'}</div>
                 <p className="text-xs text-white/80">{r.reason}</p>
                 <div className="grid grid-cols-2 gap-2 pt-1">
                   <button
@@ -866,14 +875,18 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
                         : 'bg-white/8 hover:bg-white/15 text-white/80'
                     }`}
                   >
-                    👀 {rStatus === 'reviewed' ? 'Переглянуто' : 'Позначити переглянутим'}
+                    👀 {rStatus === 'reviewed' ? 'Переглянуто' : 'Переглянуто'}
                   </button>
                   <button
                     type="button"
-                    onClick={() => handleReportModStatus(r.id, 'resolved')}
-                    className="py-1.5 rounded-xl bg-emerald-600/80 hover:bg-emerald-500 text-white text-[11px] font-extrabold flex items-center justify-center gap-1 cursor-pointer transition"
+                    onClick={() => handleReportModStatus(r.id, isClosed ? 'new' : 'resolved')}
+                    className={`py-1.5 rounded-xl text-[11px] font-extrabold flex items-center justify-center gap-1 cursor-pointer transition ${
+                      isClosed
+                        ? 'bg-emerald-500/25 text-emerald-200 border border-emerald-400/40'
+                        : 'bg-emerald-600/80 hover:bg-emerald-500 text-white'
+                    }`}
                   >
-                    ✅ Вирішено
+                    ✅ {isClosed ? 'Вирішено (відкрити)' : 'Вирішено'}
                   </button>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
@@ -896,20 +909,22 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
                     Відповісти скаржнику
                   </button>
                 </div>
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => handleResolveReport(r.id, 'remove_app')}
-                    className="flex-1 py-2 rounded-xl bg-[#E47982] text-xs font-extrabold cursor-pointer"
-                  >
-                    Видалити анкету
-                  </button>
-                  <button
-                    onClick={() => handleResolveReport(r.id, 'dismiss')}
-                    className="flex-1 py-2 rounded-xl bg-white/10 text-xs font-extrabold cursor-pointer"
-                  >
-                    Відхилити скаргу
-                  </button>
-                </div>
+                {!isClosed && (
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => handleResolveReport(r.id, 'remove_app')}
+                      className="flex-1 py-2 rounded-xl bg-[#E47982] text-xs font-extrabold cursor-pointer"
+                    >
+                      Видалити анкету
+                    </button>
+                    <button
+                      onClick={() => handleResolveReport(r.id, 'dismiss')}
+                      className="flex-1 py-2 rounded-xl bg-white/10 text-xs font-extrabold cursor-pointer"
+                    >
+                      Відхилити скаргу
+                    </button>
+                  </div>
+                )}
               </div>
               );
             })

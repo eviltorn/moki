@@ -2996,7 +2996,7 @@ export function createApiRoutes(): Hono<Env> {
       );
       addModerationLog(admin.id, admin.display_name, 'report_resolved', `Скарга #${id} позначена як вирішена`);
     } else {
-      db.prepare('UPDATE reports SET mod_status = ?, handled_by = ? WHERE id = ?').run(
+      db.prepare("UPDATE reports SET status = 'open', mod_status = ?, handled_by = ? WHERE id = ?").run(
         status,
         status === 'new' ? '' : admin.display_name,
         id

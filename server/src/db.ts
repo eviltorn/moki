@@ -536,10 +536,10 @@ export function getOpenReports(): Report[] {
       SELECT r.*, u.display_name AS reporter_name, a.title AS application_title, a.user_id AS application_author_id, au.display_name AS application_author
       FROM reports r
       JOIN users u ON u.id = r.reporter_id
-      JOIN applications a ON a.id = r.application_id
-      JOIN users au ON au.id = a.user_id
-      WHERE r.status = 'open'
-      ORDER BY r.id DESC
+      LEFT JOIN applications a ON a.id = r.application_id
+      LEFT JOIN users au ON au.id = a.user_id
+      ORDER BY CASE WHEN r.status = 'open' THEN 0 ELSE 1 END ASC, r.id DESC
+      LIMIT 80
     `)
     .all() as Record<string, unknown>[];
   return rows.map((r) => ({
