@@ -4,6 +4,7 @@ import { api } from '../api';
 import { CATEGORY_META, EXPERIENCE_LEVELS, GENDER_OPTIONS } from '../constants';
 import type { Application, ContactItem, GenderOption, MePayload, User } from '../types';
 import { AchievementsModal } from './AchievementsModal';
+import { getActiveProfileSkin } from '../utils/profileSkins';
 import { TagSelector } from './TagSelector';
 
 interface Props {
@@ -86,6 +87,8 @@ export function MyProfileScreen({
     }
   };
 
+  const activeSkin = getActiveProfileSkin(me.user.display_badges);
+
   return (
     <div className="flex flex-col h-full bg-[#FBF7F2] relative">
       {/* Header */}
@@ -143,24 +146,66 @@ export function MyProfileScreen({
         <div
           onClick={onOpenSettings}
           title="Змінити шапку в налаштуваннях"
-          className="relative h-28 rounded-2xl overflow-hidden bg-[#2B243A] mt-1 shadow-xs border border-[#EAE1D7] cursor-pointer group"
+          className="relative h-28 mt-1 cursor-pointer group"
         >
-          <img
-            src={me.user.cover_url || '/uploads/covers/cover_3.png'}
-            alt="Обкладинка профілю"
-            className="w-full h-full object-cover group-hover:scale-[1.02] transition duration-300"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#2B243A]/45 via-transparent to-transparent" />
-        </div>
+                <div className="w-full h-full rounded-2xl overflow-hidden bg-[#2B243A] shadow-xs border border-[#EAE1D7]">
+                  <img
+                    src={me.user.cover_url || '/uploads/covers/cover_3.png'}
+                    alt="Обкладинка профілю"
+                    className="w-full h-full object-cover group-hover:scale-[1.02] transition duration-300"
+                  />
+                  <div className="absolute inset-0 rounded-2xl bg-gradient-to-t from-[#2B243A]/45 via-transparent to-transparent pointer-events-none" />
+                </div>
+                {activeSkin && (
+                  <>
+                    <img
+                      src={activeSkin.coverLeft}
+                      alt=""
+                      aria-hidden="true"
+                      className="pointer-events-none select-none absolute -left-[6px] -top-[7px] h-[126px] w-[126px] object-contain z-[5]"
+                      style={{ filter: activeSkin.shadow }}
+                    />
+                    <img
+                      src={activeSkin.coverRight}
+                      alt=""
+                      aria-hidden="true"
+                      className="pointer-events-none select-none absolute -right-[6px] -top-[7px] h-[126px] w-[126px] object-contain z-[5]"
+                      style={{ filter: activeSkin.shadow }}
+                    />
+                  </>
+                )}
+              </div>
 
-        {/* User Summary */}
-        <div className="flex items-start gap-3.5 -mt-8 px-1 relative z-10">
-          <img
-            src={me.user.avatar_url || '/artlink_logo.svg'}
-            alt={me.user.display_name}
-            className="w-20 h-20 rounded-full object-cover border-4 border-[#FBF7F2] shadow-md bg-[#2B243A] shrink-0"
-          />
-          <div className="flex-1 min-w-0 pt-9">
+              {/* User Summary */}
+              <div className="flex items-start gap-3.5 -mt-8 px-1 relative z-10">
+                <div className="relative w-20 h-20 shrink-0">
+                  {activeSkin && activeSkin.avatarLayer === 'under' && (
+                    <img
+                      src={activeSkin.avatarFrame}
+                      alt=""
+                      aria-hidden="true"
+                      className="pointer-events-none select-none absolute -left-[12px] -top-[10px] w-[104px] h-[104px] max-w-none object-contain z-0"
+                      style={{ filter: activeSkin.shadow }}
+                    />
+                  )}
+                  <img
+                    src={me.user.avatar_url || '/artlink_logo.svg'}
+                    alt={me.user.display_name}
+                    className={`relative z-10 w-20 h-20 rounded-full object-cover shadow-md bg-[#2B243A] ${
+                      activeSkin ? 'border-2 border-[#2B243A]/35' : 'border-4 border-[#FBF7F2]'
+                    }`}
+                  />
+                  {activeSkin && activeSkin.avatarLayer === 'over' && (
+                    <img
+                      src={activeSkin.avatarFrame}
+                      alt=""
+                      aria-hidden="true"
+                      className="pointer-events-none select-none absolute -left-[12px] -top-[10px] w-[104px] h-[104px] max-w-none object-contain z-20"
+                      style={{ filter: activeSkin.shadow }}
+                    />
+                  )}
+                </div>
+                <div className="flex-1 min-w-0 pt-9">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-lg font-extrabold text-[#2B243A] truncate">{me.user.display_name}</h2>
               <button

@@ -5,6 +5,7 @@ import { api } from '../api';
 import { AVAILABILITY_META, CATEGORY_META, GENDER_OPTIONS } from '../constants';
 import type { AchievementItem, Application } from '../types';
 import { ZoomableLightbox } from './ZoomableLightbox';
+import { getActiveProfileSkin } from '../utils/profileSkins';
 
 interface Props {
   application: Application;
@@ -121,6 +122,7 @@ export function ProfileDetailModal({
   const author = appState.author;
   const genderShort = GENDER_OPTIONS.find((g) => g.value === author?.gender)?.short ?? '';
   const isBlurred = appState.age_rating === '18+' && !revealedNsfw;
+  const activeSkin = getActiveProfileSkin(authorBadges.length > 0 ? authorBadges : author?.display_badges);
 
   return (
     <motion.div
@@ -133,24 +135,45 @@ export function ProfileDetailModal({
       {/* FIXED HEADER: Cover (recommended 3:1, e.g. 1200x400) + Avatar + Base Info + CTA */}
       <div className="shrink-0 bg-[#FBF7F2] border-b border-[#EAE1D7] shadow-[0_4px_14px_rgba(43,36,58,0.06)] z-20">
         {/* Cover */}
-        <div className="relative h-28 bg-[#2B243A] overflow-hidden">
-          <img
-            src={author?.cover_url || '/uploads/covers/cover_3.png'}
-            alt="Cover"
-            className="w-full h-full object-cover opacity-90"
-          />
-          <div className="absolute inset-0 bg-gradient-to-b from-[#2B243A]/55 via-transparent to-[#2B243A]/45" />
+        <div className="relative h-28">
+          <div className="w-full h-full bg-[#2B243A] overflow-hidden">
+            <img
+              src={author?.cover_url || '/uploads/covers/cover_3.png'}
+              alt="Cover"
+              className="w-full h-full object-cover opacity-90"
+            />
+            <div className="absolute inset-0 bg-gradient-to-b from-[#2B243A]/55 via-transparent to-[#2B243A]/45 pointer-events-none" />
+          </div>
+
+          {activeSkin && (
+            <>
+              <img
+                src={activeSkin.coverLeft}
+                alt=""
+                aria-hidden="true"
+                className="pointer-events-none select-none absolute -left-[4px] -top-[6px] h-[126px] w-[126px] object-contain z-[5]"
+                style={{ filter: activeSkin.shadow }}
+              />
+              <img
+                src={activeSkin.coverRight}
+                alt=""
+                aria-hidden="true"
+                className="pointer-events-none select-none absolute -right-[4px] -top-[6px] h-[126px] w-[126px] object-contain z-[5]"
+                style={{ filter: activeSkin.shadow }}
+              />
+            </>
+          )}
 
           <button
             onClick={onClose}
-            className="absolute top-3 left-3 w-9 h-9 rounded-full bg-[#2B243A]/65 backdrop-blur text-white flex items-center justify-center cursor-pointer"
+            className="absolute top-3 left-3 z-20 w-9 h-9 rounded-full bg-[#2B243A]/65 backdrop-blur text-white flex items-center justify-center cursor-pointer"
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
 
           <button
             onClick={() => setShowReport(true)}
-            className="absolute top-3 right-3 w-9 h-9 rounded-full bg-[#2B243A]/65 backdrop-blur text-white flex items-center justify-center cursor-pointer"
+            className="absolute top-3 right-3 z-20 w-9 h-9 rounded-full bg-[#2B243A]/65 backdrop-blur text-white flex items-center justify-center cursor-pointer"
             title="Поскаржитися"
           >
             <Flag className="w-4 h-4" />
@@ -160,12 +183,36 @@ export function ProfileDetailModal({
         {/* Fixed Identity + Action Row (overflow-visible so avatar never clips!) */}
         <div className="px-4 pb-3.5 relative">
           <div className="flex items-end gap-3 -mt-9">
-            <div className="w-20 h-20 rounded-full border-4 border-[#FBF7F2] overflow-hidden shadow-md bg-[#2B243A] shrink-0 relative z-10">
-              <img
-                src={author?.avatar_url || '/artlink_logo.svg'}
-                alt={author?.display_name}
-                className="w-full h-full object-cover"
-              />
+            <div className="relative w-20 h-20 shrink-0 z-10">
+              {activeSkin && activeSkin.avatarLayer === 'under' && (
+                <img
+                  src={activeSkin.avatarFrame}
+                  alt=""
+                  aria-hidden="true"
+                  className="pointer-events-none select-none absolute -left-[12px] -top-[10px] w-[104px] h-[104px] max-w-none object-contain z-0"
+                  style={{ filter: activeSkin.shadow }}
+                />
+              )}
+              <div
+                className={`relative z-10 w-20 h-20 rounded-full overflow-hidden shadow-md bg-[#2B243A] ${
+                  activeSkin ? 'border-2 border-[#2B243A]/35' : 'border-4 border-[#FBF7F2]'
+                }`}
+              >
+                <img
+                  src={author?.avatar_url || '/artlink_logo.svg'}
+                  alt={author?.display_name}
+                  className="w-full h-full object-cover"
+                />
+              </div>
+              {activeSkin && activeSkin.avatarLayer === 'over' && (
+                <img
+                  src={activeSkin.avatarFrame}
+                  alt=""
+                  aria-hidden="true"
+                  className="pointer-events-none select-none absolute -left-[12px] -top-[10px] w-[104px] h-[104px] max-w-none object-contain z-20"
+                  style={{ filter: activeSkin.shadow }}
+                />
+              )}
             </div>
 
             <div className="pt-10 pb-0.5 min-w-0 flex-1">
