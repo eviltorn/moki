@@ -22,6 +22,7 @@ import { GroupChatModal } from './components/GroupChatModal';
 import { QuickAppWizardModal } from './components/QuickAppWizardModal';
 import { GhostPonyOverlay } from './components/GhostPonyOverlay';
 import { SnowOverlay } from './components/SnowOverlay';
+import { SuperMatchOverlay } from './components/SuperMatchOverlay';
 import { invalidateResumesCache } from './components/ResumePanel';
 import { preloadProfileSkins } from './utils/profileSkins';
 
@@ -86,6 +87,10 @@ export function App() {
   const [showFirstRules, setShowFirstRules] = useState<boolean>(
     () => localStorage.getItem('moki_rules_accepted_v3') !== '1'
   );
+  const [superMatchData, setSuperMatchData] = useState<{
+    peer: { display_name: string; avatar_url: string };
+    response: AppResponse;
+  } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [blockedError, setBlockedError] = useState<string | null>(null);
 
@@ -577,15 +582,26 @@ export function App() {
 
   const handleSendResponse = async (message: string, kind: 'like' | 'response') => {
     if (!respondTarget) return;
-    const targetId = respondTarget.id;
+    const targetApp = respondTarget;
+    const targetId = targetApp.id;
     try {
-      await api.sendResponse(targetId, message, kind);
+      const res = await api.sendResponse(targetId, message, kind);
       hapticSuccess();
       setRespondTarget(null);
       setSelectedApp(null);
       setFeed((prev) => prev.filter((a) => a.id !== targetId));
       registerSwipe();
-      showToast(kind === 'like' ? '❤️ Лайк надіслано!' : '💜 Відгук надіслано! Повідомимо про метч.');
+      if (res.super_match) {
+        setSuperMatchData({
+          peer: {
+            display_name: targetApp.author?.display_name ?? 'Митець',
+            avatar_url: targetApp.author?.avatar_url || '/artlink_logo.svg',
+          },
+          response: res.response,
+        });
+      } else {
+        showToast(kind === 'like' ? '❤️ Лайк надіслано!' : '💜 Відгук надіслано! Повідомимо про метч.');
+      }
       refreshNotifications();
       api.getContacts().then((d) => setContacts(d.contacts)).catch(() => {});
     } catch (err) {
@@ -1101,6 +1117,24 @@ export function App() {
             </AnimatePresence>
           </>
         )}
+
+        {/* Super Match celebration overlay */}
+        <AnimatePresence>
+          {me && superMatchData && (
+            <SuperMatchOverlay
+              key="super-match-overlay"
+              me={me.user}
+              peer={superMatchData.peer}
+              matchResponse={superMatchData.response}
+              onOpenChat={(resp) => {
+                setSuperMatchData(null);
+                setTopModal('chat');
+                setActiveChat(resp);
+              }}
+              onClose={() => setSuperMatchData(null)}
+            />
+          )}
+        </AnimatePresence>
 
         {/* First-launch Community Rules Banner */}
         {me && !showOnboarding && showFirstRules && me.rules && (

@@ -142,7 +142,7 @@ export const api = {
 
   getResponses: () => request<{ incoming: AppResponse[]; outgoing: AppResponse[] }>('/responses'),
   sendResponse: (application_id: number, message: string, kind: 'like' | 'response' = 'response') =>
-    request<{ response: AppResponse }>('/responses', {
+    request<{ response: AppResponse; already_matched?: boolean; super_match?: boolean }>('/responses', {
       method: 'POST',
       body: JSON.stringify({ application_id, message, kind }),
     }),

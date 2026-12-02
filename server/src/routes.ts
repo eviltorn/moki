@@ -1088,6 +1088,64 @@ export function createApiRoutes(): Hono<Env> {
       return c.json({ response: enrichResponse(existingMatch, user.id), already_matched: true }, 200);
     }
 
+    // Check for reverse pending request from target user -> instant SUPER MATCH!
+    const reversePending = db
+      .prepare(
+        `SELECT * FROM responses
+         WHERE from_user_id = ? AND to_user_id = ? AND status = 'pending'
+         ORDER BY id DESC LIMIT 1`
+      )
+      .get(toUserId, user.id) as Record<string, unknown> | undefined;
+
+    if (reversePending) {
+      const matchId = Number(reversePending.id);
+      db.prepare("UPDATE responses SET status = 'accepted' WHERE id = ?").run(matchId);
+      // If the reverse pending had a text message, seed it into chat_messages
+      const reverseMsg = String(reversePending.message ?? '').trim();
+      if (reverseMsg && reversePending.kind === 'response') {
+        const existingMsgs = (
+          db.prepare('SELECT COUNT(*) as c FROM chat_messages WHERE response_id = ?').get(matchId) as { c: number }
+        ).c;
+        if (existingMsgs === 0) {
+          db.prepare('INSERT INTO chat_messages (response_id, sender_id, text) VALUES (?, ?, ?)').run(
+            matchId,
+            toUserId,
+            reverseMsg
+          );
+        }
+      }
+      if (message) {
+        db.prepare('INSERT INTO chat_messages (response_id, sender_id, text) VALUES (?, ?, ?)').run(
+          matchId,
+          user.id,
+          message
+        );
+      }
+      // Also record the mutual like so likes_received increments fairly
+      db.prepare(
+        `INSERT OR IGNORE INTO responses (application_id, from_user_id, to_user_id, kind, message, status)
+         VALUES (?, ?, ?, 'like', '', 'accepted')`
+      ).run(appId, user.id, toUserId);
+
+      const targetUser = getUserById(toUserId);
+      if (targetUser && targetUser.notifications_enabled) {
+        await notifyUser(
+          targetUser.telegram_id,
+          `✨🎉 <b>СУПЕР МЕТЧ у MOKI!</b>\nВи з <b>${user.display_name}</b> взаємно вподобали одне одного! Чат вже відкрито.`,
+          process.env.WEBAPP_URL
+        );
+      }
+
+      const updatedMatch = db.prepare('SELECT * FROM responses WHERE id = ?').get(matchId) as Record<string, unknown>;
+      return c.json(
+        {
+          response: enrichResponse(updatedMatch, user.id),
+          super_match: true,
+        },
+        200
+      );
+    }
+
     try {
       const storedMsg = kind === 'like' ? '' : message || 'Привіт! Мені дуже сподобалася твоя анкета ✨';
       const info = db
