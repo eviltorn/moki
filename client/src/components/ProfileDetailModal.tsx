@@ -151,14 +151,14 @@ export function ProfileDetailModal({
                 src={activeSkin.coverLeft}
                 alt=""
                 aria-hidden="true"
-                className="pointer-events-none select-none absolute -left-[4px] -top-[6px] h-[126px] w-[126px] object-contain z-[5]"
+                className="pointer-events-none select-none absolute -left-[10px] -top-[12px] h-[136px] w-[136px] max-w-none object-contain z-[5]"
                 style={{ filter: activeSkin.shadow }}
               />
               <img
                 src={activeSkin.coverRight}
                 alt=""
                 aria-hidden="true"
-                className="pointer-events-none select-none absolute -right-[4px] -top-[6px] h-[126px] w-[126px] object-contain z-[5]"
+                className="pointer-events-none select-none absolute -right-[11px] -top-[12px] h-[136px] w-[136px] max-w-none object-contain z-[5]"
                 style={{ filter: activeSkin.shadow }}
               />
             </>
