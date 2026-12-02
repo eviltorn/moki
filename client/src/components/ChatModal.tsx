@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowLeft, ExternalLink, ImagePlus, Lock, Pencil, Reply, Send, Share2, Smile, Trash2, X } from 'lucide-react';
+import { ArrowLeft, Check, CheckCheck, ExternalLink, ImagePlus, Lock, Pencil, Reply, Send, Share2, Smile, Trash2, X } from 'lucide-react';
 import { api } from '../api';
 import { haptic, hapticSuccess, openTelegramChat } from '../telegram';
 import type { AppResponse, ChatMessage, User } from '../types';
@@ -15,6 +15,13 @@ interface Props {
 }
 
 const REACTION_EMOJIS = ['❤️', '👍', '🔥', '😂', '😢', '✨'];
+
+function formatMsgTime(raw?: string): string {
+  if (!raw) return '';
+  const ts = Date.parse(raw.includes('T') ? raw : `${raw.replace(' ', 'T')}Z`);
+  if (!Number.isFinite(ts)) return '';
+  return new Date(ts).toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' });
+}
 
 const MOKI_STICKERS = [
   { id: 'hi', url: '/stickers/hi.svg', label: 'Привіт' },
@@ -52,6 +59,7 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
   const lastTypingPingRef = useRef(0);
   const [newBelowCount, setNewBelowCount] = useState(0);
   const [peerTyping, setPeerTyping] = useState(false);
+  const [peerLastReadMsgId, setPeerLastReadMsgId] = useState(0);
   const longPressTimer = useRef<number | null>(null);
   const lastTapRef = useRef<{ msgId: number; time: number }>({ msgId: 0, time: 0 });
   const didLongPress = useRef(false);
@@ -113,6 +121,9 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
       setResp(data.response);
       setMessages(data.messages);
       setPeerTyping(Boolean(data.peer_typing));
+      if (typeof data.peer_last_read_msg_id === 'number') {
+        setPeerLastReadMsgId(data.peer_last_read_msg_id);
+      }
 
       const nextLastId = data.messages.length > 0 ? data.messages[data.messages.length - 1].id : 0;
       const prevLastId = lastMsgIdRef.current;
@@ -579,12 +590,23 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
                   }
                 >
                   {isStickerOnly ? (
-                    <img
-                      src={imgs[0]}
-                      alt="MOKI Sticker"
-                      draggable={false}
-                      className="w-28 h-28 object-contain drop-shadow-[0_4px_8px_rgba(0,0,0,0.22)]"
-                    />
+                    <div className="flex flex-col items-end">
+                      <img
+                        src={imgs[0]}
+                        alt="MOKI Sticker"
+                        draggable={false}
+                        className="w-28 h-28 object-contain drop-shadow-[0_4px_8px_rgba(0,0,0,0.22)]"
+                      />
+                      <div className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-[#2B243A]/65 text-white/90 text-[9px] font-bold mt-0.5">
+                        <span>{formatMsgTime(m.created_at)}</span>
+                        {mine &&
+                          (m.id <= peerLastReadMsgId ? (
+                            <CheckCheck className="w-3 h-3 text-[#7FFFD4]" />
+                          ) : (
+                            <Check className="w-3 h-3 text-white/75" />
+                          ))}
+                      </div>
+                    </div>
                   ) : (
                     <>
                       {m.reply_to && (
@@ -650,15 +672,20 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
                           {m.text}
                         </div>
                       )}
-                      {m.edited_at && (
-                        <div
-                          className={`text-[9px] mt-0.5 text-right ${
-                            mine ? 'text-white/65' : 'text-[#8C829E]'
-                          } ${imgs.length > 0 ? 'px-2' : ''}`}
-                        >
-                          (ред.)
-                        </div>
-                      )}
+                      <div
+                        className={`flex items-center justify-end gap-1 text-[9px] mt-0.5 leading-none ${
+                          mine ? 'text-white/70' : 'text-[#8C829E]'
+                        } ${imgs.length > 0 ? 'px-2 pb-0.5' : ''}`}
+                      >
+                        {m.edited_at && <span>(ред.)</span>}
+                        <span>{formatMsgTime(m.created_at)}</span>
+                        {mine &&
+                          (m.id <= peerLastReadMsgId ? (
+                            <CheckCheck className="w-3 h-3 text-[#7FFFD4]" />
+                          ) : (
+                            <Check className="w-3 h-3 opacity-75" />
+                          ))}
+                      </div>
                     </>
                   )}
                 </div>

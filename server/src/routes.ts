@@ -1291,10 +1291,16 @@ export function createApiRoutes(): Hono<Env> {
     const peerExp = dmMap?.get(peerId) ?? 0;
     const peerTyping = peerExp > Date.now();
 
+    const peerLastReadMsgId =
+      Number(respRow.from_user_id) === me.id
+        ? Number(respRow.to_last_read_msg_id ?? 0)
+        : Number(respRow.from_last_read_msg_id ?? 0);
+
     return c.json({
       response: enrichResponse(respRow, me.id),
       messages,
       peer_typing: peerTyping,
+      peer_last_read_msg_id: peerLastReadMsgId,
     });
   });
 
@@ -2139,6 +2145,13 @@ export function createApiRoutes(): Hono<Env> {
     const totalMessageCount = (
       db.prepare('SELECT COUNT(*) as c FROM group_chat_messages WHERE group_id = ?').get(gid) as { c: number }
     ).c;
+    const maxOtherReadMsgId = (
+      db
+        .prepare(
+          'SELECT COALESCE(MAX(last_read_msg_id), 0) as mid FROM group_chat_members WHERE group_id = ? AND user_id != ?'
+        )
+        .get(gid, me.id) as { mid: number }
+    ).mid;
 
     return c.json({
       group: {
@@ -2150,6 +2163,7 @@ export function createApiRoutes(): Hono<Env> {
       },
       members,
       typing_users: typingUsers,
+      max_other_read_msg_id: maxOtherReadMsgId,
       messages,
     });
   });

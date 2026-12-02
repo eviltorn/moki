@@ -1,12 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowLeft, AtSign, Bell, BellOff, ImagePlus, LogOut, Pencil, Reply, Send, Shield, Smile, Trash2, User as UserIcon, Users, X } from 'lucide-react';
+import { ArrowLeft, AtSign, Bell, BellOff, Check, CheckCheck, ImagePlus, LogOut, Pencil, Reply, Send, Shield, Smile, Trash2, User as UserIcon, Users, X } from 'lucide-react';
 import { api } from '../api';
 import { haptic } from '../telegram';
 import type { GroupChat, GroupChatMember, GroupChatMessage } from '../types';
 import { ZoomableLightbox } from './ZoomableLightbox';
 
 const REACTION_EMOJIS = ['❤️', '👍', '🔥', '😂', '😢', '✨'];
+
+function formatGroupMsgTime(raw?: string): string {
+  if (!raw) return '';
+  const ts = Date.parse(raw.includes('T') ? raw : `${raw.replace(' ', 'T')}Z`);
+  if (!Number.isFinite(ts)) return '';
+  return new Date(ts).toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' });
+}
 const MOKI_STICKERS = [
   { id: 'hi', label: 'Привіт', url: '/stickers/hi.svg' },
   { id: 'happy', label: 'Радість', url: '/stickers/happy.svg' },
@@ -43,6 +50,7 @@ export function GroupChatModal({
   const [messageCount, setMessageCount] = useState(initialGroup.message_count ?? 0);
   const [members, setMembers] = useState<GroupChatMember[]>([]);
   const [typingUsers, setTypingUsers] = useState<{ id: number; name: string }[]>([]);
+  const [maxOtherReadMsgId, setMaxOtherReadMsgId] = useState(0);
   const [messages, setMessages] = useState<GroupChatMessage[]>([]);
   const [text, setText] = useState('');
   const [attachedImages, setAttachedImages] = useState<string[]>([]);
@@ -112,6 +120,9 @@ export function GroupChatModal({
       }
       setMembers(data.members ?? []);
       setTypingUsers(data.typing_users ?? []);
+      if (typeof data.max_other_read_msg_id === 'number') {
+        setMaxOtherReadMsgId(data.max_other_read_msg_id);
+      }
       setMessages(data.messages);
 
       const nextLastId = data.messages.length > 0 ? data.messages[data.messages.length - 1].id : 0;
@@ -759,10 +770,33 @@ export function GroupChatModal({
                     </div>
                   )}
                   {m.text && <span>{m.text}</span>}
-                  {m.edited_at && (
-                    <span className={`ml-1.5 text-[10px] opacity-70 ${isMe ? 'text-white/80' : 'text-[#8C829E]'}`}>
-                      (ред.)
-                    </span>
+                  {isSticker ? (
+                    <div className="flex justify-end mt-0.5">
+                      <div className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-[#2B243A]/65 text-white/90 text-[9px] font-bold">
+                        <span>{formatGroupMsgTime(m.created_at)}</span>
+                        {isMe &&
+                          (m.id <= maxOtherReadMsgId ? (
+                            <CheckCheck className="w-3 h-3 text-[#7FFFD4]" />
+                          ) : (
+                            <Check className="w-3 h-3 text-white/75" />
+                          ))}
+                      </div>
+                    </div>
+                  ) : (
+                    <div
+                      className={`flex items-center justify-end gap-1 text-[9px] mt-0.5 leading-none ${
+                        isMe ? 'text-white/70' : 'text-[#8C829E]'
+                      }`}
+                    >
+                      {m.edited_at && <span>(ред.)</span>}
+                      <span>{formatGroupMsgTime(m.created_at)}</span>
+                      {isMe &&
+                        (m.id <= maxOtherReadMsgId ? (
+                          <CheckCheck className="w-3 h-3 text-[#7FFFD4]" />
+                        ) : (
+                          <Check className="w-3 h-3 opacity-75" />
+                        ))}
+                    </div>
                   )}
                 </div>
 
