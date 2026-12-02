@@ -238,7 +238,7 @@ export function App() {
   }, [filters]);
 
   useEffect(() => {
-    if (!me || loading || feed.length === 0 || feed.length > 5) return;
+    if (!me || feed.length === 0 || feed.length > 5) return;
     if (fetchingMoreFeedRef.current || feedExhaustedRef.current) return;
     fetchingMoreFeedRef.current = true;
     api
@@ -258,7 +258,7 @@ export function App() {
       .finally(() => {
         fetchingMoreFeedRef.current = false;
       });
-  }, [feed.length, filters, loading, me]);
+  }, [feed.length, filters, me]);
 
   const triggerSpecialAchievement = useCallback(
     (id: 'indecisive' | 'witching_hour' | 'disco' | 'matrix', emoji: string) => {
