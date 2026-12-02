@@ -70,6 +70,12 @@ export function AchievementsModal({ onClose }: Props) {
         const pinnedSet = new Set(res.pinned_badges);
         setItems((prev) => prev.map((a) => ({ ...a, pinned: pinnedSet.has(a.id) })));
       }
+      const toastText = res.rainbow_unlocked
+        ? '🌈 Відкрито ачівку "Райдуга"!'
+        : res.gray_cardinal_unlocked
+        ? '👑 Відкрито ачівку "Сірий кардинал"!'
+        : undefined;
+      window.dispatchEvent(new CustomEvent('moki:achievement-unlocked', { detail: { text: toastText } }));
     } catch {
       // Ignore
     } finally {
