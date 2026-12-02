@@ -1073,7 +1073,12 @@ export function createApiRoutes(): Hono<Env> {
       .get(user.id, toUserId, toUserId, user.id) as Record<string, unknown> | undefined;
 
     if (existingMatch) {
-      if (message) {
+      if (kind === 'like') {
+        db.prepare(
+          `INSERT OR IGNORE INTO responses (application_id, from_user_id, to_user_id, kind, message, status)
+           VALUES (?, ?, ?, 'like', '', 'accepted')`
+        ).run(appId, user.id, toUserId);
+      } else if (message) {
         db.prepare('INSERT INTO chat_messages (response_id, sender_id, text) VALUES (?, ?, ?)').run(
           Number(existingMatch.id),
           user.id,

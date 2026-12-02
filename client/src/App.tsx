@@ -697,8 +697,10 @@ export function App() {
                   onRespond={(app) => {
                     if (app.has_chat) {
                       setFeed((prev) => prev.filter((a) => a.id !== app.id));
-                      api.skipApp(app.id).catch(() => {});
-                      handleOpenChatWithUser(app.user_id);
+                      registerSwipe();
+                      haptic('light');
+                      showToast('❤️ +1 лайк надіслано!');
+                      api.sendResponse(app.id, '', 'like').catch(() => {});
                       return;
                     }
                     if (!me.user.is_admin && myApps.length === 0 && previewSwipes >= 5) {
