@@ -1,5 +1,6 @@
 ﻿import { useState } from 'react';
-import { Briefcase, Check, Lock, MessageCircle, Plus, Shield, Star, User as UserIcon, Users, X } from 'lucide-react';
+import { Briefcase, Check, ImagePlus, Lock, MessageCircle, Plus, Shield, Star, User as UserIcon, Users, X } from 'lucide-react';
+import { api } from '../api';
 import type { AppResponse, GroupChat } from '../types';
 
 interface Props {
@@ -16,8 +17,8 @@ interface Props {
   onOpenUserProfile: (userId: number) => void;
   onOpenChat: (resp: AppResponse) => void;
   onOpenGroup: (group: GroupChat) => void;
-  onCreateGroup: (title: string, description: string, isNsfw: boolean) => Promise<void>;
-  onRequestGroup: (title: string, description: string, isNsfw: boolean) => Promise<void>;
+  onCreateGroup: (title: string, description: string, isNsfw: boolean, avatarUrl: string) => Promise<void>;
+  onRequestGroup: (title: string, description: string, isNsfw: boolean, avatarUrl: string) => Promise<void>;
   onTogglePinChat: (peerUserId: number) => void;
 }
 
@@ -93,7 +94,24 @@ export function ResponsesScreen({
   const [newGroupTitle, setNewGroupTitle] = useState('');
   const [newGroupDesc, setNewGroupDesc] = useState('');
   const [newGroupNsfw, setNewGroupNsfw] = useState(false);
+  const [newGroupAvatar, setNewGroupAvatar] = useState('');
+  const [uploadingGroupAvatar, setUploadingGroupAvatar] = useState(false);
   const [creatingGroup, setCreatingGroup] = useState(false);
+
+  const handleUploadGroupAvatar = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingGroupAvatar(true);
+    try {
+      const res = await api.uploadImage(file);
+      setNewGroupAvatar(res.url);
+    } catch {
+      // Ignore upload error
+    } finally {
+      setUploadingGroupAvatar(false);
+      e.target.value = '';
+    }
+  };
 
   const handleCreateGroupSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -102,13 +120,14 @@ export function ResponsesScreen({
     setCreatingGroup(true);
     try {
       if (isAdmin) {
-        await onCreateGroup(newGroupTitle.trim(), newGroupDesc.trim(), newGroupNsfw);
+        await onCreateGroup(newGroupTitle.trim(), newGroupDesc.trim(), newGroupNsfw, newGroupAvatar);
       } else {
-        await onRequestGroup(newGroupTitle.trim(), newGroupDesc.trim(), canRequestNsfw ? newGroupNsfw : false);
+        await onRequestGroup(newGroupTitle.trim(), newGroupDesc.trim(), canRequestNsfw ? newGroupNsfw : false, newGroupAvatar);
       }
       setNewGroupTitle('');
       setNewGroupDesc('');
       setNewGroupNsfw(false);
+      setNewGroupAvatar('');
       setShowCreateGroup(false);
     } finally {
       setCreatingGroup(false);
@@ -377,6 +396,30 @@ export function ResponsesScreen({
                       Запит потрапить до модераторів. Після схвалення чат з'явиться в цьому списку!
                     </p>
                   )}
+                  <div className="flex items-center gap-2.5">
+                    <div className="relative w-11 h-11 rounded-full bg-[#EDE6F7] text-[#6C53A8] flex items-center justify-center shrink-0 overflow-hidden border border-[#E4DAD0]">
+                      {newGroupAvatar ? (
+                        <img src={newGroupAvatar} alt="" className="w-full h-full object-cover" />
+                      ) : (
+                        <Users className="w-5 h-5" />
+                      )}
+                    </div>
+                    <label className="px-3 py-1.5 rounded-xl bg-[#EDE6F7] hover:bg-[#E1D4F4] text-[#4E3B7D] text-[11px] font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition">
+                      <ImagePlus className="w-3.5 h-3.5" />
+                      {uploadingGroupAvatar ? 'Завантаження...' : newGroupAvatar ? 'Змінити аватарку' : 'Аватарка (необов\'язково)'}
+                      <input type="file" accept="image/*" onChange={handleUploadGroupAvatar} className="sr-only" />
+                    </label>
+                    {newGroupAvatar && (
+                      <button
+                        type="button"
+                        onClick={() => setNewGroupAvatar('')}
+                        className="p-1.5 rounded-full text-[#8C829E] hover:text-rose-500 cursor-pointer"
+                        title="Прибрати аватарку"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
                   <input
                     value={newGroupTitle}
                     onChange={(e) => setNewGroupTitle(e.target.value)}
@@ -448,7 +491,15 @@ export function ResponsesScreen({
                   }`}
                 >
                   <div className="relative w-12 h-12 rounded-full bg-[#EDE6F7] text-[#6C53A8] flex items-center justify-center shrink-0">
-                    <Users className="w-6 h-6" />
+                    {g.avatar_url ? (
+                      <img
+                        src={g.avatar_url}
+                        alt={g.title}
+                        className="w-12 h-12 rounded-full object-cover border border-[#E6DDD2]"
+                      />
+                    ) : (
+                      <Users className="w-6 h-6" />
+                    )}
                     {g.unread_count > 0 && (
                       <span className="absolute -top-1 -right-1 min-w-5 h-5 px-1 rounded-full bg-[#FF4F79] text-white text-[10px] font-extrabold flex items-center justify-center shadow">
                         {g.unread_count > 9 ? '9+' : g.unread_count}

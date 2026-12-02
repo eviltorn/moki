@@ -348,8 +348,12 @@ export function GroupChatModal({
           <ArrowLeft className="w-4 h-4" />
         </button>
 
-        <div className="w-10 h-10 rounded-full bg-[#EDE6F7] text-[#6C53A8] flex items-center justify-center shrink-0">
-          <Users className="w-5 h-5" />
+        <div className="w-10 h-10 rounded-full bg-[#EDE6F7] text-[#6C53A8] flex items-center justify-center shrink-0 overflow-hidden">
+          {initialGroup.avatar_url ? (
+            <img src={initialGroup.avatar_url} alt={groupTitle} className="w-full h-full object-cover" />
+          ) : (
+            <Users className="w-5 h-5" />
+          )}
         </div>
 
         <div className="flex-1 min-w-0">

@@ -732,9 +732,9 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
                   <div key={req.id} className="p-3.5 rounded-2xl bg-white/5 border border-white/10 space-y-2.5">
                     <div className="flex items-center gap-2.5">
                       <img
-                        src={req.creator_avatar || '/artlink_logo.svg'}
+                        src={req.avatar_url || req.creator_avatar || '/artlink_logo.svg'}
                         alt=""
-                        className="w-9 h-9 rounded-full object-cover border border-white/15 shrink-0"
+                        className="w-10 h-10 rounded-full object-cover border border-white/15 shrink-0"
                       />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5 flex-wrap">

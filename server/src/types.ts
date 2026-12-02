@@ -157,6 +157,7 @@ export interface GroupChat {
   creator_avatar?: string;
   is_closed: boolean;
   is_nsfw?: boolean;
+  avatar_url?: string;
   status?: 'pending' | 'active' | 'rejected';
   member_count: number;
   is_member: boolean;

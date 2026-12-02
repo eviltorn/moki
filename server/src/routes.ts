@@ -1731,6 +1731,7 @@ export function createApiRoutes(): Hono<Env> {
         creator_id: Number(g.creator_id),
         is_closed: Boolean(g.is_closed),
         is_nsfw: Boolean(g.is_nsfw),
+        avatar_url: String(g.avatar_url ?? ''),
         status: (String(g.status || 'active') as 'pending' | 'active' | 'rejected'),
         member_count: memberCount,
         is_member: Boolean(myMember),
@@ -1759,11 +1760,14 @@ export function createApiRoutes(): Hono<Env> {
     const description = String(body.description ?? '').trim().slice(0, 240);
     const challengeId = body.challenge_id ? Number(body.challenge_id) : null;
     const isNsfw = body.is_nsfw ? 1 : 0;
+    const avatarUrl = String(body.avatar_url ?? '').trim().slice(0, 300);
     if (title.length < 2) return c.json({ error: 'Вкажіть назву групового чату' }, 400);
 
     const info = db
-      .prepare("INSERT INTO group_chats (title, description, challenge_id, creator_id, status, is_nsfw) VALUES (?, ?, ?, ?, 'active', ?)")
-      .run(title, description, challengeId, me.id, isNsfw);
+      .prepare(
+        "INSERT INTO group_chats (title, description, challenge_id, creator_id, status, is_nsfw, avatar_url) VALUES (?, ?, ?, ?, 'active', ?, ?)"
+      )
+      .run(title, description, challengeId, me.id, isNsfw, avatarUrl);
     const gid = Number(info.lastInsertRowid);
     db.prepare('INSERT OR IGNORE INTO group_chat_members (group_id, user_id) VALUES (?, ?)').run(gid, me.id);
     addModerationLog(me.id, me.display_name, 'create_group_chat', `Група #${gid}: ${title}${isNsfw ? ' (18+)' : ''}`);
@@ -1778,6 +1782,7 @@ export function createApiRoutes(): Hono<Env> {
     const title = String(body.title ?? '').trim().slice(0, 80);
     const description = String(body.description ?? '').trim().slice(0, 240);
     const isNsfw = Boolean(body.is_nsfw);
+    const avatarUrl = String(body.avatar_url ?? '').trim().slice(0, 300);
     if (title.length < 3) return c.json({ error: 'Назва чату має містити мінімум 3 символи' }, 400);
     if (description.length < 5) return c.json({ error: 'Опишіть тему чату (мінімум 5 символів)' }, 400);
     if (containsLinksOrMentions(title) || containsLinksOrMentions(description)) {
@@ -1797,8 +1802,10 @@ export function createApiRoutes(): Hono<Env> {
     }
 
     const info = db
-      .prepare("INSERT INTO group_chats (title, description, creator_id, status, is_nsfw) VALUES (?, ?, ?, 'pending', ?)")
-      .run(title, description, me.id, isNsfw ? 1 : 0);
+      .prepare(
+        "INSERT INTO group_chats (title, description, creator_id, status, is_nsfw, avatar_url) VALUES (?, ?, ?, 'pending', ?, ?)"
+      )
+      .run(title, description, me.id, isNsfw ? 1 : 0, avatarUrl);
     return c.json({ id: Number(info.lastInsertRowid), status: 'pending' }, 201);
   });
 
@@ -1824,6 +1831,7 @@ export function createApiRoutes(): Hono<Env> {
       creator_avatar: String(g.creator_avatar ?? ''),
       is_closed: Boolean(g.is_closed),
       is_nsfw: Boolean(g.is_nsfw),
+      avatar_url: String(g.avatar_url ?? ''),
       status: 'pending' as const,
       member_count: 0,
       is_member: false,

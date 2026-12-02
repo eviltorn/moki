@@ -546,9 +546,9 @@ export function App() {
     }
   };
 
-  const handleCreateGroup = async (title: string, description: string, isNsfw: boolean) => {
+  const handleCreateGroup = async (title: string, description: string, isNsfw: boolean, avatarUrl: string) => {
     try {
-      await api.adminCreateGroup(title, description, isNsfw);
+      await api.adminCreateGroup(title, description, isNsfw, avatarUrl);
       hapticSuccess();
       showToast('👥 Груповий чат створено!');
       const data = await api.getGroups();
@@ -558,9 +558,9 @@ export function App() {
     }
   };
 
-  const handleRequestGroup = async (title: string, description: string, isNsfw: boolean) => {
+  const handleRequestGroup = async (title: string, description: string, isNsfw: boolean, avatarUrl: string) => {
     try {
-      await api.requestGroup(title, description, isNsfw);
+      await api.requestGroup(title, description, isNsfw, avatarUrl);
       hapticSuccess();
       showToast('📩 Запит на груповий чат надіслано модераторам!');
     } catch (err) {
