@@ -249,6 +249,8 @@ export interface AdminOverview {
     application_title: string;
     application_author: string;
     application_author_id?: number;
+    mod_status?: 'new' | 'reviewed' | 'resolved';
+    handled_by?: string;
   }[];
   users: User[];
   logs: {
@@ -274,6 +276,8 @@ export interface AdminOverview {
     comment: string;
     screenshots: string[];
     is_read: boolean;
+    mod_status?: 'new' | 'reviewed' | 'resolved';
+    handled_by?: string;
     created_at: string;
   }[];
   polls?: {

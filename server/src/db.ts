@@ -269,6 +269,10 @@ ensureColumn('applications', 'availability', "TEXT NOT NULL DEFAULT 'open'");
 ensureColumn('applications', 'promoted_until', "TEXT NOT NULL DEFAULT ''");
 ensureColumn('applications', 'moderation_note', "TEXT NOT NULL DEFAULT ''");
 ensureColumn('feedback', 'is_read', 'INTEGER NOT NULL DEFAULT 0');
+ensureColumn('feedback', 'mod_status', "TEXT NOT NULL DEFAULT 'new'");
+ensureColumn('feedback', 'handled_by', "TEXT NOT NULL DEFAULT ''");
+ensureColumn('reports', 'mod_status', "TEXT NOT NULL DEFAULT 'new'");
+ensureColumn('reports', 'handled_by', "TEXT NOT NULL DEFAULT ''");
 ensureColumn('responses', 'kind', "TEXT NOT NULL DEFAULT 'response'");
 ensureColumn('responses', 'from_shared_tg', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('responses', 'to_shared_tg', 'INTEGER NOT NULL DEFAULT 0');
@@ -549,6 +553,8 @@ export function getOpenReports(): Report[] {
     application_title: String(r.application_title ?? ''),
     application_author: String(r.application_author ?? ''),
     application_author_id: Number(r.application_author_id ?? 0),
+    mod_status: (String(r.mod_status || 'new') as 'new' | 'reviewed' | 'resolved'),
+    handled_by: String(r.handled_by ?? ''),
   }));
 }
 

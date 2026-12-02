@@ -2757,6 +2757,8 @@ export function createApiRoutes(): Hono<Env> {
       comment: String(r.comment ?? ''),
       screenshots: JSON.parse(String(r.screenshots || '[]')) as string[],
       is_read: Boolean(r.is_read),
+      mod_status: (String(r.mod_status || 'new') as 'new' | 'reviewed' | 'resolved'),
+      handled_by: String(r.handled_by ?? ''),
       created_at: String(r.created_at ?? ''),
     }));
 
@@ -2976,6 +2978,36 @@ export function createApiRoutes(): Hono<Env> {
     return c.json({ ok: true });
   });
 
+  api.patch('/admin/reports/:id/status', async (c) => {
+    const admin = c.get('user');
+    const id = Number(c.req.param('id'));
+    const body = await c.req.json().catch(() => ({}));
+    const status = String(body.status ?? '');
+    if (!['new', 'reviewed', 'resolved'].includes(status)) {
+      return c.json({ error: 'Некоректний статус' }, 400);
+    }
+    const existing = db.prepare('SELECT id FROM reports WHERE id = ?').get(id);
+    if (!existing) return c.json({ error: 'Скаргу не знайдено' }, 404);
+
+    if (status === 'resolved') {
+      db.prepare("UPDATE reports SET status = 'resolved', mod_status = 'resolved', handled_by = ? WHERE id = ?").run(
+        admin.display_name,
+        id
+      );
+      addModerationLog(admin.id, admin.display_name, 'report_resolved', `Скарга #${id} позначена як вирішена`);
+    } else {
+      db.prepare('UPDATE reports SET mod_status = ?, handled_by = ? WHERE id = ?').run(
+        status,
+        status === 'new' ? '' : admin.display_name,
+        id
+      );
+      if (status === 'reviewed') {
+        addModerationLog(admin.id, admin.display_name, 'report_reviewed', `Скарга #${id} переглянута`);
+      }
+    }
+    return c.json({ ok: true, mod_status: status, handled_by: status === 'new' ? '' : admin.display_name });
+  });
+
   api.post('/admin/reports/:id/resolve', async (c) => {
     const admin = c.get('user');
     const id = Number(c.req.param('id'));
@@ -3069,6 +3101,34 @@ export function createApiRoutes(): Hono<Env> {
   api.post('/admin/feedback/mark-read', (c) => {
     db.prepare('UPDATE feedback SET is_read = 1 WHERE is_read = 0').run();
     return c.json({ ok: true });
+  });
+
+  api.patch('/admin/feedback/:id/status', async (c) => {
+    const admin = c.get('user');
+    const id = Number(c.req.param('id'));
+    const body = await c.req.json().catch(() => ({}));
+    const status = String(body.status ?? '');
+    if (!['new', 'reviewed', 'resolved'].includes(status)) {
+      return c.json({ error: 'Некоректний статус' }, 400);
+    }
+    const existing = db.prepare('SELECT id FROM feedback WHERE id = ?').get(id);
+    if (!existing) return c.json({ error: 'Відгук не знайдено' }, 404);
+
+    const handler = status === 'new' ? '' : admin.display_name;
+    db.prepare('UPDATE feedback SET is_read = 1, mod_status = ?, handled_by = ? WHERE id = ?').run(
+      status,
+      handler,
+      id
+    );
+    if (status !== 'new') {
+      addModerationLog(
+        admin.id,
+        admin.display_name,
+        `feedback_${status}`,
+        `Відгук #${id} -> ${status === 'reviewed' ? 'Переглянуто' : 'Вирішено'}`
+      );
+    }
+    return c.json({ ok: true, mod_status: status, handled_by: handler });
   });
 
   api.post('/admin/users/:id/toggle-patron', (c) => {

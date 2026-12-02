@@ -124,6 +124,38 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
     load();
   };
 
+  const handleReportModStatus = async (id: number, status: 'new' | 'reviewed' | 'resolved') => {
+    const res = await api.updateReportStatus(id, status);
+    if (status === 'resolved') {
+      setData((prev) => (prev ? { ...prev, reports: prev.reports.filter((r) => r.id !== id) } : prev));
+    } else {
+      setData((prev) =>
+        prev
+          ? {
+              ...prev,
+              reports: prev.reports.map((r) =>
+                r.id === id ? { ...r, mod_status: res.mod_status, handled_by: res.handled_by } : r
+              ),
+            }
+          : prev
+      );
+    }
+  };
+
+  const handleFeedbackModStatus = async (id: number, status: 'new' | 'reviewed' | 'resolved') => {
+    const res = await api.updateFeedbackStatus(id, status);
+    setData((prev) =>
+      prev
+        ? {
+            ...prev,
+            feedback: (prev.feedback ?? []).map((f) =>
+              f.id === id ? { ...f, is_read: true, mod_status: res.mod_status, handled_by: res.handled_by } : f
+            ),
+          }
+        : prev
+    );
+  };
+
   const handleToggleBan = async (id: number) => {
     await api.toggleBanUser(id);
     load();
@@ -798,14 +830,53 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
           data.reports.length === 0 ? (
             <p className="text-center py-10 text-sm text-white/60">Активних скарг немає ✅</p>
           ) : (
-            data.reports.map((r) => (
+            data.reports.map((r) => {
+              const rStatus = r.mod_status ?? 'new';
+              return (
               <div key={r.id} className="rounded-2xl bg-[#342C47] p-3.5 border border-white/10 space-y-2">
-                <div className="text-xs text-[#F3B76B] font-bold">
-                  Скарга від {r.reporter_name} на {r.application_author}
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="text-xs text-[#F3B76B] font-bold">
+                    Скарга від {r.reporter_name} на {r.application_author}
+                  </div>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold shrink-0 ${
+                      rStatus === 'reviewed'
+                        ? 'bg-sky-500/20 text-sky-300'
+                        : rStatus === 'resolved'
+                        ? 'bg-emerald-500/20 text-emerald-300'
+                        : 'bg-amber-500/20 text-amber-300'
+                    }`}
+                  >
+                    {rStatus === 'reviewed'
+                      ? `👀 Переглянуто${r.handled_by ? ` · ${r.handled_by}` : ''}`
+                      : rStatus === 'resolved'
+                      ? `✅ Вирішено${r.handled_by ? ` · ${r.handled_by}` : ''}`
+                      : '🟡 Нова'}
+                  </span>
                 </div>
                 <div className="text-sm font-extrabold">{r.application_title}</div>
                 <p className="text-xs text-white/80">{r.reason}</p>
                 <div className="grid grid-cols-2 gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => handleReportModStatus(r.id, rStatus === 'reviewed' ? 'new' : 'reviewed')}
+                    className={`py-1.5 rounded-xl text-[11px] font-extrabold flex items-center justify-center gap-1 cursor-pointer transition ${
+                      rStatus === 'reviewed'
+                        ? 'bg-sky-500/25 text-sky-200 border border-sky-400/40'
+                        : 'bg-white/8 hover:bg-white/15 text-white/80'
+                    }`}
+                  >
+                    👀 {rStatus === 'reviewed' ? 'Переглянуто' : 'Позначити переглянутим'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleReportModStatus(r.id, 'resolved')}
+                    className="py-1.5 rounded-xl bg-emerald-600/80 hover:bg-emerald-500 text-white text-[11px] font-extrabold flex items-center justify-center gap-1 cursor-pointer transition"
+                  >
+                    ✅ Вирішено
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
                   {r.application_author_id ? (
                     <button
                       type="button"
@@ -840,7 +911,8 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
                   </button>
                 </div>
               </div>
-            ))
+              );
+            })
           )
         ) : section === 'feedback' ? (
           !data.feedback || data.feedback.length === 0 ? (
@@ -901,7 +973,52 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
                   </div>
                 )}
                 {f.user_id ? (
-                  <div className="pt-1">
+                  <div className="space-y-2 pt-1">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                          f.mod_status === 'resolved'
+                            ? 'bg-emerald-500/20 text-emerald-300'
+                            : f.mod_status === 'reviewed'
+                            ? 'bg-sky-500/20 text-sky-300'
+                            : 'bg-amber-500/20 text-amber-300'
+                        }`}
+                      >
+                        {f.mod_status === 'resolved'
+                          ? `✅ Вирішено${f.handled_by ? ` · ${f.handled_by}` : ''}`
+                          : f.mod_status === 'reviewed'
+                          ? `👀 Переглянуто${f.handled_by ? ` · ${f.handled_by}` : ''}`
+                          : '🟡 Новий'}
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleFeedbackModStatus(f.id, f.mod_status === 'reviewed' ? 'new' : 'reviewed')
+                          }
+                          className={`px-2.5 py-1 rounded-lg text-[10px] font-extrabold cursor-pointer transition ${
+                            f.mod_status === 'reviewed'
+                              ? 'bg-sky-500/30 text-sky-200 border border-sky-400/40'
+                              : 'bg-white/10 hover:bg-white/15 text-white/80'
+                          }`}
+                        >
+                          👀 Переглянуто
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleFeedbackModStatus(f.id, f.mod_status === 'resolved' ? 'new' : 'resolved')
+                          }
+                          className={`px-2.5 py-1 rounded-lg text-[10px] font-extrabold cursor-pointer transition ${
+                            f.mod_status === 'resolved'
+                              ? 'bg-emerald-500/30 text-emerald-200 border border-emerald-400/40'
+                              : 'bg-white/10 hover:bg-white/15 text-white/80'
+                          }`}
+                        >
+                          ✅ Вирішено
+                        </button>
+                      </div>
+                    </div>
                     <button
                       type="button"
                       onClick={() => onAdminDirectChat(f.user_id!)}

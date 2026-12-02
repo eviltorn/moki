@@ -204,6 +204,8 @@ export interface Report {
   application_title?: string;
   application_author?: string;
   application_author_id?: number;
+  mod_status?: 'new' | 'reviewed' | 'resolved';
+  handled_by?: string;
 }
 
 export interface ModerationLog {

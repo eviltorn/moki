@@ -319,6 +319,22 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ action }),
     }),
+  updateReportStatus: (id: number, status: 'new' | 'reviewed' | 'resolved') =>
+    request<{ ok: boolean; mod_status: 'new' | 'reviewed' | 'resolved'; handled_by: string }>(
+      `/admin/reports/${id}/status`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+      }
+    ),
+  updateFeedbackStatus: (id: number, status: 'new' | 'reviewed' | 'resolved') =>
+    request<{ ok: boolean; mod_status: 'new' | 'reviewed' | 'resolved'; handled_by: string }>(
+      `/admin/feedback/${id}/status`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+      }
+    ),
   toggleBanUser: (id: number) =>
     request<{ is_banned: boolean }>(`/admin/users/${id}/toggle-ban`, { method: 'POST' }),
   setUserRole: (id: number, role: 'moderator' | 'user') =>
