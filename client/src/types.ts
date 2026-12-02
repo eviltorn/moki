@@ -248,6 +248,7 @@ export interface AdminOverview {
     reporter_name: string;
     application_title: string;
     application_author: string;
+    application_author_id?: number;
   }[];
   users: User[];
   logs: {

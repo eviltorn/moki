@@ -805,7 +805,27 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
                 </div>
                 <div className="text-sm font-extrabold">{r.application_title}</div>
                 <p className="text-xs text-white/80">{r.reason}</p>
-                <div className="flex gap-2 pt-1">
+                <div className="grid grid-cols-2 gap-2 pt-1">
+                  {r.application_author_id ? (
+                    <button
+                      type="button"
+                      onClick={() => handleOpenUserProfile(r.application_author_id!)}
+                      className="py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-extrabold flex items-center justify-center gap-1 cursor-pointer"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      Профіль порушника
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    onClick={() => onAdminDirectChat(r.reporter_id)}
+                    className="py-2 rounded-xl bg-[#6C53A8] hover:bg-[#5B4394] text-xs font-extrabold flex items-center justify-center gap-1 cursor-pointer"
+                  >
+                    <MessageCircle className="w-3.5 h-3.5" />
+                    Відповісти скаржнику
+                  </button>
+                </div>
+                <div className="flex gap-2">
                   <button
                     onClick={() => handleResolveReport(r.id, 'remove_app')}
                     className="flex-1 py-2 rounded-xl bg-[#E47982] text-xs font-extrabold cursor-pointer"
@@ -880,6 +900,18 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
                     ))}
                   </div>
                 )}
+                {f.user_id ? (
+                  <div className="pt-1">
+                    <button
+                      type="button"
+                      onClick={() => onAdminDirectChat(f.user_id!)}
+                      className="w-full py-2 rounded-xl bg-[#6C53A8] hover:bg-[#5B4394] text-white text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <MessageCircle className="w-3.5 h-3.5" />
+                      Відповісти автору (технічний чат)
+                    </button>
+                  </div>
+                ) : null}
               </div>
             ))
           )

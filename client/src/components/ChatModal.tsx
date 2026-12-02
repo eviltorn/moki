@@ -465,7 +465,7 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
             Почніть розмову! Напишіть перше повідомлення 👋
           </div>
         ) : (
-          messages.map((m) => {
+          messages.map((m, msgIdx) => {
             const mine = m.sender_id === currentUser.id;
             const isSystemShare = m.text.startsWith('🔗 ');
             if (isSystemShare) {
@@ -500,11 +500,13 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
                   isHighlighted ? 'ring-2 ring-[#F3B76B] bg-[#F3B76B]/15 p-1 -m-1' : ''
                 }`}
               >
-                {/* Floating Emoji Reaction Picker ABOVE the bubble (never shifts layout!) */}
+                {/* Floating Emoji Reaction Picker (below for first message so header never clips it) */}
                 {showPicker && (
                   <div
                     onClick={(e) => e.stopPropagation()}
-                    className={`absolute bottom-full mb-1.5 ${
+                    className={`absolute ${
+                      msgIdx === 0 ? 'top-full mt-1.5' : 'bottom-full mb-1.5'
+                    } ${
                       mine ? 'right-0' : 'left-0'
                     } flex items-center gap-1 px-2 py-1 rounded-full bg-[#2B243A] border border-white/15 shadow-xl z-30`}
                   >

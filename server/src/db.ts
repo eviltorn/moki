@@ -529,7 +529,7 @@ export function getModerationLogs(): ModerationLog[] {
 export function getOpenReports(): Report[] {
   const rows = db
     .prepare(`
-      SELECT r.*, u.display_name AS reporter_name, a.title AS application_title, au.display_name AS application_author
+      SELECT r.*, u.display_name AS reporter_name, a.title AS application_title, a.user_id AS application_author_id, au.display_name AS application_author
       FROM reports r
       JOIN users u ON u.id = r.reporter_id
       JOIN applications a ON a.id = r.application_id
@@ -548,6 +548,7 @@ export function getOpenReports(): Report[] {
     reporter_name: String(r.reporter_name ?? ''),
     application_title: String(r.application_title ?? ''),
     application_author: String(r.application_author ?? ''),
+    application_author_id: Number(r.application_author_id ?? 0),
   }));
 }
 

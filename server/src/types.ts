@@ -203,6 +203,7 @@ export interface Report {
   reporter_name?: string;
   application_title?: string;
   application_author?: string;
+  application_author_id?: number;
 }
 
 export interface ModerationLog {
