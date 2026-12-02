@@ -389,8 +389,8 @@ export function computeUserAchievements(user: User): AchievementItem[] {
     },
     {
       id: 'rainbow',
-      title: 'Райдуга',
-      description: 'Зміни активний бейдж у профілі 10 разів',
+      title: 'Веселка',
+      description: 'Приміряй різні барви на свій профіль знову і знову',
       category: 'special',
       icon: '/achieves/rainbow.svg',
       badge_icon: '/badges/badge_rainbow.svg?v=2',
@@ -400,7 +400,7 @@ export function computeUserAchievements(user: User): AchievementItem[] {
     {
       id: 'indecisive',
       title: 'Нерішучість',
-      description: '5 разів поспіль почни дію (меню, форму, створення анкети) і натисни "Скасувати"',
+      description: 'Почни, передумай, скасуй... і повтори так кілька разів поспіль',
       category: 'special',
       icon: '/achieves/indecisive.svg',
       badge_icon: '/badges/badge_indecisive.svg?v=2',
@@ -420,7 +420,7 @@ export function computeUserAchievements(user: User): AchievementItem[] {
     {
       id: 'disco',
       title: 'Дискотека',
-      description: 'Перемкни світлу і темну тему 10 разів поспіль за 10 секунд',
+      description: 'Увімкни світломузику у застосунку - день, ніч, день, ніч... і так дуже швидко!',
       category: 'special',
       icon: '/achieves/disco.svg',
       badge_icon: '/badges/badge_disco.svg?v=2',
@@ -430,7 +430,7 @@ export function computeUserAchievements(user: User): AchievementItem[] {
     {
       id: 'matrix',
       title: 'Матриця',
-      description: 'Встигни натиснути на кнопку або іконку, що раптово почала глючити',
+      description: 'Вияви збій у матриці та встигни його виправити',
       category: 'special',
       icon: '/achieves/matrix.svg',
       badge_icon: '/badges/badge_matrix.svg?v=2',
@@ -454,7 +454,7 @@ export function computeUserAchievements(user: User): AchievementItem[] {
     {
       id: 'virus',
       title: 'Вірус',
-      description: 'Зазирни у профіль або анкету людини, яка вже має цей бейдж',
+      description: 'Обережно: у спільноті MOKI ходить щось заразне... достатньо лише зазирнути не в той профіль',
       category: 'special',
       icon: '/achieves/virus.svg',
       badge_icon: '/badges/badge_virus.svg?v=2',
@@ -524,7 +524,7 @@ export function computeUserAchievements(user: User): AchievementItem[] {
   items.push({
     id: 'gray_cardinal',
     title: 'Сірий кардинал',
-    description: 'Збери 10+ ачівок, але залиш слоти для бейджів у профілі повністю порожніми',
+    description: 'Мати безліч заслуг, але тримати свій профіль у тіні без жодної нагороди на виду',
     category: 'special',
     icon: '/achieves/gray_cardinal.svg',
     badge_icon: '/badges/badge_gray_cardinal.svg?v=2',

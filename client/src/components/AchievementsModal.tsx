@@ -71,7 +71,7 @@ export function AchievementsModal({ onClose }: Props) {
         setItems((prev) => prev.map((a) => ({ ...a, pinned: pinnedSet.has(a.id) })));
       }
       const toastText = res.rainbow_unlocked
-        ? '🌈 Відкрито ачівку "Райдуга"!'
+        ? '🌈 Відкрито ачівку "Веселка"!'
         : res.gray_cardinal_unlocked
         ? '👑 Відкрито ачівку "Сірий кардинал"!'
         : undefined;
