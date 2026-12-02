@@ -878,6 +878,7 @@ export function App() {
                 <FiltersModal
                   key="filters-modal"
                   initial={filters}
+                  canShowNsfw={me.user.age === null || me.user.age >= 16}
                   onClose={() => {
                     recordActionCancel();
                     setShowFilters(false);

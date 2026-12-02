@@ -322,13 +322,14 @@ export function createApiRoutes(): Hono<Env> {
     const displayName = typeof body.display_name === 'string' ? body.display_name.trim().slice(0, 60) : user.display_name;
     const username = typeof body.username === 'string' ? body.username.replace(/^@/, '').trim().slice(0, 40) : user.username;
     const ageRaw = body.age === undefined || body.age === null || body.age === '' ? null : Number(body.age);
-    if (ageRaw !== null && (!Number.isFinite(ageRaw) || ageRaw < 12 || ageRaw > 99)) {
-      return c.json({ error: 'Користуватися MOKI дозволено з 12 років (вкажіть вік від 12 до 99).' }, 400);
+    if (ageRaw !== null && (!Number.isFinite(ageRaw) || ageRaw < 13 || ageRaw > 70)) {
+      return c.json({ error: 'Вкажіть реальний вік від 13 до 70 років.' }, 400);
     }
     const age = ageRaw !== null ? Math.floor(ageRaw) : user.age;
+    const initialAge = user.initial_age !== null && user.initial_age !== undefined ? user.initial_age : age;
     const gender = typeof body.gender === 'string' ? body.gender : user.gender;
     const requestedNsfw = typeof body.show_nsfw === 'boolean' ? body.show_nsfw : user.show_nsfw;
-    const showNsfw = age !== null && age < 18 ? 0 : requestedNsfw ? 1 : 0;
+    const showNsfw = age !== null && age < 16 ? 0 : requestedNsfw ? 1 : 0;
     const notificationsEnabled =
       typeof body.notifications_enabled === 'boolean'
         ? body.notifications_enabled
@@ -361,12 +362,13 @@ export function createApiRoutes(): Hono<Env> {
 
     db.prepare(
       `UPDATE users
-       SET display_name = ?, username = ?, age = ?, gender = ?, show_nsfw = ?, notifications_enabled = ?, bio = ?, tags = ?, experience = ?, timezone = ?, portfolio_url = ?, avatar_url = ?, cover_url = ?, is_online = ?
+       SET display_name = ?, username = ?, age = ?, initial_age = ?, gender = ?, show_nsfw = ?, notifications_enabled = ?, bio = ?, tags = ?, experience = ?, timezone = ?, portfolio_url = ?, avatar_url = ?, cover_url = ?, is_online = ?
        WHERE id = ?`
     ).run(
       displayName || user.display_name,
       username,
       age,
+      initialAge,
       gender,
       showNsfw,
       notificationsEnabled,
@@ -394,7 +396,7 @@ export function createApiRoutes(): Hono<Env> {
     const gender = c.req.query('gender') ?? '';
     const activeOnly = c.req.query('active_only') === 'true';
     const hideAi = c.req.query('hide_ai') === 'true';
-    const showNsfw = c.req.query('show_nsfw') === 'true' || user.show_nsfw;
+    const showNsfw = (user.age === null || user.age >= 16) && (c.req.query('show_nsfw') === 'true' || user.show_nsfw);
     const ageMin = Number(c.req.query('age_min') ?? '0') || 0;
     const ageMax = Number(c.req.query('age_max') ?? '0') || 0;
 

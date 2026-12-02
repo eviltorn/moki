@@ -7,11 +7,12 @@ import { TagSelector } from './TagSelector';
 
 interface Props {
   initial: FilterState;
+  canShowNsfw?: boolean;
   onClose: () => void;
   onApply: (next: FilterState) => void;
 }
 
-export function FiltersModal({ initial, onClose, onApply }: Props) {
+export function FiltersModal({ initial, canShowNsfw = true, onClose, onApply }: Props) {
   const [state, setState] = useState<FilterState>(initial);
 
   const toggleCategory = (cat: AppCategory) => {
@@ -169,11 +170,13 @@ export function FiltersModal({ initial, onClose, onApply }: Props) {
             checked={state.hideAi}
             onToggle={() => setState((s) => ({ ...s, hideAi: !s.hideAi }))}
           />
-          <ToggleRow
-            label="Показувати 18+ NSFW (мені є 18)"
-            checked={state.showNsfw}
-            onToggle={() => setState((s) => ({ ...s, showNsfw: !s.showNsfw }))}
-          />
+          {canShowNsfw && (
+            <ToggleRow
+              label="Показувати 18+ NSFW (мені є 18)"
+              checked={state.showNsfw}
+              onToggle={() => setState((s) => ({ ...s, showNsfw: !s.showNsfw }))}
+            />
+          )}
         </div>
       </div>
 

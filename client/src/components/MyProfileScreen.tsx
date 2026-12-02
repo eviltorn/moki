@@ -74,7 +74,7 @@ export function MyProfileScreen({
         username,
         age: age ? Number(age) : null,
         gender,
-        show_nsfw: age && Number(age) < 18 ? false : showNsfw,
+        show_nsfw: age && Number(age) < 16 ? false : showNsfw,
         bio,
         experience,
         tags,
@@ -643,8 +643,8 @@ export function MyProfileScreen({
                 <label className="text-xs font-extrabold text-[#6F6680]">Вік (12+)</label>
                 <input
                   type="number"
-                  min={12}
-                  max={99}
+                  min={13}
+                  max={70}
                   value={age}
                   onChange={(e) => setAge(e.target.value)}
                   placeholder="18"
@@ -694,15 +694,17 @@ export function MyProfileScreen({
               />
             </div>
 
-            <label className="flex items-center justify-between p-3 rounded-xl bg-white border border-[#E4DAD0] cursor-pointer">
-              <span className="text-xs font-extrabold text-[#2B243A]">Показувати 18+ NSFW анкети (мені є 18)</span>
-              <input
-                type="checkbox"
-                checked={showNsfw}
-                onChange={(e) => setShowNsfw(e.target.checked)}
-                className="w-4 h-4 accent-[#6C53A8]"
-              />
-            </label>
+            {(!age || Number(age) >= 16) && (
+              <label className="flex items-center justify-between p-3 rounded-xl bg-white border border-[#E4DAD0] cursor-pointer">
+                <span className="text-xs font-extrabold text-[#2B243A]">Показувати 18+ NSFW анкети (мені є 18)</span>
+                <input
+                  type="checkbox"
+                  checked={showNsfw}
+                  onChange={(e) => setShowNsfw(e.target.checked)}
+                  className="w-4 h-4 accent-[#6C53A8]"
+                />
+              </label>
+            )}
 
             <div>
               <label className="text-xs font-extrabold text-[#6F6680] block mb-1.5">Ваші напрямки та теги</label>

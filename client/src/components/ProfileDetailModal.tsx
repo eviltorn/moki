@@ -251,6 +251,14 @@ export function ProfileDetailModal({
                   {author?.display_name}
                   {author?.age ? `, ${author.age}` : ''}
                 </h2>
+                {author?.initial_age && author.age && author.initial_age !== author.age && (
+                  <span
+                    className="px-1.5 py-0.5 rounded-full bg-[#EFECE8] text-[#6F6680] text-[10px] font-bold"
+                    title="Початково вказаний вік при реєстрації"
+                  >
+                    раніше: {author.initial_age}
+                  </span>
+                )}
                 {genderShort && (
                   <span className="px-2 py-0.5 rounded-full bg-[#EDE6F7] text-[#5B4196] text-[10px] font-extrabold">
                     {genderShort}

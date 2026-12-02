@@ -248,18 +248,20 @@ export function SettingsModal({
               className="w-4 h-4 accent-[#6C53A8]"
             />
           </label>
-          <label className="flex items-center justify-between p-3.5 rounded-2xl bg-white border border-[#E4DAD0] cursor-pointer">
-            <span className="text-xs font-extrabold text-[#2B243A]">Показувати 18+ NSFW анкети (мені є 18)</span>
-            <input
-              type="checkbox"
-              checked={showNsfw}
-              onChange={(e) => {
-                setShowNsfw(e.target.checked);
-                onUpdateUser({ show_nsfw: e.target.checked });
-              }}
-              className="w-4 h-4 accent-[#6C53A8]"
-            />
-          </label>
+          {(user.age === null || user.age >= 16) && (
+            <label className="flex items-center justify-between p-3.5 rounded-2xl bg-white border border-[#E4DAD0] cursor-pointer">
+              <span className="text-xs font-extrabold text-[#2B243A]">Показувати 18+ NSFW анкети (мені є 18)</span>
+              <input
+                type="checkbox"
+                checked={showNsfw}
+                onChange={(e) => {
+                  setShowNsfw(e.target.checked);
+                  onUpdateUser({ show_nsfw: e.target.checked });
+                }}
+                className="w-4 h-4 accent-[#6C53A8]"
+              />
+            </label>
+          )}
         </div>
 
         {/* Invite & Feedback */}

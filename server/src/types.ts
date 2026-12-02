@@ -25,6 +25,7 @@ export interface User {
   username: string;
   display_name: string;
   age: number | null;
+  initial_age?: number | null;
   gender: GenderOption;
   show_nsfw: boolean;
   notifications_enabled: boolean;
