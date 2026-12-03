@@ -62,6 +62,7 @@ export function GroupChatModal({
   const [replyTo, setReplyTo] = useState<GroupChatMessage | null>(null);
   const [highlightedMsgId, setHighlightedMsgId] = useState<number | null>(null);
   const [selectedMember, setSelectedMember] = useState<GroupChatMember | null>(null);
+  const [confirmAction, setConfirmAction] = useState<'leave' | 'close' | null>(null);
   const [lightboxState, setLightboxState] = useState<{ images: string[]; index: number } | null>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
@@ -364,16 +365,24 @@ export function GroupChatModal({
     }
   };
 
-  const handleLeave = async () => {
-    if (!window.confirm('Вийти з цього групового чату?')) return;
-    await api.leaveGroup(initialGroup.id).catch(() => {});
-    onLeftOrClosed();
+  const handleLeave = () => {
+    setConfirmAction('leave');
   };
 
-  const handleCloseGroup = async () => {
-    if (!window.confirm('Закрити цей груповий чат для всіх учасників?')) return;
-    await api.adminCloseGroup(initialGroup.id).catch(() => {});
-    onLeftOrClosed();
+  const handleCloseGroup = () => {
+    setConfirmAction('close');
+  };
+
+  const executeConfirmAction = async () => {
+    const act = confirmAction;
+    setConfirmAction(null);
+    if (act === 'leave') {
+      await api.leaveGroup(initialGroup.id).catch(() => {});
+      onLeftOrClosed();
+    } else if (act === 'close') {
+      await api.adminCloseGroup(initialGroup.id).catch(() => {});
+      onLeftOrClosed();
+    }
   };
 
   return (
@@ -1093,6 +1102,43 @@ export function GroupChatModal({
           <Send className="w-4 h-4" />
         </button>
       </form>
+
+      {confirmAction && (
+        <div
+          onClick={() => setConfirmAction(null)}
+          className="absolute inset-0 z-50 bg-[#1B1626]/70 backdrop-blur-xs flex items-center justify-center p-5"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-xs rounded-3xl bg-[#FBF7F2] border border-[#EAE1D7] p-5 shadow-2xl space-y-3 text-center"
+          >
+            <div className="text-base font-extrabold text-[#2B243A]">
+              {confirmAction === 'leave' ? 'Вийти з групового чату?' : 'Закрити груповий чат?'}
+            </div>
+            <p className="text-xs text-[#6F6680] leading-relaxed">
+              {confirmAction === 'leave'
+                ? 'Ви більше не отримуватимете сповіщень з цієї групи. За потреби зможете повернутися пізніше.'
+                : 'Чат буде закрито для всіх учасників.'}
+            </p>
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setConfirmAction(null)}
+                className="py-2.5 rounded-xl border border-[#E4DAD0] text-xs font-extrabold text-[#6F6680] cursor-pointer"
+              >
+                Скасувати
+              </button>
+              <button
+                type="button"
+                onClick={executeConfirmAction}
+                className="py-2.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-xs font-extrabold cursor-pointer"
+              >
+                {confirmAction === 'leave' ? 'Вийти' : 'Закрити'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {lightboxState && (
         <ZoomableLightbox
