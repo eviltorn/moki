@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import { Home, MessageSquareHeart, PlusSquare, Search, User as UserIcon } from 'lucide-react';
 import { api } from './api';
@@ -13,7 +13,9 @@ import { MyProfileScreen } from './components/MyProfileScreen';
 import { ProfileDetailModal } from './components/ProfileDetailModal';
 import { FiltersModal } from './components/FiltersModal';
 import { RespondModal } from './components/RespondModal';
-import { AdminPanelScreen } from './components/AdminPanelScreen';
+const AdminPanelScreen = lazy(() =>
+  import('./components/AdminPanelScreen').then((m) => ({ default: m.AdminPanelScreen }))
+);
 import { SettingsModal } from './components/SettingsModal';
 import { InviteFriendsModal } from './components/InviteFriendsModal';
 import { FeedbackModal } from './components/FeedbackModal';
@@ -975,17 +977,25 @@ export function App() {
               )}
 
               {showAdmin && (
-                <AdminPanelScreen
+                <Suspense
                   key="admin-modal"
-                  currentUser={me.user}
-                  onRespondApp={(app) => setRespondTarget(app)}
-                  onAdminDirectChat={handleAdminDirectChat}
-                  onToggleFavorite={handleToggleFavorite}
-                  onClose={() => {
-                    setShowAdmin(false);
-                    refreshAll();
-                  }}
-                />
+                  fallback={
+                    <div className="absolute inset-0 z-50 bg-[#2B243A] flex items-center justify-center text-white/75 text-xs font-bold">
+                      Завантаження адмін-панелі...
+                    </div>
+                  }
+                >
+                  <AdminPanelScreen
+                    currentUser={me.user}
+                    onRespondApp={(app) => setRespondTarget(app)}
+                    onAdminDirectChat={handleAdminDirectChat}
+                    onToggleFavorite={handleToggleFavorite}
+                    onClose={() => {
+                      setShowAdmin(false);
+                      refreshAll();
+                    }}
+                  />
+                </Suspense>
               )}
 
               {showSettings && (

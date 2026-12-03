@@ -1,0 +1,687 @@
+import {
+  addModerationLog,
+  db,
+  getModerationLogs,
+  getOpenReports,
+  getSetting,
+  getUserById,
+  mapApplication,
+  mapUser,
+  setSetting,
+} from '../db.js';
+import { notifyUser } from '../bot.js';
+import type { ApiRouter, RouteContext } from './shared.js';
+
+export function registerAdminRoutes(api: ApiRouter, ctx: RouteContext): void {
+  const { enrichApps } = ctx;
+
+  // --- Admin Panel ---
+  api.use('/admin/*', async (c, next) => {
+    const user = c.get('user');
+    if (!user.is_admin) return c.json({ error: 'Доступ лише для адміністраторів' }, 403);
+    await next();
+  });
+
+  api.get('/admin/overview', (c) => {
+    const pendingRows = db
+      .prepare("SELECT * FROM applications WHERE status = 'pending' ORDER BY id DESC")
+      .all() as Record<string, unknown>[];
+    const reports = getOpenReports();
+    const usersRows = db
+      .prepare(
+        `SELECT u.*, (SELECT COUNT(*) FROM applications a WHERE a.user_id = u.id) AS apps_count
+         FROM users u
+         ORDER BY u.id DESC`
+      )
+      .all() as Record<string, unknown>[];
+    const logs = getModerationLogs();
+    const feedbackRows = db
+      .prepare(
+        `SELECT f.*, u.display_name AS user_name, u.username AS user_username,
+                (SELECT COUNT(*) FROM applications a WHERE a.user_id = u.id) AS apps_count
+         FROM feedback f
+         JOIN users u ON u.id = f.user_id
+         ORDER BY f.id DESC LIMIT 50`
+      )
+      .all() as Record<string, unknown>[];
+
+    const feedback = feedbackRows.map((r) => ({
+      id: Number(r.id),
+      user_id: Number(r.user_id),
+      user_name: String(r.user_name ?? ''),
+      user_username: String(r.user_username ?? ''),
+      apps_count: Number(r.apps_count ?? 0),
+      functionality: Number(r.functionality),
+      usability: Number(r.usability),
+      usefulness: Number(r.usefulness),
+      performance: Number(r.performance),
+      mood: Number(r.mood),
+      reasons: JSON.parse(String(r.reasons || '[]')) as string[],
+      comment: String(r.comment ?? ''),
+      screenshots: JSON.parse(String(r.screenshots || '[]')) as string[],
+      is_read: Boolean(r.is_read),
+      mod_status: (String(r.mod_status || 'new') as 'new' | 'reviewed' | 'resolved'),
+      handled_by: String(r.handled_by ?? ''),
+      created_at: String(r.created_at ?? ''),
+    }));
+
+    const totalUsers = usersRows.length;
+    const usersWithApps = (
+      db.prepare('SELECT COUNT(DISTINCT user_id) as c FROM applications').get() as { c: number }
+    ).c;
+    const activeApps = (
+      db.prepare("SELECT COUNT(*) as c FROM applications WHERE status = 'active'").get() as { c: number }
+    ).c;
+    const totalResponses = (db.prepare('SELECT COUNT(*) as c FROM responses').get() as { c: number }).c;
+    const totalLikes = (
+      db.prepare("SELECT COUNT(*) as c FROM responses WHERE kind = 'like'").get() as { c: number }
+    ).c;
+    const totalMatches = (
+      db.prepare("SELECT COUNT(*) as c FROM responses WHERE status = 'accepted'").get() as { c: number }
+    ).c;
+    const totalMessages = (db.prepare('SELECT COUNT(*) as c FROM chat_messages').get() as { c: number }).c;
+    const activeChats = (
+      db.prepare('SELECT COUNT(DISTINCT response_id) as c FROM chat_messages').get() as { c: number }
+    ).c;
+
+    const now = new Date();
+    const kyivFmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Kyiv' });
+    const todayStr = kyivFmt.format(now);
+    const weekAgoStr = kyivFmt.format(new Date(now.getTime() - 6 * 86_400_000));
+
+    const new24h = (
+      db.prepare("SELECT COUNT(*) as c FROM users WHERE created_at >= datetime('now', '-1 day')").get() as { c: number }
+    ).c;
+    const new7d = (
+      db.prepare("SELECT COUNT(*) as c FROM users WHERE created_at >= datetime('now', '-7 days')").get() as { c: number }
+    ).c;
+    const active24h = (
+      db
+        .prepare("SELECT COUNT(*) as c FROM users WHERE last_visit_date = ? OR created_at >= datetime('now', '-1 day')")
+        .get(todayStr) as { c: number }
+    ).c;
+    const active7d = (
+      db
+        .prepare(
+          "SELECT COUNT(*) as c FROM users WHERE last_visit_date >= ? OR created_at >= datetime('now', '-7 days')"
+        )
+        .get(weekAgoStr) as { c: number }
+    ).c;
+    const filledProfiles = (
+      db
+        .prepare("SELECT COUNT(*) as c FROM users WHERE (bio != '' OR age IS NOT NULL OR (tags != '[]' AND tags != ''))")
+        .get() as { c: number }
+    ).c;
+    const usersWhoResponded = (
+      db.prepare('SELECT COUNT(DISTINCT from_user_id) as c FROM responses').get() as { c: number }
+    ).c;
+    const ageUnder18 = (
+      db.prepare('SELECT COUNT(*) as c FROM users WHERE age IS NOT NULL AND age < 18').get() as { c: number }
+    ).c;
+    const age18Plus = (
+      db.prepare('SELECT COUNT(*) as c FROM users WHERE age IS NOT NULL AND age >= 18').get() as { c: number }
+    ).c;
+    const ageUnknown = (
+      db.prepare('SELECT COUNT(*) as c FROM users WHERE age IS NULL').get() as { c: number }
+    ).c;
+    const genderFemale = (
+      db.prepare("SELECT COUNT(*) as c FROM users WHERE gender = 'female'").get() as { c: number }
+    ).c;
+    const genderMale = (
+      db.prepare("SELECT COUNT(*) as c FROM users WHERE gender = 'male'").get() as { c: number }
+    ).c;
+    const twoWayChats = (
+      db
+        .prepare(
+          `SELECT COUNT(*) as c FROM (
+             SELECT response_id FROM chat_messages
+             GROUP BY response_id
+             HAVING COUNT(DISTINCT sender_id) >= 2 AND COUNT(*) >= 6
+           )`
+        )
+        .get() as { c: number }
+    ).c;
+    const longChats = (
+      db
+        .prepare(
+          `SELECT COUNT(*) as c FROM (
+             SELECT response_id FROM chat_messages
+             GROUP BY response_id
+             HAVING COUNT(DISTINCT sender_id) >= 2 AND COUNT(*) >= 15
+           )`
+        )
+        .get() as { c: number }
+    ).c;
+    const tgSharedChats = (
+      db
+        .prepare(
+          "SELECT COUNT(*) as c FROM responses WHERE status = 'accepted' AND (from_shared_tg = 1 OR to_shared_tg = 1)"
+        )
+        .get() as { c: number }
+    ).c;
+
+    const pollRows = db.prepare('SELECT * FROM polls ORDER BY id DESC LIMIT 10').all() as Record<string, unknown>[];
+    const polls = pollRows.map((p) => {
+      const pid = Number(p.id);
+      const opts: string[] = JSON.parse(String(p.options || '[]'));
+      const voteRows = db
+        .prepare('SELECT option_index, COUNT(*) as c FROM poll_votes WHERE poll_id = ? GROUP BY option_index')
+        .all(pid) as { option_index: number; c: number }[];
+      const counts = opts.map((_, idx) => voteRows.find((v) => Number(v.option_index) === idx)?.c ?? 0);
+      const total = counts.reduce((s, n) => s + n, 0);
+      return {
+        id: pid,
+        question: String(p.question ?? ''),
+        options: opts,
+        counts,
+        total_votes: total,
+        is_active: Boolean(p.is_active),
+        created_at: String(p.created_at ?? ''),
+      };
+    });
+
+    return c.json({
+      pending_applications: enrichApps(pendingRows, c.get('user').id),
+      reports,
+      users: usersRows.map((r) => ({ ...mapUser(r), apps_count: Number(r.apps_count ?? 0) })),
+      logs,
+      feedback,
+      polls,
+      analytics: {
+        total_users: totalUsers,
+        users_with_apps: usersWithApps,
+        users_without_apps: Math.max(0, totalUsers - usersWithApps),
+        active_apps: activeApps,
+        total_responses: totalResponses,
+        total_likes: totalLikes,
+        total_matches: totalMatches,
+        total_messages: totalMessages,
+        active_chats: activeChats,
+        two_way_chats: twoWayChats,
+        long_chats: longChats,
+        tg_shared_chats: tgSharedChats,
+        new_24h: new24h,
+        new_7d: new7d,
+        active_24h: active24h,
+        active_7d: active7d,
+        filled_profiles: filledProfiles,
+        users_who_responded: usersWhoResponded,
+        age_under_18: ageUnder18,
+        age_18_plus: age18Plus,
+        age_unknown: ageUnknown,
+        gender_female: genderFemale,
+        gender_male: genderMale,
+      },
+      rules: getSetting('rules', ''),
+      premoderation: getSetting('premoderation', 'false') === 'true',
+    });
+  });
+
+  api.post('/admin/applications/:id/moderate', async (c) => {
+    const admin = c.get('user');
+    const id = Number(c.req.param('id'));
+    const body = await c.req.json();
+    const decision = body.decision === 'approve' ? 'active' : 'rejected';
+
+    const row = db.prepare('SELECT * FROM applications WHERE id = ?').get(id) as Record<string, unknown> | undefined;
+    if (!row) return c.json({ error: 'Заявку не знайдено' }, 404);
+
+    db.prepare('UPDATE applications SET status = ? WHERE id = ?').run(decision, id);
+    const author = getUserById(Number(row.user_id));
+    addModerationLog(
+      admin.id,
+      admin.display_name,
+      decision === 'active' ? 'Схвалено анкету' : 'Відхилено анкету',
+      `${author?.display_name ?? 'Юзер'} - "${String(row.title)}"`
+    );
+
+    return c.json({ ok: true });
+  });
+
+  api.post('/admin/applications/:id/flags', async (c) => {
+    const admin = c.get('user');
+    const id = Number(c.req.param('id'));
+    const body = await c.req.json();
+    const row = db.prepare('SELECT * FROM applications WHERE id = ?').get(id) as Record<string, unknown> | undefined;
+    if (!row) return c.json({ error: 'Заявку не знайдено' }, 404);
+
+    if (typeof body.is_ai === 'boolean') {
+      db.prepare('UPDATE applications SET is_ai = ? WHERE id = ?').run(body.is_ai ? 1 : 0, id);
+    }
+    if (typeof body.age_rating === 'string' && ['all', '16+', '18+'].includes(body.age_rating)) {
+      db.prepare('UPDATE applications SET age_rating = ?, age_rating_locked = 1 WHERE id = ?').run(body.age_rating, id);
+    }
+    if (typeof body.remove_artwork_index === 'number') {
+      const curArtworks = JSON.parse(String(row.artworks || '[]')) as string[];
+      if (body.remove_artwork_index >= 0 && body.remove_artwork_index < curArtworks.length) {
+        curArtworks.splice(body.remove_artwork_index, 1);
+        db.prepare('UPDATE applications SET artworks = ? WHERE id = ?').run(JSON.stringify(curArtworks), id);
+      }
+    }
+    if (typeof body.revision_note === 'string' && body.revision_note.trim()) {
+      const note = body.revision_note.trim().slice(0, 400);
+      db.prepare("UPDATE applications SET status = 'revision', moderation_note = ? WHERE id = ?").run(note, id);
+      const author = getUserById(Number(row.user_id));
+      if (author && author.notifications_enabled) {
+        await notifyUser(
+          author.telegram_id,
+          `⚠️ <b>Анкету "${String(row.title)}" відправлено на доопрацювання</b>\n\nКоментар модератора: ${note}\n\nВідредагуйте опис у розділі "Профіль -> Мої заявки", і вона повернеться на перевірку.`,
+          process.env.WEBAPP_URL
+        );
+      }
+      addModerationLog(admin.id, admin.display_name, 'Відправлено на доопрацювання', `Заявка #${id}: ${note.slice(0, 80)}`);
+      return c.json({ ok: true, sent_to_revision: true });
+    }
+    if (body.delete_app === true) {
+      db.prepare("UPDATE applications SET status = 'archived' WHERE id = ?").run(id);
+      addModerationLog(admin.id, admin.display_name, 'Видалено анкету модератором', `Заявка #${id} - "${String(row.title)}"`);
+      return c.json({ ok: true, deleted: true });
+    }
+    addModerationLog(admin.id, admin.display_name, 'Оновлено маркери/роботи анкети', `Заявка #${id}`);
+    return c.json({ ok: true });
+  });
+
+  api.patch('/admin/reports/:id/status', async (c) => {
+    const admin = c.get('user');
+    const id = Number(c.req.param('id'));
+    const body = await c.req.json().catch(() => ({}));
+    const status = String(body.status ?? '');
+    if (!['new', 'reviewed', 'resolved'].includes(status)) {
+      return c.json({ error: 'Некоректний статус' }, 400);
+    }
+    const existing = db.prepare('SELECT id FROM reports WHERE id = ?').get(id);
+    if (!existing) return c.json({ error: 'Скаргу не знайдено' }, 404);
+
+    if (status === 'resolved') {
+      db.prepare("UPDATE reports SET status = 'resolved', mod_status = 'resolved', handled_by = ? WHERE id = ?").run(
+        admin.display_name,
+        id
+      );
+      addModerationLog(admin.id, admin.display_name, 'report_resolved', `Скарга #${id} позначена як вирішена`);
+    } else {
+      db.prepare("UPDATE reports SET status = 'open', mod_status = ?, handled_by = ? WHERE id = ?").run(
+        status,
+        status === 'new' ? '' : admin.display_name,
+        id
+      );
+      if (status === 'reviewed') {
+        addModerationLog(admin.id, admin.display_name, 'report_reviewed', `Скарга #${id} переглянута`);
+      }
+    }
+    return c.json({ ok: true, mod_status: status, handled_by: status === 'new' ? '' : admin.display_name });
+  });
+
+  api.post('/admin/reports/:id/resolve', async (c) => {
+    const admin = c.get('user');
+    const id = Number(c.req.param('id'));
+    const body = await c.req.json();
+    const action = body.action === 'remove_app' ? 'remove_app' : 'dismiss';
+
+    const report = db.prepare('SELECT * FROM reports WHERE id = ?').get(id) as Record<string, unknown> | undefined;
+    if (!report) return c.json({ error: 'Скаргу не знайдено' }, 404);
+
+    if (action === 'remove_app') {
+      db.prepare("UPDATE applications SET status = 'archived' WHERE id = ?").run(Number(report.application_id));
+      db.prepare("UPDATE reports SET status = 'resolved' WHERE id = ?").run(id);
+      addModerationLog(admin.id, admin.display_name, 'Видалено анкету за скаргою', `Заявка #${report.application_id}`);
+    } else {
+      db.prepare("UPDATE reports SET status = 'dismissed' WHERE id = ?").run(id);
+      addModerationLog(admin.id, admin.display_name, 'Відхилено скаргу', `Скарга #${id}`);
+    }
+
+    return c.json({ ok: true });
+  });
+
+  api.post('/admin/users/:id/toggle-ban', (c) => {
+    const admin = c.get('user');
+    const id = Number(c.req.param('id'));
+    const target = getUserById(id);
+    if (!target) return c.json({ error: 'Користувача не знайдено' }, 404);
+    if (target.id === admin.id) return c.json({ error: 'Не можна заблокувати себе' }, 400);
+    if (target.role === 'owner') return c.json({ error: 'Не можна заблокувати власника' }, 403);
+    if (target.role === 'moderator' && admin.role !== 'owner') {
+      return c.json({ error: 'Лише головний адмін може блокувати модераторів' }, 403);
+    }
+
+    const nextBan = target.is_banned ? 0 : 1;
+    if (nextBan === 0) {
+      db.prepare('UPDATE users SET is_banned = 0, was_reincarnated = 1 WHERE id = ?').run(id);
+    } else {
+      db.prepare('UPDATE users SET is_banned = 1 WHERE id = ?').run(id);
+    }
+    addModerationLog(
+      admin.id,
+      admin.display_name,
+      nextBan ? 'Заблоковано користувача' : 'Розблоковано користувача',
+      target.display_name
+    );
+
+    return c.json({ is_banned: Boolean(nextBan) });
+  });
+
+  // Owner-only: assign or revoke moderator role
+  api.post('/admin/users/:id/role', async (c) => {
+    const admin = c.get('user');
+    if (admin.role !== 'owner') {
+      return c.json({ error: 'Лише головний адмін може призначати або знімати модераторів' }, 403);
+    }
+    const id = Number(c.req.param('id'));
+    const body = await c.req.json();
+    const nextRole = body.role === 'moderator' ? 'moderator' : 'user';
+
+    const target = getUserById(id);
+    if (!target) return c.json({ error: 'Користувача не знайдено' }, 404);
+    if (target.role === 'owner') return c.json({ error: 'Не можна змінити роль власника' }, 400);
+
+    db.prepare('UPDATE users SET role = ?, is_admin = ? WHERE id = ?').run(
+      nextRole,
+      nextRole === 'moderator' ? 1 : 0,
+      id
+    );
+    addModerationLog(
+      admin.id,
+      admin.display_name,
+      nextRole === 'moderator' ? 'Призначено модератора' : 'Знято модератора',
+      target.display_name
+    );
+
+    return c.json({ role: nextRole });
+  });
+
+  api.put('/admin/settings', async (c) => {
+    const admin = c.get('user');
+    const body = await c.req.json();
+    if (typeof body.rules === 'string') {
+      setSetting('rules', body.rules);
+    }
+    if (typeof body.premoderation === 'boolean') {
+      setSetting('premoderation', String(body.premoderation));
+    }
+    addModerationLog(admin.id, admin.display_name, 'Оновлено налаштування', 'Правила / Премодерація');
+    return c.json({ ok: true });
+  });
+
+  api.post('/admin/feedback/mark-read', (c) => {
+    db.prepare('UPDATE feedback SET is_read = 1 WHERE is_read = 0').run();
+    return c.json({ ok: true });
+  });
+
+  api.patch('/admin/feedback/:id/status', async (c) => {
+    const admin = c.get('user');
+    const id = Number(c.req.param('id'));
+    const body = await c.req.json().catch(() => ({}));
+    const status = String(body.status ?? '');
+    if (!['new', 'reviewed', 'resolved'].includes(status)) {
+      return c.json({ error: 'Некоректний статус' }, 400);
+    }
+    const existing = db.prepare('SELECT id FROM feedback WHERE id = ?').get(id);
+    if (!existing) return c.json({ error: 'Відгук не знайдено' }, 404);
+
+    const handler = status === 'new' ? '' : admin.display_name;
+    db.prepare('UPDATE feedback SET is_read = 1, mod_status = ?, handled_by = ? WHERE id = ?').run(
+      status,
+      handler,
+      id
+    );
+    if (status !== 'new') {
+      addModerationLog(
+        admin.id,
+        admin.display_name,
+        `feedback_${status}`,
+        `Відгук #${id} -> ${status === 'reviewed' ? 'Переглянуто' : 'Вирішено'}`
+      );
+    }
+    return c.json({ ok: true, mod_status: status, handled_by: handler });
+  });
+
+  api.post('/admin/users/:id/toggle-patron', (c) => {
+    const admin = c.get('user');
+    if (admin.role !== 'owner') {
+      return c.json({ error: 'Лише головний адмін може видавати бейдж Мецената' }, 403);
+    }
+    const id = Number(c.req.param('id'));
+    const target = getUserById(id);
+    if (!target) return c.json({ error: 'Користувача не знайдено' }, 404);
+    const nextVal = target.is_patron ? 0 : 1;
+    db.prepare('UPDATE users SET is_patron = ? WHERE id = ?').run(nextVal, id);
+    addModerationLog(
+      admin.id,
+      admin.display_name,
+      nextVal ? 'Видано ачівку Меценат' : 'Знято ачівку Меценат',
+      target.display_name
+    );
+    return c.json({ is_patron: Boolean(nextVal) });
+  });
+
+  api.post('/admin/users/:id/toggle-award', async (c) => {
+    const admin = c.get('user');
+    if (admin.role !== 'owner') {
+      return c.json({ error: 'Лише головний адмін може видавати спеціальні ачівки' }, 403);
+    }
+    const id = Number(c.req.param('id'));
+    const body = await c.req.json();
+    const award = String(body.award ?? '');
+    const map: Record<string, { col: string; label: string }> = {
+      patron: { col: 'is_patron', label: 'Меценат' },
+      bug_hunter: { col: 'is_bug_hunter', label: 'Багхантер' },
+      idea_maker: { col: 'is_idea_maker', label: 'Ідейник' },
+      verified: { col: 'is_verified', label: 'Перевірений профіль' },
+    };
+    const meta = map[award];
+    if (!meta) return c.json({ error: 'Невідома нагорода' }, 400);
+
+    const target = getUserById(id);
+    if (!target) return c.json({ error: 'Користувача не знайдено' }, 404);
+
+    const currentVal = Boolean((target as unknown as Record<string, unknown>)[meta.col]);
+    const nextVal = currentVal ? 0 : 1;
+    db.prepare(`UPDATE users SET ${meta.col} = ? WHERE id = ?`).run(nextVal, id);
+    addModerationLog(
+      admin.id,
+      admin.display_name,
+      nextVal ? `Видано статус: ${meta.label}` : `Знято статус: ${meta.label}`,
+      target.display_name
+    );
+    if (nextVal === 1 && target.notifications_enabled) {
+      const msg =
+        award === 'verified'
+          ? `☑️ <b>Вітаємо! Ваш профіль у MOKI отримав статус Перевіреного!</b>\nТепер у редагуванні профілю відкрито слот для вашого посилання - його бачитимуть інші користувачі у ваших анкетах.`
+          : `🏅 <b>Вітаємо! Ви отримали особливу ачівку "${meta.label}" у MOKI!</b>\nЇї вже можна переглянути в розділі Ачівки та закріпити бейджем у профілі.`;
+      await notifyUser(target.telegram_id, msg, process.env.WEBAPP_URL);
+    }
+    return c.json({ awarded: Boolean(nextVal) });
+  });
+
+
+  // --- Community Polls (shown inside Swipe Carousel) ---
+  api.get('/polls/active', (c) => {
+    const me = c.get('user');
+    const pollRow = db
+      .prepare('SELECT * FROM polls WHERE is_active = 1 ORDER BY id DESC LIMIT 1')
+      .get() as Record<string, unknown> | undefined;
+    if (!pollRow) return c.json({ poll: null });
+
+    const pid = Number(pollRow.id);
+    const opts: string[] = JSON.parse(String(pollRow.options || '[]'));
+    const myVote = db
+      .prepare('SELECT option_index FROM poll_votes WHERE poll_id = ? AND user_id = ?')
+      .get(pid, me.id) as { option_index: number } | undefined;
+
+    const voteRows = db
+      .prepare('SELECT option_index, COUNT(*) as c FROM poll_votes WHERE poll_id = ? GROUP BY option_index')
+      .all(pid) as { option_index: number; c: number }[];
+    const counts = opts.map((_, idx) => voteRows.find((v) => Number(v.option_index) === idx)?.c ?? 0);
+    const total = counts.reduce((s, n) => s + n, 0);
+
+    return c.json({
+      poll: {
+        id: pid,
+        question: String(pollRow.question ?? ''),
+        options: opts,
+        counts,
+        total_votes: total,
+        my_vote: myVote ? Number(myVote.option_index) : null,
+      },
+    });
+  });
+
+  api.post('/polls/:id/vote', async (c) => {
+    const me = c.get('user');
+    const pid = Number(c.req.param('id'));
+    const body = await c.req.json();
+    const optionIndex = Number(body.option_index);
+
+    const pollRow = db.prepare('SELECT * FROM polls WHERE id = ? AND is_active = 1').get(pid) as
+      | Record<string, unknown>
+      | undefined;
+    if (!pollRow) return c.json({ error: 'Опитування не знайдено або вже завершене' }, 404);
+
+    const opts: string[] = JSON.parse(String(pollRow.options || '[]'));
+    if (!Number.isInteger(optionIndex) || optionIndex < 0 || optionIndex >= opts.length) {
+      return c.json({ error: 'Некоректний варіант відповіді' }, 400);
+    }
+
+    db.prepare(
+      `INSERT INTO poll_votes (poll_id, user_id, option_index) VALUES (?, ?, ?)
+       ON CONFLICT(poll_id, user_id) DO UPDATE SET option_index = excluded.option_index`
+    ).run(pid, me.id, optionIndex);
+
+    const voteRows = db
+      .prepare('SELECT option_index, COUNT(*) as c FROM poll_votes WHERE poll_id = ? GROUP BY option_index')
+      .all(pid) as { option_index: number; c: number }[];
+    const counts = opts.map((_, idx) => voteRows.find((v) => Number(v.option_index) === idx)?.c ?? 0);
+    const total = counts.reduce((s, n) => s + n, 0);
+
+    return c.json({
+      poll: {
+        id: pid,
+        question: String(pollRow.question ?? ''),
+        options: opts,
+        counts,
+        total_votes: total,
+        my_vote: optionIndex,
+      },
+    });
+  });
+
+  api.post('/admin/polls', async (c) => {
+    const admin = c.get('user');
+    const body = await c.req.json();
+    const question = String(body.question ?? '').trim().slice(0, 200);
+    const options = Array.isArray(body.options)
+      ? body.options.map((o: unknown) => String(o).trim().slice(0, 80)).filter(Boolean).slice(0, 5)
+      : [];
+    if (question.length < 3 || options.length < 2) {
+      return c.json({ error: 'Вкажіть питання та щонайменше 2 варіанти відповіді' }, 400);
+    }
+    // Deactivate previous active polls so the newly created one is shown in carousel
+    db.prepare('UPDATE polls SET is_active = 0 WHERE is_active = 1').run();
+    const info = db
+      .prepare('INSERT INTO polls (question, options, is_active) VALUES (?, ?, 1)')
+      .run(question, JSON.stringify(options));
+    const pid = Number(info.lastInsertRowid);
+    addModerationLog(admin.id, admin.display_name, 'Створив опитування', `#${pid}: ${question.slice(0, 50)}`);
+    return c.json({ id: pid }, 201);
+  });
+
+  api.post('/admin/polls/:id/toggle', (c) => {
+    const admin = c.get('user');
+    const pid = Number(c.req.param('id'));
+    const row = db.prepare('SELECT * FROM polls WHERE id = ?').get(pid) as Record<string, unknown> | undefined;
+    if (!row) return c.json({ error: 'Опитування не знайдено' }, 404);
+    const nextActive = row.is_active ? 0 : 1;
+    if (nextActive === 1) {
+      db.prepare('UPDATE polls SET is_active = 0 WHERE is_active = 1 AND id != ?').run(pid);
+    }
+    db.prepare('UPDATE polls SET is_active = ? WHERE id = ?').run(nextActive, pid);
+    addModerationLog(admin.id, admin.display_name, nextActive ? 'Активував опитування' : 'Закрив опитування', `#${pid}`);
+    return c.json({ is_active: Boolean(nextActive) });
+  });
+
+  api.delete('/admin/polls/:id', (c) => {
+    const admin = c.get('user');
+    const pid = Number(c.req.param('id'));
+    const row = db.prepare('SELECT id, question FROM polls WHERE id = ?').get(pid) as
+      | { id: number; question: string }
+      | undefined;
+    if (!row) return c.json({ ok: true });
+    db.prepare('DELETE FROM polls WHERE id = ?').run(pid);
+    addModerationLog(admin.id, admin.display_name, 'Видалив опитування', `#${pid}: ${row.question.slice(0, 50)}`);
+    return c.json({ ok: true });
+  });
+
+  // --- Owner-only Chat Organicity Audit ---
+  api.get('/admin/chat-audit', (c) => {
+    const admin = c.get('user');
+    if (admin.role !== 'owner') {
+      return c.json({ error: 'Доступ лише для власника' }, 403);
+    }
+
+    const rows = db
+      .prepare(
+        `SELECT r.id, r.from_user_id, r.to_user_id, r.from_shared_tg, r.to_shared_tg,
+                ua.display_name AS from_name, ub.display_name AS to_name,
+                COUNT(m.id) AS msg_count,
+                COUNT(DISTINCT m.sender_id) AS senders_count,
+                ROUND(AVG(LENGTH(m.text))) AS avg_len,
+                MAX(m.created_at) AS last_msg_at
+         FROM responses r
+         JOIN chat_messages m ON m.response_id = r.id
+         JOIN users ua ON ua.id = r.from_user_id
+         JOIN users ub ON ub.id = r.to_user_id
+         WHERE r.status = 'accepted'
+         GROUP BY r.id
+         ORDER BY MAX(m.id) DESC
+         LIMIT 60`
+      )
+      .all() as Record<string, unknown>[];
+
+    const chats = rows.map((r) => {
+      const msgCount = Number(r.msg_count ?? 0);
+      const avgLen = Number(r.avg_len ?? 0);
+      const tgShared = Boolean(r.from_shared_tg) || Boolean(r.to_shared_tg);
+      return {
+        id: Number(r.id),
+        from_name: String(r.from_name ?? ''),
+        to_name: String(r.to_name ?? ''),
+        msg_count: msgCount,
+        senders_count: Number(r.senders_count ?? 0),
+        avg_len: avgLen,
+        tg_shared: tgShared,
+        is_suspicious: tgShared && msgCount <= 8 && avgLen < 12,
+        last_msg_at: String(r.last_msg_at ?? ''),
+      };
+    });
+
+    return c.json({ chats });
+  });
+
+  api.get('/admin/chat-audit/:responseId', (c) => {
+    const admin = c.get('user');
+    if (admin.role !== 'owner') {
+      return c.json({ error: 'Доступ лише для власника' }, 403);
+    }
+    const responseId = Number(c.req.param('responseId'));
+    const rows = db
+      .prepare(
+        `SELECT m.id, m.sender_id, u.display_name AS sender_name, m.text, m.created_at
+         FROM chat_messages m
+         JOIN users u ON u.id = m.sender_id
+         WHERE m.response_id = ?
+         ORDER BY m.id ASC
+         LIMIT 100`
+      )
+      .all(responseId) as Record<string, unknown>[];
+
+    return c.json({
+      messages: rows.map((r) => ({
+        id: Number(r.id),
+        sender_id: Number(r.sender_id),
+        sender_name: String(r.sender_name ?? ''),
+        text: String(r.text ?? ''),
+        created_at: String(r.created_at ?? ''),
+      })),
+    });
+  });
+
+}

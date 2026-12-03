@@ -1,0 +1,377 @@
+import {
+  addModerationLog,
+  db,
+  getUserById,
+  recordDailyVisit,
+} from '../db.js';
+import { computeUserAchievements, getUserDisplayBadges } from '../achievements.js';
+import { containsLinksOrMentions } from '../moderation.js';
+import type { ApiRouter } from './shared.js';
+
+export function registerChallengeRoutes(api: ApiRouter): void {
+  // --- Achievements & Pinned Badges ---
+  api.get('/achievements', (c) => {
+    const user = c.get('user');
+    const streakInfo = recordDailyVisit(user.id);
+    user.visit_streak = streakInfo.visit_streak;
+    user.max_streak = streakInfo.max_streak;
+    const rawAchievements = computeUserAchievements(user);
+    const achievements = rawAchievements.map((a) => {
+      if (a.secret && !a.unlocked) {
+        return {
+          ...a,
+          title: 'Секретна ачівка',
+          description:
+            a.id === 'alchemist'
+              ? 'Секретна комбінація трьох дивних досягнень. Знайди її самостійно!'
+              : 'Секретне досягнення. Умова прихована!',
+        };
+      }
+      return a;
+    });
+    return c.json({
+      achievements,
+      visit_streak: streakInfo.visit_streak,
+      max_streak: streakInfo.max_streak,
+      unlocked_count: rawAchievements.filter((a) => a.unlocked).length,
+      total_count: rawAchievements.length,
+    });
+  });
+
+  api.get('/users/:id/achievements', (c) => {
+    const targetId = Number(c.req.param('id'));
+    const target = getUserById(targetId);
+    if (!target) return c.json({ error: 'Користувача не знайдено' }, 404);
+    const all = computeUserAchievements(target);
+    const pinned = all.filter((a) => a.pinned);
+    const intentionally_empty = pinned.length === 0 && (target.badge_changes_count ?? 0) > 0;
+    return c.json({
+      unlocked: all.filter((a) => a.unlocked),
+      pinned,
+      intentionally_empty,
+    });
+  });
+
+  api.put('/me/pinned-badges', async (c) => {
+    const user = c.get('user');
+    const body = await c.req.json();
+    const raw = Array.isArray(body.badges) ? body.badges.map(String) : [];
+    const all = computeUserAchievements(user);
+    const unlockedIds = new Set(all.filter((a) => a.unlocked && a.pinnable !== false).map((a) => a.id));
+    const valid = Array.from(new Set(raw.filter((id: string) => unlockedIds.has(id)))).slice(0, 5);
+    const prevPinned = Array.isArray(user.pinned_badges) ? user.pinned_badges : [];
+    const changed = JSON.stringify(valid) !== JSON.stringify(prevPinned);
+    const prevCount = Number(user.badge_changes_count ?? 0);
+    const nextCount = changed ? prevCount + 1 : prevCount;
+
+    db.prepare('UPDATE users SET pinned_badges = ?, badge_changes_count = ? WHERE id = ?').run(
+      JSON.stringify(valid),
+      nextCount,
+      user.id
+    );
+
+    const rainbow_unlocked = changed && prevCount < 10 && nextCount >= 10;
+    let gray_cardinal_unlocked = false;
+    if (valid.length === 0 && !user.ach_gray_cardinal) {
+      const otherUnlocked = all.filter((a) => a.id !== 'gray_cardinal' && a.unlocked).length;
+      if (otherUnlocked >= 10) {
+        db.prepare('UPDATE users SET ach_gray_cardinal = 1 WHERE id = ?').run(user.id);
+        gray_cardinal_unlocked = true;
+      }
+    }
+
+    return c.json({
+      pinned_badges: valid,
+      badge_changes_count: nextCount,
+      rainbow_unlocked,
+      gray_cardinal_unlocked,
+    });
+  });
+
+  api.post('/achievements/trigger', async (c) => {
+    const user = c.get('user');
+    const body = await c.req.json().catch(() => ({}));
+    const id = String(body.id || '').trim();
+
+    if (id === 'matrix') {
+      const prev = Number(user.matrix_glitches ?? 0);
+      if (prev >= 9) {
+        return c.json({ ok: true, newly_unlocked: false, progress: 9, target: 9, title: 'Матриця' });
+      }
+      const next = prev + 1;
+      db.prepare('UPDATE users SET ach_matrix = ? WHERE id = ?').run(next, user.id);
+      return c.json({
+        ok: true,
+        newly_unlocked: next >= 9,
+        progress: next,
+        target: 9,
+        title: 'Матриця',
+      });
+    }
+
+    const map: Record<string, { col: string; title: string; had: boolean }> = {
+      indecisive: { col: 'ach_indecisive', title: 'Нерішучість', had: Boolean(user.ach_indecisive) },
+      witching_hour: { col: 'ach_witching_hour', title: 'Час відьом', had: Boolean(user.ach_witching_hour) },
+      disco: { col: 'ach_disco', title: 'Дискотека', had: Boolean(user.ach_disco) },
+    };
+    const meta = map[id];
+    if (!meta) return c.json({ error: 'Невідома ачівка' }, 400);
+
+    let newly_unlocked = false;
+    let alchemist_unlocked = false;
+    if (!meta.had) {
+      db.prepare(`UPDATE users SET ${meta.col} = 1 WHERE id = ?`).run(user.id);
+      newly_unlocked = true;
+      const hasPonies = (user.ponies_caught ?? 0) >= 9;
+      const hasDisco = id === 'disco' ? true : Boolean(user.ach_disco);
+      const hasWitch = id === 'witching_hour' ? true : Boolean(user.ach_witching_hour);
+      if ((id === 'disco' || id === 'witching_hour') && hasPonies && hasDisco && hasWitch) {
+        alchemist_unlocked = true;
+      }
+    }
+    return c.json({ ok: true, newly_unlocked, title: meta.title, alchemist_unlocked });
+  });
+
+  api.post('/achievements/infect-virus', async (c) => {
+    const user = c.get('user');
+    const body = await c.req.json().catch(() => ({}));
+    const sourceUserId = Number(body.source_user_id);
+    if (!sourceUserId || sourceUserId === user.id) {
+      return c.json({ ok: false, infected: false });
+    }
+    const source = getUserById(sourceUserId);
+    if (!source || !source.ach_virus) {
+      return c.json({ ok: false, infected: false });
+    }
+    if (user.ach_virus) {
+      return c.json({ ok: true, infected: false, already_had: true });
+    }
+
+    // Automatically equip the Virus badge into the last (5th) slot to infect the profile
+    const prevPinned = Array.isArray(user.pinned_badges) ? user.pinned_badges.filter((id) => id !== 'virus') : [];
+    const baseBadges =
+      prevPinned.length > 0 || (user.badge_changes_count ?? 0) > 0
+        ? prevPinned
+        : getUserDisplayBadges(user, 4)
+            .map((b) => b.id)
+            .filter((id) => id !== 'virus');
+    const nextPinned = [...baseBadges.slice(0, 4), 'virus'];
+
+    db.prepare('UPDATE users SET ach_virus = 1, pinned_badges = ? WHERE id = ?').run(
+      JSON.stringify(nextPinned),
+      user.id
+    );
+    return c.json({ ok: true, infected: true, title: 'Вірус', pinned_badges: nextPinned });
+  });
+
+  // --- Art Challenges & Leaderboard ---
+  api.get('/challenges', (c) => {
+    const me = c.get('user');
+    const rows = db
+      .prepare(
+        `SELECT ch.*, u.display_name AS creator_name,
+                (SELECT COUNT(*) FROM challenge_entries e WHERE e.challenge_id = ch.id) AS entries_count,
+                (SELECT COUNT(*) FROM challenge_votes v
+                 JOIN challenge_entries e ON e.id = v.entry_id
+                 WHERE e.challenge_id = ch.id) AS votes_count,
+                (SELECT id FROM challenge_entries e WHERE e.challenge_id = ch.id AND e.user_id = ? LIMIT 1) AS my_entry_id
+         FROM challenges ch
+         JOIN users u ON u.id = ch.creator_id
+         WHERE ch.status IN ('active', 'finished')
+         ORDER BY CASE WHEN ch.status = 'active' THEN 0 ELSE 1 END, ch.id DESC`
+      )
+      .all(me.id) as Record<string, unknown>[];
+
+    const challenges = rows.map((r) => ({
+      id: Number(r.id),
+      creator_id: Number(r.creator_id),
+      creator_name: String(r.creator_name ?? ''),
+      title: String(r.title ?? ''),
+      description: String(r.description ?? ''),
+      theme_tag: String(r.theme_tag ?? ''),
+      cover_url: String(r.cover_url ?? ''),
+      ends_at: String(r.ends_at ?? ''),
+      status: String(r.status ?? 'active') as 'active' | 'finished',
+      entries_count: Number(r.entries_count ?? 0),
+      votes_count: Number(r.votes_count ?? 0),
+      my_entry_id: r.my_entry_id ? Number(r.my_entry_id) : null,
+      created_at: String(r.created_at ?? ''),
+    }));
+
+    return c.json({ challenges });
+  });
+
+  api.post('/challenges', async (c) => {
+    const me = c.get('user');
+    if (!me.is_admin) {
+      return c.json({ error: 'Створювати офіційні челенджі можуть адміністратори та модератори' }, 403);
+    }
+    const body = await c.req.json();
+    const title = String(body.title ?? '').trim().slice(0, 100);
+    const description = String(body.description ?? '').trim().slice(0, 800);
+    const themeTag = String(body.theme_tag ?? '').trim().slice(0, 40);
+    const coverUrl = String(body.cover_url ?? '').trim().slice(0, 300);
+    const endsAt = String(body.ends_at ?? '').trim().slice(0, 40);
+
+    if (!title) return c.json({ error: 'Вкажіть назву челенджу' }, 400);
+
+    const info = db
+      .prepare(
+        `INSERT INTO challenges (creator_id, title, description, theme_tag, cover_url, ends_at, status)
+         VALUES (?, ?, ?, ?, ?, ?, 'active')`
+      )
+      .run(me.id, title, description, themeTag, coverUrl, endsAt);
+
+    addModerationLog(me.id, me.display_name, 'Створено арт-челендж', title);
+    return c.json({ id: Number(info.lastInsertRowid) }, 201);
+  });
+
+  api.patch('/challenges/:id/status', async (c) => {
+    const me = c.get('user');
+    if (!me.is_admin) return c.json({ error: 'Немає прав' }, 403);
+    const id = Number(c.req.param('id'));
+    const body = await c.req.json();
+    const status = ['active', 'finished', 'deleted'].includes(body.status) ? body.status : 'finished';
+
+    db.prepare('UPDATE challenges SET status = ? WHERE id = ?').run(status, id);
+    addModerationLog(me.id, me.display_name, `Статус челенджу #${id}: ${status}`, `Челендж #${id}`);
+    return c.json({ ok: true });
+  });
+
+  api.get('/challenges/:id', (c) => {
+    const me = c.get('user');
+    const id = Number(c.req.param('id'));
+    const chRow = db
+      .prepare(
+        `SELECT ch.*, u.display_name AS creator_name
+         FROM challenges ch
+         JOIN users u ON u.id = ch.creator_id
+         WHERE ch.id = ? AND ch.status != 'deleted'`
+      )
+      .get(id) as Record<string, unknown> | undefined;
+    if (!chRow) return c.json({ error: 'Челендж не знайдено' }, 404);
+
+    const entryRows = db
+      .prepare(
+        `SELECT e.*,
+                (SELECT COUNT(*) FROM challenge_votes v WHERE v.entry_id = e.id) AS votes_count,
+                (SELECT COUNT(*) FROM challenge_votes v WHERE v.entry_id = e.id AND v.user_id = ?) AS is_voted
+         FROM challenge_entries e
+         WHERE e.challenge_id = ?
+         ORDER BY votes_count DESC, e.id ASC`
+      )
+      .all(me.id, id) as Record<string, unknown>[];
+
+    const entries = entryRows.map((r) => ({
+      id: Number(r.id),
+      challenge_id: Number(r.challenge_id),
+      user_id: Number(r.user_id),
+      image_url: String(r.image_url ?? ''),
+      caption: String(r.caption ?? ''),
+      votes_count: Number(r.votes_count ?? 0),
+      is_voted: Number(r.is_voted ?? 0) > 0,
+      created_at: String(r.created_at ?? ''),
+      author: getUserById(Number(r.user_id)) ?? undefined,
+    }));
+
+    return c.json({
+      challenge: {
+        id: Number(chRow.id),
+        creator_id: Number(chRow.creator_id),
+        creator_name: String(chRow.creator_name ?? ''),
+        title: String(chRow.title ?? ''),
+        description: String(chRow.description ?? ''),
+        theme_tag: String(chRow.theme_tag ?? ''),
+        cover_url: String(chRow.cover_url ?? ''),
+        ends_at: String(chRow.ends_at ?? ''),
+        status: String(chRow.status ?? 'active') as 'active' | 'finished',
+        entries_count: entries.length,
+        votes_count: entries.reduce((sum, e) => sum + e.votes_count, 0),
+        my_entry_id: entries.find((e) => e.user_id === me.id)?.id ?? null,
+        created_at: String(chRow.created_at ?? ''),
+      },
+      entries,
+    });
+  });
+
+  api.post('/challenges/:id/entries', async (c) => {
+    const me = c.get('user');
+    const challengeId = Number(c.req.param('id'));
+    const chRow = db.prepare('SELECT * FROM challenges WHERE id = ?').get(challengeId) as
+      | Record<string, unknown>
+      | undefined;
+    if (!chRow || chRow.status !== 'active') {
+      return c.json({ error: 'Челендж не активний або вже завершений' }, 400);
+    }
+
+    const body = await c.req.json();
+    const imageUrl = String(body.image_url ?? '').trim();
+    const caption = String(body.caption ?? '').trim().slice(0, 200);
+    if (!imageUrl) return c.json({ error: 'Завантажте зображення для участі' }, 400);
+    if (containsLinksOrMentions(caption)) {
+      return c.json({ error: 'Посилання та @згадки заборонені в підписі до роботи' }, 400);
+    }
+
+    const existing = db
+      .prepare('SELECT id FROM challenge_entries WHERE challenge_id = ? AND user_id = ?')
+      .get(challengeId, me.id) as { id: number } | undefined;
+
+    if (existing) {
+      db.prepare('UPDATE challenge_entries SET image_url = ?, caption = ? WHERE id = ?').run(
+        imageUrl,
+        caption,
+        existing.id
+      );
+      return c.json({ id: existing.id, updated: true });
+    }
+
+    const info = db
+      .prepare('INSERT INTO challenge_entries (challenge_id, user_id, image_url, caption) VALUES (?, ?, ?, ?)')
+      .run(challengeId, me.id, imageUrl, caption);
+
+    return c.json({ id: Number(info.lastInsertRowid) }, 201);
+  });
+
+  api.delete('/challenges/:id/entries/:entryId', (c) => {
+    const me = c.get('user');
+    const entryId = Number(c.req.param('entryId'));
+    const row = db.prepare('SELECT * FROM challenge_entries WHERE id = ?').get(entryId) as
+      | Record<string, unknown>
+      | undefined;
+    if (!row) return c.json({ error: 'Роботу не знайдено' }, 404);
+    if (Number(row.user_id) !== me.id && !me.is_admin) {
+      return c.json({ error: 'Немає прав на видалення' }, 403);
+    }
+    db.prepare('DELETE FROM challenge_entries WHERE id = ?').run(entryId);
+    return c.json({ ok: true });
+  });
+
+  api.post('/challenges/entries/:entryId/vote', (c) => {
+    const me = c.get('user');
+    const entryId = Number(c.req.param('entryId'));
+    const entry = db.prepare('SELECT * FROM challenge_entries WHERE id = ?').get(entryId) as
+      | Record<string, unknown>
+      | undefined;
+    if (!entry) return c.json({ error: 'Роботу не знайдено' }, 404);
+    if (Number(entry.user_id) === me.id) {
+      return c.json({ error: 'Не можна голосувати за власну роботу' }, 400);
+    }
+
+    const existing = db
+      .prepare('SELECT id FROM challenge_votes WHERE entry_id = ? AND user_id = ?')
+      .get(entryId, me.id) as { id: number } | undefined;
+
+    if (existing) {
+      db.prepare('DELETE FROM challenge_votes WHERE id = ?').run(existing.id);
+    } else {
+      db.prepare('INSERT INTO challenge_votes (entry_id, user_id) VALUES (?, ?)').run(entryId, me.id);
+    }
+
+    const votesCount = (
+      db.prepare('SELECT COUNT(*) as c FROM challenge_votes WHERE entry_id = ?').get(entryId) as { c: number }
+    ).c;
+
+    return c.json({ is_voted: !existing, votes_count: votesCount });
+  });
+
+}
