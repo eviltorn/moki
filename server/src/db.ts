@@ -255,6 +255,14 @@ ensureColumn('users', 'ach_disco', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('users', 'ach_matrix', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('users', 'ach_virus', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('users', 'ach_super_match', 'INTEGER NOT NULL DEFAULT 0');
+ensureColumn('users', 'ach_astroart', 'INTEGER NOT NULL DEFAULT 0');
+db.exec(`
+  CREATE TABLE IF NOT EXISTS astroart_scores (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    best_score INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+`);
 ensureColumn('users', 'badge_changes_count', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('users', 'initial_age', 'INTEGER DEFAULT NULL');
 ensureColumn('users', 'is_verified', 'INTEGER NOT NULL DEFAULT 0');
@@ -413,6 +421,7 @@ export function mapUser(row: Record<string, unknown>): User {
     matrix_glitches: Number(row.ach_matrix ?? 0),
     ach_virus: Boolean(row.ach_virus),
     ach_super_match: Boolean(row.ach_super_match),
+    ach_astroart: Boolean(row.ach_astroart),
     badge_changes_count: Number(row.badge_changes_count ?? 0),
     created_at: String(row.created_at ?? ''),
   };

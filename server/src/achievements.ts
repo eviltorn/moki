@@ -479,6 +479,17 @@ export function computeUserAchievements(user: User): AchievementItem[] {
       target: 1,
       secret: true,
     },
+    {
+      id: 'astroart',
+      title: 'Астроарт',
+      description: 'Набери 500 очок у секретній грі Астроарт',
+      category: 'special',
+      icon: '/astroart/astroart_logo.svg',
+      badge_icon: '/badges/rocket.png',
+      current: user.ach_astroart ? 1 : 0,
+      target: 1,
+      secret: true,
+    },
 
     // UI discovery / onboarding achievements (cannot be pinned as profile badges)
     {

@@ -374,4 +374,104 @@ export function registerChallengeRoutes(api: ApiRouter): void {
     return c.json({ is_voted: !existing, votes_count: votesCount });
   });
 
+  // --- Secret Arcade Minigame: Astroart ---
+  const buildAstroartLeaderboard = (meId: number, meName: string, meUnlocked: boolean) => {
+    const topRows = db
+      .prepare(
+        `SELECT s.user_id, s.best_score, u.display_name
+         FROM astroart_scores s
+         JOIN users u ON u.id = s.user_id
+         WHERE u.is_banned = 0 AND s.best_score > 0
+         ORDER BY s.best_score DESC, s.updated_at ASC
+         LIMIT 10`
+      )
+      .all() as { user_id: number; best_score: number; display_name: string }[];
+
+    const leaders = topRows.map((r, i) => ({
+      rank: i + 1,
+      user_id: Number(r.user_id),
+      display_name: String(r.display_name ?? 'Пілот'),
+      score: Number(r.best_score ?? 0),
+    }));
+
+    const myRow = db
+      .prepare('SELECT best_score FROM astroart_scores WHERE user_id = ?')
+      .get(meId) as { best_score: number } | undefined;
+    const myScore = Number(myRow?.best_score ?? 0);
+    const higherCount =
+      myScore > 0
+        ? (
+            db
+              .prepare(
+                `SELECT COUNT(*) as c FROM astroart_scores s
+                 JOIN users u ON u.id = s.user_id
+                 WHERE u.is_banned = 0 AND s.best_score > ?`
+              )
+              .get(myScore) as { c: number }
+          ).c
+        : 0;
+
+    return {
+      leaders,
+      me: {
+        rank: myScore > 0 ? higherCount + 1 : null,
+        display_name: meName,
+        score: myScore,
+        achievement_unlocked: meUnlocked,
+      },
+    };
+  };
+
+  api.get('/astroart/leaderboard', (c) => {
+    const me = c.get('user');
+    return c.json(buildAstroartLeaderboard(me.id, me.display_name, Boolean(me.ach_astroart)));
+  });
+
+  api.post('/astroart/score', async (c) => {
+    const me = c.get('user');
+    const body = await c.req.json();
+    const rawScore = Math.floor(Number(body.score ?? 0));
+    const durationSec = Math.max(1, Math.min(3600, Number(body.duration_sec ?? 1) || 1));
+    if (!Number.isFinite(rawScore) || rawScore < 0 || rawScore > 250000) {
+      return c.json({ error: 'Некоректний рахунок' }, 400);
+    }
+    // Basic anti-cheat sanity cap
+    const maxPlausible = Math.max(250, Math.ceil(durationSec * 160));
+    const score = Math.min(rawScore, maxPlausible);
+
+    const prev = db
+      .prepare('SELECT best_score FROM astroart_scores WHERE user_id = ?')
+      .get(me.id) as { best_score: number } | undefined;
+    const prevBest = Number(prev?.best_score ?? 0);
+    const isNewRecord = score > prevBest;
+    const nextBest = Math.max(prevBest, score);
+
+    if (score > 0) {
+      db.prepare(
+        `INSERT INTO astroart_scores (user_id, best_score, updated_at)
+         VALUES (?, ?, datetime('now'))
+         ON CONFLICT(user_id) DO UPDATE SET
+           best_score = CASE WHEN excluded.best_score > astroart_scores.best_score THEN excluded.best_score ELSE astroart_scores.best_score END,
+           updated_at = CASE WHEN excluded.best_score > astroart_scores.best_score THEN datetime('now') ELSE astroart_scores.updated_at END`
+      ).run(me.id, score);
+    }
+
+    let unlockedNow = false;
+    let unlocked = Boolean(me.ach_astroart);
+    if (score >= 500 && !unlocked) {
+      db.prepare('UPDATE users SET ach_astroart = 1 WHERE id = ?').run(me.id);
+      unlocked = true;
+      unlockedNow = true;
+    }
+
+    const board = buildAstroartLeaderboard(me.id, me.display_name, unlocked);
+    return c.json({
+      best_score: nextBest,
+      is_new_record: isNewRecord,
+      achievement_unlocked: unlocked,
+      achievement_unlocked_now: unlockedNow,
+      ...board,
+    });
+  });
+
 }

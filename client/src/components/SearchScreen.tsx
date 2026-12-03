@@ -11,9 +11,10 @@ const MAX_SEARCH_TAGS = 5;
 interface Props {
   onSelectApp: (app: Application) => void;
   onOpenFilters: () => void;
+  onOpenAstroart: () => void;
 }
 
-export function SearchScreen({ onSelectApp, onOpenFilters }: Props) {
+export function SearchScreen({ onSelectApp, onOpenFilters, onOpenAstroart }: Props) {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<'all' | AppCategory>('all');
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
@@ -233,10 +234,15 @@ export function SearchScreen({ onSelectApp, onOpenFilters }: Props) {
         </div>
 
         {/* Grid */}
+        {(() => {
+          const normQuery = query.trim().toLowerCase();
+          const showAstroartSecret = normQuery === 'астроарт' || normQuery === 'astroart';
+          const displayTotal = total + (showAstroartSecret ? 1 : 0);
+          return (
         <div>
           <div className="flex items-center justify-between mb-2.5">
             <h2 className="text-sm font-extrabold text-[#2B243A]">
-              Всі анкети <span className="text-[#8C829E] font-bold ml-1">{total}</span>
+              Всі анкети <span className="text-[#8C829E] font-bold ml-1">{displayTotal}</span>
             </h2>
           </div>
 
@@ -246,12 +252,34 @@ export function SearchScreen({ onSelectApp, onOpenFilters }: Props) {
                 <div key={n} className="aspect-[3/4] rounded-2xl bg-[#EFE7DC] animate-pulse" />
               ))}
             </div>
-          ) : apps.length === 0 ? (
+          ) : apps.length === 0 && !showAstroartSecret ? (
             <div className="text-center py-10 text-sm text-[#6F6680]">
               За цим запитом анкет не знайдено 🎨
             </div>
           ) : (
             <div className="grid grid-cols-3 gap-2.5">
+              {showAstroartSecret && (
+                <button
+                  type="button"
+                  onClick={onOpenAstroart}
+                  className="text-left group cursor-pointer"
+                >
+                  <div className="relative aspect-square rounded-2xl overflow-hidden bg-gradient-to-br from-[#1F1A2B] via-[#2B2042] to-[#3B1F3A] border-2 border-[#FF4F79]/70 shadow-md flex items-center justify-center p-2.5">
+                    <img
+                      src="/astroart/astroart_logo.svg"
+                      alt="Астроарт"
+                      className="w-full h-full object-contain group-hover:scale-110 transition duration-300 drop-shadow-[0_0_10px_rgba(255,79,121,0.5)]"
+                    />
+                    <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-md bg-[#FF4F79] text-[9px] font-extrabold text-white">
+                      🚀 Гра
+                    </span>
+                  </div>
+                  <div className="mt-1.5 flex items-center gap-1 px-0.5">
+                    <span className="text-xs font-extrabold text-[#FF4F79] truncate">Астроарт</span>
+                    <span className="w-1.5 h-1.5 rounded-full shrink-0 bg-[#FF4F79] animate-pulse" />
+                  </div>
+                </button>
+              )}
               {apps.map((app) => (
                 <button
                   key={app.id}
@@ -292,6 +320,8 @@ export function SearchScreen({ onSelectApp, onOpenFilters }: Props) {
             </div>
           )}
         </div>
+          );
+        })()}
       </div>
     </div>
   );

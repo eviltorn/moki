@@ -16,6 +16,9 @@ import { RespondModal } from './components/RespondModal';
 const AdminPanelScreen = lazy(() =>
   import('./components/AdminPanelScreen').then((m) => ({ default: m.AdminPanelScreen }))
 );
+const AstroartModal = lazy(() =>
+  import('./components/AstroartModal').then((m) => ({ default: m.AstroartModal }))
+);
 import { SettingsModal } from './components/SettingsModal';
 import { InviteFriendsModal } from './components/InviteFriendsModal';
 import { FeedbackModal } from './components/FeedbackModal';
@@ -99,6 +102,7 @@ export function App() {
   const [birthdayTodayIso, setBirthdayTodayIso] = useState('');
   const [birthdayDismissed, setBirthdayDismissed] = useState(false);
   const [showBirthdayOverlay, setShowBirthdayOverlay] = useState(false);
+  const [showAstroart, setShowAstroart] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [blockedError, setBlockedError] = useState<string | null>(null);
 
@@ -796,6 +800,10 @@ export function App() {
                 <SearchScreen
                   onSelectApp={(app) => setSelectedApp(app)}
                   onOpenFilters={() => setShowFilters(true)}
+                  onOpenAstroart={() => {
+                    haptic('medium');
+                    setShowAstroart(true);
+                  }}
                 />
               )}
 
@@ -1214,6 +1222,22 @@ export function App() {
               }}
               onClose={() => setSuperMatchData(null)}
             />
+          )}
+        </AnimatePresence>
+
+        {/* Secret Arcade Minigame: Astroart */}
+        <AnimatePresence>
+          {me && showAstroart && (
+            <Suspense
+              key="astroart-modal"
+              fallback={
+                <div className="absolute inset-0 z-[80] bg-[#1F1A2B] flex items-center justify-center text-[#FF5C77] text-xs font-extrabold">
+                  Завантаження Астроарт...
+                </div>
+              }
+            >
+              <AstroartModal onClose={() => setShowAstroart(false)} />
+            </Suspense>
           )}
         </AnimatePresence>
 

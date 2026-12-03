@@ -465,6 +465,23 @@ export const api = {
     }),
 
   // Community Polls
+  getAstroartLeaderboard: () =>
+    request<{
+      leaders: { rank: number; user_id: number; display_name: string; score: number }[];
+      me: { rank: number | null; display_name: string; score: number; achievement_unlocked: boolean };
+    }>('/astroart/leaderboard'),
+  submitAstroartScore: (score: number, duration_sec: number) =>
+    request<{
+      best_score: number;
+      is_new_record: boolean;
+      achievement_unlocked: boolean;
+      achievement_unlocked_now: boolean;
+      leaders: { rank: number; user_id: number; display_name: string; score: number }[];
+      me: { rank: number | null; display_name: string; score: number; achievement_unlocked: boolean };
+    }>('/astroart/score', {
+      method: 'POST',
+      body: JSON.stringify({ score, duration_sec }),
+    }),
   getBirthdaysToday: () =>
     request<{ birthdays: import('./types').BirthdayPerson[]; today: string }>('/birthdays/today'),
   wishBirthday: (userId: number) =>
