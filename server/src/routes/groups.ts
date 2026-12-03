@@ -775,15 +775,36 @@ export function registerGroupRoutes(api: ApiRouter, ctx: RouteContext): void {
       );
     }
 
-    // Links & @mentions are allowed ONLY for admins / moderators in group chats
-    if (!me.is_admin && text && containsLinksOrMentions(text)) {
-      return c.json(
-        {
-          error:
-            'Посилання та @згадки у груповому чаті заборонені. Щоб перейти до приватного спілкування, натисніть на нік учасника.',
-        },
-        400
-      );
+    // Links & external @mentions are blocked for non-admins, but in-group @MemberName mentions are allowed
+    if (!me.is_admin && text) {
+      let textForLinkCheck = text;
+      if (text.includes('@')) {
+        const groupMemberNames = db
+          .prepare(
+            `SELECT u.display_name
+             FROM group_chat_members gm
+             JOIN users u ON u.id = gm.user_id
+             WHERE gm.group_id = ?`
+          )
+          .all(gid) as { display_name: string }[];
+        const sortedNames = groupMemberNames
+          .map((r) => r.display_name.trim())
+          .filter(Boolean)
+          .sort((a, b) => b.length - a.length);
+        for (const name of sortedNames) {
+          const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          textForLinkCheck = textForLinkCheck.replace(new RegExp(`@${escaped}(?=$|\\s|[.,!?:;])`, 'gi'), '');
+        }
+      }
+      if (containsLinksOrMentions(textForLinkCheck)) {
+        return c.json(
+          {
+            error:
+              'Посилання та сторонні @згадки у груповому чаті заборонені. Використовуйте @ лише для згадки учасників цього чату.',
+          },
+          400
+        );
+      }
     }
 
     // 3s duplicate message guard

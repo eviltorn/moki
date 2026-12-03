@@ -1032,6 +1032,59 @@ export function GroupChatModal({
         </div>
       )}
 
+      {/* Telegram-style @mention autocomplete popup (moderators & admins on top) */}
+      {(() => {
+        const mentionMatch = text.match(/(?:^|\s)@([^\s]*)$/);
+        if (!mentionMatch || members.length === 0) return null;
+        const q = mentionMatch[1].toLowerCase();
+        const candidates = members
+          .filter((m) => m.id !== currentUserId && (!q || m.display_name.toLowerCase().includes(q)))
+          .sort((a, b) => {
+            if (Boolean(a.is_admin) !== Boolean(b.is_admin)) return a.is_admin ? -1 : 1;
+            if (Boolean(a.is_online) !== Boolean(b.is_online)) return a.is_online ? -1 : 1;
+            return a.display_name.localeCompare(b.display_name, 'uk');
+          })
+          .slice(0, 12);
+        if (candidates.length === 0) return null;
+        return (
+          <div className="mx-3 mb-1 rounded-2xl bg-white border border-[#E4DAD0] shadow-xl max-h-48 overflow-y-auto shrink-0 divide-y divide-[#F3ECE3]">
+            {candidates.map((mem) => (
+              <button
+                key={mem.id}
+                type="button"
+                onClick={() => {
+                  haptic('light');
+                  const replaced = text.replace(/(^|\s)@([^\s]*)$/, `$1@${mem.display_name} `);
+                  setText(replaced);
+                  setTimeout(() => textareaRef.current?.focus(), 20);
+                }}
+                className="w-full px-3 py-2 flex items-center gap-2.5 hover:bg-[#EDE6F7]/70 text-left cursor-pointer transition"
+              >
+                <div className="relative shrink-0">
+                  <img
+                    src={mem.avatar_url || '/artlink_logo.svg'}
+                    alt={mem.display_name}
+                    className="w-7 h-7 rounded-full object-cover border border-[#E6DDD2]"
+                  />
+                  {mem.is_online && (
+                    <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-white" />
+                  )}
+                </div>
+                <span className="text-xs font-extrabold text-[#2B243A] truncate flex-1">
+                  {mem.display_name}
+                </span>
+                {mem.is_admin && (
+                  <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-rose-500/15 text-rose-500 text-[9px] font-extrabold shrink-0">
+                    <Shield className="w-2.5 h-2.5" />
+                    Модер
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+        );
+      })()}
+
       {/* Input Bar */}
       <form onSubmit={handleSend} className="p-3 bg-white border-t border-[#EAE1D7] flex items-end gap-2 shrink-0">
         <button
