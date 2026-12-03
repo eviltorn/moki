@@ -59,6 +59,10 @@ export function MyProfileScreen({
   const [saving, setSaving] = useState(false);
   const [profileError, setProfileError] = useState('');
 
+  useEffect(() => {
+    setProfileLink(me.user.profile_link ?? '');
+  }, [me.user.profile_link]);
+
   const genderLabel = GENDER_OPTIONS.find((g) => g.value === me.user.gender)?.label ?? 'Не вказано';
 
   const handleSave = async () => {
@@ -789,7 +793,12 @@ export function MyProfileScreen({
               <TagSelector selected={tags} onChange={setTags} allowCustom maxTags={15} maxPerGroup={5} />
             </div>
           </div>
-          <div className="p-4 border-t border-[#EAE1D7]">
+          <div className="p-4 border-t border-[#EAE1D7] space-y-2">
+            {profileError && (
+              <div className="p-2.5 rounded-xl bg-rose-500/15 border border-rose-400/40 text-rose-500 text-xs font-bold">
+                {profileError}
+              </div>
+            )}
             <button
               onClick={handleSave}
               disabled={saving}

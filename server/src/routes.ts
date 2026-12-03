@@ -467,7 +467,7 @@ export function createApiRoutes(): Hono<Env> {
         profileLink = `https://t.me/${rawLink.slice(1).trim()}`;
       } else if (/^https?:\/\//i.test(rawLink)) {
         profileLink = rawLink;
-      } else if (/^[a-z0-9.-]+\.[a-z]{2,}(\/.*)?$/i.test(rawLink)) {
+      } else if (rawLink.includes('.') && !/\s/.test(rawLink)) {
         profileLink = `https://${rawLink}`;
       } else {
         return c.json({ error: 'Вкажіть коректне посилання (наприклад https://... або @username)' }, 400);
@@ -612,7 +612,12 @@ export function createApiRoutes(): Hono<Env> {
     const user = c.get('user');
     const q = (c.req.query('q') ?? '').trim().toLowerCase();
     const category = c.req.query('category') ?? '';
-    const tag = c.req.query('tag') ?? '';
+    const rawTags = c.req.query('tags') ?? c.req.query('tag') ?? '';
+    const selectedTags = rawTags
+      .split(',')
+      .map((t) => t.trim())
+      .filter(Boolean)
+      .slice(0, 5);
     const offset = Math.max(0, Number(c.req.query('offset') ?? '0') || 0);
     const limit = Math.min(60, Math.max(10, Number(c.req.query('limit') ?? '30') || 30));
 
@@ -637,8 +642,10 @@ export function createApiRoutes(): Hono<Env> {
     if (category && category !== 'all') {
       apps = apps.filter((a) => a.category === category);
     }
-    if (tag) {
-      apps = apps.filter((a) => a.tags.includes(tag) || a.author?.tags.includes(tag));
+    if (selectedTags.length > 0) {
+      apps = apps.filter((a) =>
+        selectedTags.every((t) => a.tags.includes(t) || Boolean(a.author?.tags.includes(t)))
+      );
     }
     if (q) {
       apps = apps.filter((a) => {

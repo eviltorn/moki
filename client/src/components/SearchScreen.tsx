@@ -1,11 +1,12 @@
 ﻿import { useCallback, useEffect, useRef, useState } from 'react';
-import { ChevronDown, Search, SlidersHorizontal } from 'lucide-react';
+import { ChevronDown, Search, SlidersHorizontal, X } from 'lucide-react';
 import { api } from '../api';
-import { ALL_TAGS, CATEGORY_META } from '../constants';
+import { CATEGORY_META, TAG_GROUPS } from '../constants';
 import type { AppCategory, Application } from '../types';
 
 let cachedSearch: { apps: Application[]; total: number; hasMore: boolean } | null = null;
 const PAGE_SIZE = 30;
+const MAX_SEARCH_TAGS = 5;
 
 interface Props {
   onSelectApp: (app: Application) => void;
@@ -15,7 +16,7 @@ interface Props {
 export function SearchScreen({ onSelectApp, onOpenFilters }: Props) {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<'all' | AppCategory>('all');
-  const [selectedTag, setSelectedTag] = useState('');
+  const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [tagsOpen, setTagsOpen] = useState(false);
   const [apps, setApps] = useState<Application[]>(() => cachedSearch?.apps ?? []);
   const [total, setTotal] = useState(() => cachedSearch?.total ?? 0);
@@ -24,13 +25,21 @@ export function SearchScreen({ onSelectApp, onOpenFilters }: Props) {
   const [loadingMore, setLoadingMore] = useState(false);
   const loadingMoreRef = useRef(false);
 
+  const toggleTag = (tag: string) => {
+    setSelectedTags((prev) => {
+      if (prev.includes(tag)) return prev.filter((t) => t !== tag);
+      if (prev.length >= MAX_SEARCH_TAGS) return prev;
+      return [...prev, tag];
+    });
+  };
+
   useEffect(() => {
     let active = true;
-    const isDefault = !query && category === 'all' && !selectedTag;
+    const isDefault = !query && category === 'all' && selectedTags.length === 0;
     const run = async () => {
       if (!isDefault || !cachedSearch) setLoading(true);
       try {
-        const res = await api.searchApps(query, category, selectedTag, 0, PAGE_SIZE);
+        const res = await api.searchApps(query, category, selectedTags, 0, PAGE_SIZE);
         if (active) {
           setApps(res.applications);
           setTotal(res.total);
@@ -52,18 +61,18 @@ export function SearchScreen({ onSelectApp, onOpenFilters }: Props) {
       active = false;
       clearTimeout(t);
     };
-  }, [query, category, selectedTag]);
+  }, [query, category, selectedTags]);
 
   const loadMore = useCallback(async () => {
     if (!hasMore || loadingMoreRef.current || loading) return;
     loadingMoreRef.current = true;
     setLoadingMore(true);
     try {
-      const res = await api.searchApps(query, category, selectedTag, apps.length, PAGE_SIZE);
+      const res = await api.searchApps(query, category, selectedTags, apps.length, PAGE_SIZE);
       setApps((prev) => {
         const seen = new Set(prev.map((a) => a.id));
         const next = [...prev, ...res.applications.filter((a) => !seen.has(a.id))];
-        if (!query && category === 'all' && !selectedTag) {
+        if (!query && category === 'all' && selectedTags.length === 0) {
           cachedSearch = { apps: next, total: res.total, hasMore: res.has_more };
         }
         return next;
@@ -76,7 +85,7 @@ export function SearchScreen({ onSelectApp, onOpenFilters }: Props) {
       loadingMoreRef.current = false;
       setLoadingMore(false);
     }
-  }, [apps.length, category, hasMore, loading, query, selectedTag]);
+  }, [apps.length, category, hasMore, loading, query, selectedTags]);
 
   const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
     if (!hasMore || loadingMoreRef.current) return;
@@ -142,43 +151,83 @@ export function SearchScreen({ onSelectApp, onOpenFilters }: Props) {
 
       {/* Scrollable Content */}
       <div onScroll={handleScroll} className="flex-1 overflow-y-auto px-4 pb-4 space-y-4">
-        {/* Popular Tags under neat spoiler */}
+        {/* Multi-tag Filter under neat spoiler (up to 5 tags) */}
         <div className="rounded-2xl bg-white border border-[#E6DDD2] overflow-hidden">
-          <button
-            type="button"
-            onClick={() => setTagsOpen((v) => !v)}
-            className="w-full px-3.5 py-2.5 flex items-center justify-between text-left cursor-pointer"
-          >
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-extrabold text-[#2B243A]">Популярні теги</span>
-              {selectedTag && (
-                <span className="px-2 py-0.5 rounded-full bg-[#6C53A8] text-white text-[10px] font-bold">
-                  {selectedTag}
-                </span>
-              )}
+          <div className="px-3.5 py-2.5 flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setTagsOpen((v) => !v)}
+              className="flex-1 flex items-center gap-2 text-left cursor-pointer"
+            >
+              <span className="text-xs font-extrabold text-[#2B243A]">
+                Фільтр за тегами
+              </span>
+              <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#EDE6F7] text-[#5B4196]">
+                {selectedTags.length}/{MAX_SEARCH_TAGS}
+              </span>
+              <ChevronDown
+                className={`w-4 h-4 text-[#6F6680] ml-auto transition-transform ${tagsOpen ? 'rotate-180' : ''}`}
+              />
+            </button>
+            {selectedTags.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setSelectedTags([])}
+                className="px-2 py-0.5 rounded-lg bg-rose-500/12 text-rose-500 text-[10px] font-extrabold cursor-pointer shrink-0"
+              >
+                Скинути
+              </button>
+            )}
+          </div>
+
+          {selectedTags.length > 0 && (
+            <div className="px-3 pb-2.5 flex flex-wrap gap-1.5">
+              {selectedTags.map((tag) => (
+                <button
+                  key={tag}
+                  type="button"
+                  onClick={() => toggleTag(tag)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#6C53A8] text-white text-[11px] font-bold cursor-pointer"
+                >
+                  <span>{tag}</span>
+                  <X className="w-3 h-3 opacity-80" />
+                </button>
+              ))}
             </div>
-            <ChevronDown
-              className={`w-4 h-4 text-[#6F6680] transition-transform ${tagsOpen ? 'rotate-180' : ''}`}
-            />
-          </button>
+          )}
+
           {tagsOpen && (
-            <div className="px-3 pb-3 pt-0.5 flex flex-wrap gap-1.5">
-              {ALL_TAGS.slice(0, 12).map((tag) => {
-                const active = selectedTag === tag;
-                return (
-                  <button
-                    key={tag}
-                    onClick={() => setSelectedTag(active ? '' : tag)}
-                    className={`px-3 py-1 rounded-full text-xs font-bold transition cursor-pointer ${
-                      active
-                        ? 'bg-[#6C53A8] text-white'
-                        : 'bg-[#FBF7F2] border border-[#E6DDD2] text-[#3B3250] hover:border-[#6C53A8]'
-                    }`}
-                  >
-                    {tag}
-                  </button>
-                );
-              })}
+            <div className="px-3 pb-3 pt-1 border-t border-[#F0E7DC] space-y-2.5 max-h-64 overflow-y-auto">
+              {TAG_GROUPS.filter((g) => !g.isAdult).map((group) => (
+                <div key={group.id}>
+                  <div className="text-[10px] font-extrabold text-[#8C829E] uppercase tracking-wider mb-1">
+                    {group.title}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {group.tags.map((tag) => {
+                      const active = selectedTags.includes(tag);
+                      const disabled = !active && selectedTags.length >= MAX_SEARCH_TAGS;
+                      return (
+                        <button
+                          key={tag}
+                          type="button"
+                          disabled={disabled}
+                          onClick={() => toggleTag(tag)}
+                          className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition ${
+                            active
+                              ? 'bg-[#6C53A8] text-white cursor-pointer'
+                              : disabled
+                              ? 'bg-[#FBF7F2] border border-[#E6DDD2] text-[#8C829E] opacity-45 cursor-not-allowed'
+                              : 'bg-[#FBF7F2] border border-[#E6DDD2] text-[#3B3250] hover:border-[#6C53A8] cursor-pointer'
+                          }`}
+                        >
+                          {tag}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
             </div>
           )}
         </div>

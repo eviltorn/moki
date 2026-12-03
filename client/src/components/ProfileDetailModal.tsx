@@ -74,6 +74,9 @@ export function ProfileDetailModal({
         if (list.length > 0) {
           setAuthorApps(list);
         }
+        if (res.user) {
+          setAppState((prev) => ({ ...prev, author: res.user }));
+        }
       })
       .catch(() => {});
     api
