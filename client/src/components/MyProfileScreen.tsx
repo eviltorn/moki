@@ -194,7 +194,7 @@ export function MyProfileScreen({
                       aria-hidden="true"
                       loading="eager"
                       decoding="sync"
-                      className={`pointer-events-none select-none absolute -left-[16px] -top-[9px] h-[136px] w-[136px] max-w-none object-contain z-[5] ${
+                      className={`pointer-events-none select-none absolute ${activeSkin.myCoverLeftClass ?? '-left-[16px] -top-[9px] h-[136px] w-[136px]'} max-w-none object-contain z-[5] ${
                         virusIntroAnim ? 'virus-slime-rise' : ''
                       }`}
                       style={{
@@ -208,7 +208,7 @@ export function MyProfileScreen({
                       aria-hidden="true"
                       loading="eager"
                       decoding="sync"
-                      className={`pointer-events-none select-none absolute -right-[17px] -top-[9px] h-[136px] w-[136px] max-w-none object-contain z-[5] ${
+                      className={`pointer-events-none select-none absolute ${activeSkin.myCoverRightClass ?? '-right-[17px] -top-[9px] h-[136px] w-[136px]'} max-w-none object-contain z-[5] ${
                         virusIntroAnim ? 'virus-slime-rise' : ''
                       }`}
                       style={{

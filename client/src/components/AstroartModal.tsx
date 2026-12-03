@@ -120,8 +120,8 @@ interface RewardCrate {
 }
 
 const REWARD_THRESHOLDS: Record<1 | 2 | 3, number> = {
-  1: 500,
-  2: 1000,
+  1: 1000,
+  2: 2500,
   3: 5000,
 };
 

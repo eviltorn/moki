@@ -4,6 +4,10 @@ export interface ProfileSkin {
   avatarLayer?: 'under' | 'over';
   coverLeft?: string;
   coverRight?: string;
+  coverLeftClass?: string;
+  coverRightClass?: string;
+  myCoverLeftClass?: string;
+  myCoverRightClass?: string;
   coverClassName?: string;
   shadow?: string;
 }
@@ -23,6 +27,10 @@ export const PROFILE_SKINS: Record<string, ProfileSkin> = {
     avatarLayer: 'under',
     coverLeft: '/skins/cover_left_super_match.svg?v=1',
     coverRight: '/skins/cover_right_super_match.svg?v=1',
+    coverLeftClass: '-left-[15px] top-[0px] h-[136px] w-[136px]',
+    coverRightClass: '-right-[22px] -top-[9px] h-[136px] w-[136px]',
+    myCoverLeftClass: '-left-[17px] top-[0px] h-[136px] w-[136px]',
+    myCoverRightClass: '-right-[23px] -top-[9px] h-[136px] w-[136px]',
     shadow: 'drop-shadow(0 4px 8px rgba(0, 0, 0, 0.36))',
   },
   matrix: {

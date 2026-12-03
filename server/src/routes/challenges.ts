@@ -457,10 +457,10 @@ export function registerChallengeRoutes(api: ApiRouter): void {
       ).run(me.id, score);
     }
 
-    // 3-tier crate progression: Tier 1 @ 500 (achievement), Tier 2 @ 1000 (badge), Tier 3 @ 5000 (skin)
+    // 3-tier crate progression: Tier 1 @ 1000 (achievement), Tier 2 @ 2500 (badge), Tier 3 @ 5000 (skin)
     let curTier = me.astroart_tier ?? 0;
     let newlyUnlockedTier = 0;
-    const thresholds = [0, 500, 1000, 5000];
+    const thresholds = [0, 1000, 2500, 5000];
     if (claimedTier === curTier + 1 && score >= thresholds[claimedTier]) {
       curTier = claimedTier;
       newlyUnlockedTier = claimedTier;

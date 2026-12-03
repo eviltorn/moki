@@ -187,7 +187,7 @@ export function ProfileDetailModal({
                 aria-hidden="true"
                 loading="eager"
                 decoding="sync"
-                className="pointer-events-none select-none absolute -left-[13px] -top-[9px] h-[136px] w-[136px] max-w-none object-contain z-[5]"
+                className={`pointer-events-none select-none absolute ${activeSkin.coverLeftClass ?? '-left-[13px] -top-[9px] h-[136px] w-[136px]'} max-w-none object-contain z-[5]`}
                 style={{ filter: activeSkin.shadow }}
               />
               <img
@@ -196,7 +196,7 @@ export function ProfileDetailModal({
                 aria-hidden="true"
                 loading="eager"
                 decoding="sync"
-                className="pointer-events-none select-none absolute -right-[14px] -top-[9px] h-[136px] w-[136px] max-w-none object-contain z-[5]"
+                className={`pointer-events-none select-none absolute ${activeSkin.coverRightClass ?? '-right-[14px] -top-[9px] h-[136px] w-[136px]'} max-w-none object-contain z-[5]`}
                 style={{ filter: activeSkin.shadow }}
               />
             </>
