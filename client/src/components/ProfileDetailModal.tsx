@@ -277,10 +277,9 @@ export function ProfileDetailModal({
                 {author?.is_verified && (
                   <span
                     title="Перевірений профіль"
-                    className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-[#38BDF8]/15 border border-[#38BDF8]/35 text-[#0EA5E9] dark:text-[#38BDF8] text-[10px] font-extrabold"
+                    className="inline-flex items-center justify-center text-[#38BDF8]"
                   >
-                    <BadgeCheck className="w-3.5 h-3.5" />
-                    Перевірений
+                    <BadgeCheck className="w-4 h-4" />
                   </span>
                 )}
               </div>

@@ -268,10 +268,9 @@ export function MyProfileScreen({
               {me.user.is_verified && (
                 <span
                   title="Перевірений профіль"
-                  className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-[#38BDF8]/15 border border-[#38BDF8]/35 text-[#0EA5E9] dark:text-[#38BDF8] text-[10px] font-extrabold"
+                  className="inline-flex items-center justify-center text-[#38BDF8]"
                 >
-                  <BadgeCheck className="w-3.5 h-3.5" />
-                  Перевірений
+                  <BadgeCheck className="w-4.5 h-4.5" />
                 </span>
               )}
             </div>
