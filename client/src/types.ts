@@ -151,6 +151,8 @@ export interface ChatMessage {
   text: string;
   image_url?: string;
   image_urls?: string[];
+  voice_url?: string;
+  voice_duration?: number;
   edited_at?: string;
   reactions?: Record<string, string>;
   reply_to_id?: number | null;
@@ -208,6 +210,8 @@ export interface GroupChatMessage {
   text: string;
   image_url?: string;
   image_urls?: string[];
+  voice_url?: string;
+  voice_duration?: number;
   edited_at?: string;
   reactions?: Record<string, string>;
   reply_to_id?: number | null;

@@ -335,6 +335,8 @@ db.exec(`
 `);
 ensureColumn('group_chat_members', 'last_notified_at', "TEXT NOT NULL DEFAULT ''");
 ensureColumn('group_chat_messages', 'reply_to_id', 'INTEGER DEFAULT NULL');
+ensureColumn('group_chat_messages', 'voice_url', "TEXT NOT NULL DEFAULT ''");
+ensureColumn('group_chat_messages', 'voice_duration', 'INTEGER NOT NULL DEFAULT 0');
 
 // Promote existing is_admin=1 users to owner if role is still default
 db.exec("UPDATE users SET role = 'owner' WHERE is_admin = 1 AND role = 'user'");

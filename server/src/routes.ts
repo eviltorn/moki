@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { Hono } from 'hono';
 import type { Context, Next } from 'hono';
 import {
@@ -12,7 +14,7 @@ import {
 } from './db.js';
 import { getUserDisplayBadges } from './achievements.js';
 import { verifyTelegramInitData } from './auth.js';
-import { storage } from './storage.js';
+import { storage, UPLOADS_DIR } from './storage.js';
 import { notifyUser } from './bot.js';
 import {
   containsLinksOrMentions,
@@ -1264,6 +1266,31 @@ export function createApiRoutes(): Hono<Env> {
     } catch (err) {
       return c.json({ error: err instanceof Error ? err.message : 'Помилка завантаження' }, 400);
     }
+  });
+
+  // --- Admin-only Voice Upload (for technical admin/moderator group chats) ---
+  api.post('/upload-voice', async (c) => {
+    const user = c.get('user');
+    if (!user.is_admin) return c.json({ error: 'Голосові доступні лише в адмінських чатах' }, 403);
+    const formData = await c.req.formData();
+    const file = formData.get('file');
+    if (!(file instanceof File)) return c.json({ error: 'Аудіофайл не передано' }, 400);
+    const buf = Buffer.from(await file.arrayBuffer());
+    if (buf.length === 0 || buf.length > 5 * 1024 * 1024) {
+      return c.json({ error: 'Розмір голосового має бути до 5 МБ' }, 400);
+    }
+    const mime = (file.type || '').toLowerCase();
+    let ext = '.webm';
+    if (mime.includes('mp4') || mime.includes('m4a') || mime.includes('aac')) ext = '.m4a';
+    else if (mime.includes('ogg')) ext = '.ogg';
+    else if (mime.includes('mpeg') || mime.includes('mp3')) ext = '.mp3';
+    else if (mime.includes('wav')) ext = '.wav';
+
+    const voicesDir = path.join(UPLOADS_DIR, 'voices');
+    fs.mkdirSync(voicesDir, { recursive: true });
+    const filename = `voice_${Date.now()}_${Math.random().toString(36).slice(2, 8)}${ext}`;
+    await fs.promises.writeFile(path.join(voicesDir, filename), buf);
+    return c.json({ url: `/uploads/voices/${filename}` }, 201);
   });
 
 

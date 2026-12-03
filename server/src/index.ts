@@ -61,12 +61,49 @@ app.get('/uploads/*', async (c) => {
     '.png': 'image/png',
     '.webp': 'image/webp',
     '.gif': 'image/gif',
+    '.webm': 'audio/webm',
+    '.m4a': 'audio/mp4',
+    '.mp4': 'audio/mp4',
+    '.ogg': 'audio/ogg',
+    '.mp3': 'audio/mpeg',
+    '.wav': 'audio/wav',
   };
+  const contentType = mimeMap[ext] ?? 'application/octet-stream';
+
+  // Support HTTP Range requests (required for iOS Safari / WebView <audio> playback & seeking)
+  const rangeHeader = c.req.header('range');
+  if (rangeHeader) {
+    const stat = await fs.promises.stat(fullPath);
+    const total = stat.size;
+    const match = rangeHeader.match(/bytes=(\d*)-(\d*)/);
+    if (match) {
+      const start = match[1] ? Number(match[1]) : 0;
+      const end = match[2] ? Math.min(Number(match[2]), total - 1) : total - 1;
+      if (start <= end && start < total) {
+        const chunkSize = end - start + 1;
+        const fh = await fs.promises.open(fullPath, 'r');
+        const buf = Buffer.alloc(chunkSize);
+        await fh.read(buf, 0, chunkSize, start);
+        await fh.close();
+        return new Response(buf, {
+          status: 206,
+          headers: {
+            'Content-Type': contentType,
+            'Content-Range': `bytes ${start}-${end}/${total}`,
+            'Accept-Ranges': 'bytes',
+            'Content-Length': String(chunkSize),
+            'Cache-Control': 'public, max-age=31536000, immutable',
+          },
+        });
+      }
+    }
+  }
 
   const data = await fs.promises.readFile(fullPath);
   return new Response(data, {
     headers: {
-      'Content-Type': mimeMap[ext] ?? 'application/octet-stream',
+      'Content-Type': contentType,
+      'Accept-Ranges': 'bytes',
       'Cache-Control': 'public, max-age=31536000, immutable',
     },
   });

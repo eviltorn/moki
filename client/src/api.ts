@@ -236,7 +236,13 @@ export const api = {
     }>(`/groups/${groupId}/messages`),
   sendGroupTyping: (groupId: number) =>
     request<{ ok: boolean }>(`/groups/${groupId}/typing`, { method: 'POST' }),
-  sendGroupMessage: (groupId: number, text: string, image_urls?: string | string[], reply_to_id?: number | null) =>
+  sendGroupMessage: (
+    groupId: number,
+    text: string,
+    image_urls?: string | string[],
+    reply_to_id?: number | null,
+    voice?: { url: string; duration: number }
+  ) =>
     request<{ message: GroupChatMessage }>(`/groups/${groupId}/messages`, {
       method: 'POST',
       body: JSON.stringify({
@@ -244,6 +250,8 @@ export const api = {
         image_url: typeof image_urls === 'string' ? image_urls : undefined,
         image_urls: Array.isArray(image_urls) ? image_urls : undefined,
         reply_to_id: reply_to_id ?? null,
+        voice_url: voice?.url,
+        voice_duration: voice?.duration,
       }),
     }),
   editGroupMessage: (groupId: number, msgId: number, text: string) =>
@@ -299,6 +307,14 @@ export const api = {
     const fd = new FormData();
     fd.append('file', readyFile);
     return request<{ url: string; is_ai_suspected: boolean; ai_reason: string }>('/upload', {
+      method: 'POST',
+      body: fd,
+    });
+  },
+  uploadVoice: async (blob: Blob, filename = 'voice.webm'): Promise<{ url: string }> => {
+    const fd = new FormData();
+    fd.append('file', new File([blob], filename, { type: blob.type || 'audio/webm' }));
+    return request<{ url: string }>('/upload-voice', {
       method: 'POST',
       body: fd,
     });

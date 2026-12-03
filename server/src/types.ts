@@ -190,6 +190,8 @@ export interface GroupChatMessage {
   sender_is_admin: boolean;
   text: string;
   image_url: string;
+  voice_url?: string;
+  voice_duration?: number;
   edited_at: string;
   reactions: Record<string, string>;
   reply_to_id?: number | null;

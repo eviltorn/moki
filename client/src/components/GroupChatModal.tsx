@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowLeft, AtSign, Bell, BellOff, Check, CheckCheck, ImagePlus, LogOut, Pencil, Reply, Send, Shield, Smile, Trash2, User as UserIcon, Users, X } from 'lucide-react';
+import { ArrowLeft, AtSign, Bell, BellOff, Check, CheckCheck, ImagePlus, LogOut, Mic, Pencil, Reply, Send, Shield, Smile, Trash2, User as UserIcon, Users, X } from 'lucide-react';
 import { api } from '../api';
 import { haptic } from '../telegram';
 import type { GroupChat, GroupChatMember, GroupChatMessage } from '../types';
 import { BionicText } from './BionicText';
+import { VoiceBubble } from './VoiceBubble';
 import { ZoomableLightbox } from './ZoomableLightbox';
 
 const REACTION_EMOJIS = ['❤️', '👍', '🔥', '😂', '😢', '✨'];
@@ -65,6 +66,15 @@ export function GroupChatModal({
   const [confirmAction, setConfirmAction] = useState<'leave' | 'close' | null>(null);
   const [lightboxState, setLightboxState] = useState<{ images: string[]; index: number } | null>(null);
   const [sending, setSending] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [recordSeconds, setRecordSeconds] = useState(0);
+  const [uploadingVoice, setUploadingVoice] = useState(false);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const recordChunksRef = useRef<Blob[]>([]);
+  const recordTimerRef = useRef<number | null>(null);
+  const recordStartMsRef = useRef<number>(0);
+  const recordCancelledRef = useRef(false);
+  const canRecordVoice = isAdmin && Boolean(initialGroup.is_admin_only);
   const [error, setError] = useState('');
   const [activeActionMsgId, setActiveActionMsgId] = useState<number | null>(null);
   const [keyboardPad, setKeyboardPad] = useState(0);
@@ -371,6 +381,90 @@ export function GroupChatModal({
 
   const handleCloseGroup = () => {
     setConfirmAction('close');
+  };
+
+  const stopVoiceTimer = () => {
+    if (recordTimerRef.current !== null) {
+      window.clearInterval(recordTimerRef.current);
+      recordTimerRef.current = null;
+    }
+  };
+
+  const startVoiceRecording = async () => {
+    if (!canRecordVoice || recording || uploadingVoice) return;
+    setError('');
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const preferredMime =
+        typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported('audio/mp4')
+          ? 'audio/mp4'
+          : typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+          ? 'audio/webm;codecs=opus'
+          : 'audio/webm';
+      const mr = new MediaRecorder(stream, preferredMime ? { mimeType: preferredMime } : undefined);
+      mediaRecorderRef.current = mr;
+      recordChunksRef.current = [];
+      recordCancelledRef.current = false;
+      recordStartMsRef.current = Date.now();
+      setRecordSeconds(0);
+      setRecording(true);
+      haptic('medium');
+
+      mr.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) recordChunksRef.current.push(ev.data);
+      };
+
+      mr.onstop = async () => {
+        stopVoiceTimer();
+        stream.getTracks().forEach((t) => t.stop());
+        setRecording(false);
+        if (recordCancelledRef.current) return;
+        const durSec = Math.max(1, Math.round((Date.now() - recordStartMsRef.current) / 1000));
+        const mime = mr.mimeType || preferredMime || 'audio/webm';
+        const blob = new Blob(recordChunksRef.current, { type: mime });
+        if (blob.size < 400) return;
+        setUploadingVoice(true);
+        try {
+          const ext = mime.includes('mp4') ? 'm4a' : mime.includes('ogg') ? 'ogg' : 'webm';
+          const up = await api.uploadVoice(blob, `voice.${ext}`);
+          const res = await api.sendGroupMessage(initialGroup.id, '', undefined, replyTo?.id ?? null, {
+            url: up.url,
+            duration: durSec,
+          });
+          setReplyTo(null);
+          setMessages((prev) => (prev.some((m) => m.id === res.message.id) ? prev : [...prev, res.message]));
+          setMessageCount((c) => c + 1);
+          haptic('light');
+          setTimeout(() => scrollToBottom(true), 40);
+        } catch (err) {
+          setError(err instanceof Error ? err.message : 'Не вдалося надіслати голосове');
+        } finally {
+          setUploadingVoice(false);
+        }
+      };
+
+      mr.start(200);
+      recordTimerRef.current = window.setInterval(() => {
+        const elapsed = Math.floor((Date.now() - recordStartMsRef.current) / 1000);
+        setRecordSeconds(elapsed);
+        if (elapsed >= 120) {
+          mr.stop();
+        }
+      }, 250);
+    } catch {
+      setError('Немає доступу до мікрофона. Дозвольте мікрофон у налаштуваннях Telegram.');
+    }
+  };
+
+  const finishVoiceRecording = (cancel: boolean) => {
+    recordCancelledRef.current = cancel;
+    const mr = mediaRecorderRef.current;
+    if (mr && mr.state !== 'inactive') {
+      mr.stop();
+    } else {
+      stopVoiceTimer();
+      setRecording(false);
+    }
   };
 
   const renderMessageWithMentions = (rawText: string, isMine: boolean) => {
@@ -874,6 +968,9 @@ export function GroupChatModal({
                       ))}
                     </div>
                   )}
+                  {m.voice_url && (
+                    <VoiceBubble url={m.voice_url} duration={m.voice_duration} isMe={isMe} />
+                  )}
                   {m.text && m.text.startsWith('🎉 ПРИВІТАННЯ|') ? (
                     (() => {
                       const [, targetName, fromName, customWish] = m.text.split('|');
@@ -1135,6 +1232,32 @@ export function GroupChatModal({
       })()}
 
       {/* Input Bar */}
+      {recording ? (
+        <div className="p-3 bg-white border-t border-[#EAE1D7] flex items-center justify-between gap-2.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => finishVoiceRecording(true)}
+            title="Скасувати запис"
+            className="w-10 h-10 rounded-full bg-rose-500/15 text-rose-500 flex items-center justify-center shrink-0 cursor-pointer"
+          >
+            <Trash2 className="w-4 h-4" />
+          </button>
+          <div className="flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-2xl bg-rose-500/10 border border-rose-500/25">
+            <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse" />
+            <span className="text-xs font-extrabold text-rose-500">
+              Запис {Math.floor(recordSeconds / 60)}:{String(recordSeconds % 60).padStart(2, '0')} / 2:00
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => finishVoiceRecording(false)}
+            title="Надіслати голосове"
+            className="w-10 h-10 rounded-full bg-[#6C53A8] hover:bg-[#5D4696] text-white flex items-center justify-center shrink-0 cursor-pointer transition active:scale-95"
+          >
+            <Send className="w-4 h-4" />
+          </button>
+        </div>
+      ) : (
       <form onSubmit={handleSend} className="p-3 bg-white border-t border-[#EAE1D7] flex items-end gap-2 shrink-0">
         <button
           type="button"
@@ -1196,14 +1319,27 @@ export function GroupChatModal({
           className="flex-1 min-h-[40px] max-h-[104px] px-3.5 py-2 rounded-2xl bg-[#FBF7F2] border border-[#E4DAD0] text-sm text-[#2B243A] placeholder-[#9B91AD] resize-none focus:outline-none focus:border-[#6C53A8] leading-snug"
         />
 
-        <button
-          type="submit"
-          disabled={sending || uploadingImg || (!text.trim() && attachedImages.length === 0)}
-          className="w-10 h-10 rounded-full bg-[#6C53A8] hover:bg-[#5D4696] disabled:opacity-45 text-white flex items-center justify-center shrink-0 cursor-pointer transition active:scale-95"
-        >
-          <Send className="w-4 h-4" />
-        </button>
+        {canRecordVoice && !editingMsg && !text.trim() && attachedImages.length === 0 ? (
+          <button
+            type="button"
+            disabled={uploadingVoice}
+            onClick={startVoiceRecording}
+            title="Записати голосове повідомлення (адмін-чат)"
+            className="w-10 h-10 rounded-full bg-[#6C53A8] hover:bg-[#5D4696] disabled:opacity-45 text-white flex items-center justify-center shrink-0 cursor-pointer transition active:scale-95"
+          >
+            <Mic className="w-4 h-4" />
+          </button>
+        ) : (
+          <button
+            type="submit"
+            disabled={sending || uploadingImg || (!text.trim() && attachedImages.length === 0)}
+            className="w-10 h-10 rounded-full bg-[#6C53A8] hover:bg-[#5D4696] disabled:opacity-45 text-white flex items-center justify-center shrink-0 cursor-pointer transition active:scale-95"
+          >
+            <Send className="w-4 h-4" />
+          </button>
+        )}
       </form>
+      )}
 
       {confirmAction && (
         <div

@@ -57,21 +57,22 @@ export function registerGroupRoutes(api: ApiRouter, ctx: RouteContext): void {
 
       const lastRow = db
         .prepare(
-          `SELECT m.sender_id, m.text, m.image_url, m.created_at, u.display_name as sender_name
+          `SELECT m.sender_id, m.text, m.image_url, m.voice_url, m.created_at, u.display_name as sender_name
            FROM group_chat_messages m
            LEFT JOIN users u ON u.id = m.sender_id
            WHERE m.group_id = ?
            ORDER BY m.id DESC LIMIT 1`
         )
-        .get(gid) as { sender_id?: number; text?: string; image_url?: string; created_at?: string; sender_name?: string } | undefined;
+        .get(gid) as { sender_id?: number; text?: string; image_url?: string; voice_url?: string; created_at?: string; sender_name?: string } | undefined;
 
       let lastMessage = '';
       let lastMessageAt = String(g.created_at ?? '');
       if (lastRow) {
         const imgUrl = String(lastRow.image_url ?? '');
+        const voiceUrl = String(lastRow.voice_url ?? '');
         let bodyText =
           String(lastRow.text ?? '').trim() ||
-          (imgUrl.startsWith('/stickers/') ? '✨ Стікер' : imgUrl ? '🖼️ Зображення' : '');
+          (voiceUrl ? '🎤 Голосове повідомлення' : imgUrl.startsWith('/stickers/') ? '✨ Стікер' : imgUrl ? '🖼️ Зображення' : '');
         if (bodyText.startsWith('🎉 ПРИВІТАННЯ|')) {
           const parts = bodyText.split('|');
           bodyText = `🎉 Привітання для ${parts[1] || 'митця'}!`;
@@ -405,9 +406,10 @@ export function registerGroupRoutes(api: ApiRouter, ctx: RouteContext): void {
     for (const m of rows) {
       const isBot = Number(m.sender_id) === 0;
       const imgUrl = String(m.image_url ?? '');
+      const voiceUrl = String(m.voice_url ?? '');
       let preview =
         String(m.text ?? '').trim() ||
-        (imgUrl.startsWith('/stickers/') ? '✨ Стікер' : imgUrl ? '🖼️ Зображення' : '');
+        (voiceUrl ? '🎤 Голосове повідомлення' : imgUrl.startsWith('/stickers/') ? '✨ Стікер' : imgUrl ? '🖼️ Зображення' : '');
       if (preview.startsWith('🎉 ПРИВІТАННЯ|')) {
         const parts = preview.split('|');
         preview = `🎉 Привітання для ${parts[1] || 'митця'}!`;
@@ -434,6 +436,8 @@ export function registerGroupRoutes(api: ApiRouter, ctx: RouteContext): void {
         text: String(m.text ?? ''),
         image_url: parseChatImages(m.image_url)[0] ?? '',
         image_urls: parseChatImages(m.image_url),
+        voice_url: String(m.voice_url ?? ''),
+        voice_duration: Number(m.voice_duration ?? 0),
         edited_at: String(m.edited_at ?? ''),
         reactions: JSON.parse(String(m.reactions || '{}')) as Record<string, string>,
         reply_to_id: replyId,
@@ -543,8 +547,10 @@ export function registerGroupRoutes(api: ApiRouter, ctx: RouteContext): void {
     const body = await c.req.json();
     const text = String(body.text ?? '').trim().slice(0, 600);
     const { stored: imageUrl, urls: imageUrls } = serializeChatImages(body);
+    const rawVoiceUrl = typeof body.voice_url === 'string' ? body.voice_url.trim().slice(0, 300) : '';
+    const voiceDuration = Math.max(0, Math.min(180, Math.round(Number(body.voice_duration ?? 0) || 0)));
     const replyToId = body.reply_to_id ? Number(body.reply_to_id) : null;
-    if (!text && imageUrls.length === 0) return c.json({ error: 'Повідомлення порожнє' }, 400);
+    if (!text && imageUrls.length === 0 && !rawVoiceUrl) return c.json({ error: 'Повідомлення порожнє' }, 400);
 
     // Check global group mute (admins/moderators are exempt)
     if (!me.is_admin && me.group_muted_until) {
@@ -569,6 +575,17 @@ export function registerGroupRoutes(api: ApiRouter, ctx: RouteContext): void {
     }
     if (g.is_nsfw && !canSeeNsfwGroups(me)) {
       return c.json({ error: 'Цей груповий чат доступний лише для 18+' }, 403);
+    }
+
+    let voiceUrl = '';
+    if (rawVoiceUrl) {
+      if (!me.is_admin || !g.is_admin_only) {
+        return c.json({ error: 'Голосові повідомлення доступні лише в адмінських чатах' }, 403);
+      }
+      if (!rawVoiceUrl.startsWith('/uploads/voices/')) {
+        return c.json({ error: 'Некоректне посилання голосового файлу' }, 400);
+      }
+      voiceUrl = rawVoiceUrl;
     }
 
     const spamErr = checkChatAntiSpam(me.id, `grp:${gid}`, text, me.is_admin);
@@ -836,8 +853,10 @@ export function registerGroupRoutes(api: ApiRouter, ctx: RouteContext): void {
     }
 
     const info = db
-      .prepare('INSERT INTO group_chat_messages (group_id, sender_id, text, image_url, reply_to_id) VALUES (?, ?, ?, ?, ?)')
-      .run(gid, me.id, text, imageUrl, replyToId);
+      .prepare(
+        'INSERT INTO group_chat_messages (group_id, sender_id, text, image_url, voice_url, voice_duration, reply_to_id) VALUES (?, ?, ?, ?, ?, ?, ?)'
+      )
+      .run(gid, me.id, text, imageUrl, voiceUrl, voiceUrl ? voiceDuration : 0, replyToId);
     groupTypingMap.get(gid)?.delete(me.id);
     const newId = Number(info.lastInsertRowid);
     markGroupViewing(gid, me.id);
@@ -847,6 +866,8 @@ export function registerGroupRoutes(api: ApiRouter, ctx: RouteContext): void {
 
     const preview = text
       ? text.slice(0, 120)
+      : voiceUrl
+      ? '🎤 Голосове повідомлення'
       : imageUrl.startsWith('/stickers/')
       ? '✨ Стікер MOKI'
       : '🖼️ Зображення';
@@ -971,6 +992,8 @@ export function registerGroupRoutes(api: ApiRouter, ctx: RouteContext): void {
           text: String(row.text ?? ''),
           image_url: imageUrls[0] ?? '',
           image_urls: imageUrls,
+          voice_url: String(row.voice_url ?? ''),
+          voice_duration: Number(row.voice_duration ?? 0),
           edited_at: String(row.edited_at ?? ''),
           reactions: {},
           reply_to_id: replyToId,
