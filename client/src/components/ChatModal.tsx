@@ -855,15 +855,23 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
             >
               <Smile className="w-5 h-5" />
             </button>
-            <label
+            <div
               title="Надіслати картинку / арт (до 4 фото)"
-              className={`w-10 h-10 rounded-2xl bg-[#EFE8F6] hover:bg-[#E4D8F4] text-[#5B4196] flex items-center justify-center shrink-0 cursor-pointer transition ${
+              className={`relative overflow-hidden w-10 h-10 rounded-2xl bg-[#EFE8F6] hover:bg-[#E4D8F4] text-[#5B4196] flex items-center justify-center shrink-0 cursor-pointer transition ${
                 uploadingImg || attachedImages.length >= 4 ? 'opacity-50 pointer-events-none' : ''
               }`}
             >
-              <ImagePlus className="w-5 h-5" />
-              <input type="file" accept="image/*" multiple onChange={handleUploadImage} className="sr-only" />
-            </label>
+              <ImagePlus className="w-5 h-5 pointer-events-none" />
+              <input
+                type="file"
+                accept="image/*"
+                multiple
+                disabled={uploadingImg || attachedImages.length >= 4}
+                onChange={handleUploadImage}
+                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer text-[0px]"
+                aria-label="Надіслати картинку / арт (до 4 фото)"
+              />
+            </div>
           </>
         )}
         <textarea

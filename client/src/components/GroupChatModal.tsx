@@ -1271,22 +1271,23 @@ export function GroupChatModal({
         </button>
 
         {!editingMsg && (
-          <label
-            className={`w-10 h-10 rounded-full bg-[#EFE8F6] text-[#5B4196] flex items-center justify-center shrink-0 cursor-pointer ${
+          <div
+            className={`relative overflow-hidden w-10 h-10 rounded-full bg-[#EFE8F6] text-[#5B4196] flex items-center justify-center shrink-0 cursor-pointer ${
               uploadingImg || attachedImages.length >= 4 ? 'opacity-50 pointer-events-none' : ''
             }`}
             title="Прикріпити зображення (до 4 фото)"
           >
-            <ImagePlus className="w-5 h-5" />
+            <ImagePlus className="w-5 h-5 pointer-events-none" />
             <input
               type="file"
               accept="image/*"
               multiple
               disabled={uploadingImg || attachedImages.length >= 4}
               onChange={handleUploadImage}
-              className="hidden"
+              className="absolute inset-0 w-full h-full opacity-0 cursor-pointer text-[0px]"
+              aria-label="Прикріпити зображення (до 4 фото)"
             />
-          </label>
+          </div>
         )}
 
         <textarea
