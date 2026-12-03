@@ -378,11 +378,12 @@ export function GroupChatModal({
   return (
     <motion.div
       ref={modalRef}
-      initial={{ opacity: 0, y: 24 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: 24 }}
+      initial={{ x: '100%' }}
+      animate={{ x: 0 }}
+      exit={{ x: '100%' }}
+      transition={{ type: 'spring', damping: 28, stiffness: 300 }}
       style={keyboardPad > 0 ? { paddingBottom: keyboardPad } : undefined}
-      className="absolute inset-0 z-50 bg-[#FBF7F2] flex flex-col"
+      className="absolute inset-0 z-50 bg-[#FBF7F2] flex flex-col will-change-transform"
     >
       {/* Header */}
       <div className="px-4 py-3 bg-white border-b border-[#EAE1D7] flex items-center gap-2.5 shrink-0">
@@ -451,11 +452,18 @@ export function GroupChatModal({
         )}
       </div>
 
-      {/* Active Participants Bubble Strip (Zoom-style) */}
-      {members.length > 0 && (
-        <div className="relative z-10 bg-white border-b border-[#EAE1D7] shrink-0">
+      {/* Active Participants Bubble Strip (Zoom-style, fixed min-height to prevent layout jump on load) */}
+      {(members.length > 0 || memberCount > 0) && (
+        <div className="relative z-10 bg-white border-b border-[#EAE1D7] shrink-0 min-h-[76px]">
           <div className="px-3 pt-4 pb-2 flex items-center gap-2.5 overflow-x-auto no-scrollbar">
-            {members.map((mem) => {
+            {members.length === 0
+              ? Array.from({ length: 5 }).map((_, idx) => (
+                  <div key={idx} className="flex flex-col items-center gap-1 shrink-0 w-12">
+                    <div className="w-10 h-10 rounded-full bg-[#EDE6F7] animate-pulse" />
+                    <div className="w-8 h-2 rounded bg-[#EDE6F7] animate-pulse" />
+                  </div>
+                ))
+              : members.map((mem) => {
               const isTypingNow = Boolean(mem.is_typing) || (mem.id === currentUserId && iAmTyping);
               const isSelected = selectedMember?.id === mem.id;
               return (
