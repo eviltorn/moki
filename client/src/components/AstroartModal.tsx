@@ -122,7 +122,7 @@ interface RewardCrate {
 const REWARD_THRESHOLDS: Record<1 | 2 | 3, number> = {
   1: 500,
   2: 1000,
-  3: 3000,
+  3: 5000,
 };
 
 const REWARD_TITLES: Record<1 | 2 | 3, string> = {
@@ -132,12 +132,36 @@ const REWARD_TITLES: Record<1 | 2 | 3, string> = {
 };
 
 function StarPathMiniMap({ tier, activeTier }: { tier: number; activeTier?: 1 | 2 | 3 | null }) {
-  const highlighted = activeTier ?? (tier > 0 ? (Math.min(3, tier) as 1 | 2 | 3) : null);
+  const highlighted = activeTier !== undefined && activeTier !== null ? activeTier : Math.min(3, Math.max(0, tier));
   return (
     <div className="w-full py-1">
-      <div className="relative grid grid-cols-3 items-center">
-        {/* Dashed star path line */}
-        <div className="pointer-events-none absolute left-3 right-3 top-1/2 -translate-y-1/2 border-t-2 border-dashed border-white/55 z-0" />
+      <div className="relative grid grid-cols-[40px_1fr_1fr_1fr] items-center">
+        {/* Dashed star path line starting from position 0 to chest 3 */}
+        <div className="pointer-events-none absolute left-5 right-6 top-1/2 -translate-y-1/2 border-t-2 border-dashed border-white/55 z-0" />
+
+        {/* Position 0 (Start point before 1st chest) */}
+        <div className="relative z-10 flex flex-col items-center">
+          <div className="h-9 mb-1" />
+          <div className="h-10 flex items-center justify-center">
+            <span className="w-2 h-2 rounded-full bg-white/80" />
+          </div>
+          <div className="h-11 flex flex-col items-center justify-start mt-1">
+            {highlighted === 0 && (
+              <>
+                <img
+                  src="/astroart/arrow_up.svg"
+                  alt=""
+                  className="w-2.5 h-2.5 object-contain brightness-0 invert"
+                />
+                <img
+                  src="/achieves/astroart.svg"
+                  alt="Старт"
+                  className="w-6 h-6 object-contain brightness-0 invert mt-0.5"
+                />
+              </>
+            )}
+          </div>
+        </div>
 
         {([1, 2, 3] as const).map((step) => {
           const isOpen = tier >= step;
@@ -214,7 +238,7 @@ export function AstroartModal({ onClose }: Props) {
 
   // HUD state
   const [score, setScore] = useState(0);
-  const [hp, setHp] = useState(3);
+  const [hp, setHp] = useState(2);
   const [hasShield, setHasShield] = useState(false);
   const [tripleLeft, setTripleLeft] = useState(0);
   const [bossHud, setBossHud] = useState<{ name: string; pct: number; color: string } | null>(null);
@@ -319,7 +343,7 @@ export function AstroartModal({ onClose }: Props) {
     let rafId = 0;
     let alive = true;
     let curScore = 0;
-    let curHp = 3;
+    let curHp = 2;
     const MAX_HP = 3;
     let shield = false;
     let invulnTimer = 0;
@@ -508,10 +532,11 @@ export function AstroartModal({ onClose }: Props) {
       haptic('heavy');
     };
 
-    const maybeDropPowerUp = (x: number, y: number, chance = 0.09) => {
+    const maybeDropPowerUp = (x: number, y: number, chance = 0.055, allowHeal = true) => {
       if (Math.random() > chance) return;
       const roll = Math.random();
-      const kind: PowerUp['kind'] = roll < 0.52 ? 'triple' : roll < 0.84 ? 'shield' : 'heal';
+      const kind: PowerUp['kind'] =
+        roll < 0.58 ? 'triple' : roll < 0.9 || !allowHeal ? 'shield' : 'heal';
       powerUps.push({ x, y, vy: 95, kind });
     };
 
@@ -898,11 +923,11 @@ export function AstroartModal({ onClose }: Props) {
                   spawnExplosion(e.x, e.y, '#FACC15', 26, 1.3);
                   addShockwave(e.x, e.y, meta.accent, 95);
                   addFloatingText(e.x, e.y, `+100 ${meta.name.toUpperCase()}!`, '#FACC15');
-                  maybeDropPowerUp(e.x, e.y, 0.85);
+                  maybeDropPowerUp(e.x, e.y, 0.55, false);
                   hapticSuccess();
                 } else {
                   spawnExplosion(e.x, e.y, e.kind === 'asteroid' ? '#A78BFA' : '#FF6B4A', 12, 0.9);
-                  maybeDropPowerUp(e.x, e.y, 0.085);
+                  maybeDropPowerUp(e.x, e.y, 0.055, true);
                 }
                 enemies.splice(i, 1);
                 destroyed = true;
@@ -1264,7 +1289,7 @@ export function AstroartModal({ onClose }: Props) {
     haptic('medium');
     setPaused(false);
     setScore(0);
-    setHp(3);
+    setHp(2);
     setHasShield(false);
     setTripleLeft(0);
     setBossHud(null);
