@@ -41,15 +41,22 @@ export function computeUserAchievements(user: User): AchievementItem[] {
       .prepare("SELECT COUNT(*) as c FROM responses WHERE (from_user_id = ? OR to_user_id = ?) AND status = 'accepted'")
       .get(user.id, user.id) as { c: number }
   ).c;
-  const messagesSent = (
-    db.prepare('SELECT COUNT(*) as c FROM chat_messages WHERE sender_id = ?').get(user.id) as { c: number }
-  ).c;
+  // Count meaningful messages (>= 4 chars) with per-chat cap so achievements require multiple chats
+  const dmRows = db
+    .prepare(
+      'SELECT response_id, COUNT(*) as c FROM chat_messages WHERE sender_id = ? AND LENGTH(TRIM(text)) >= 4 GROUP BY response_id'
+    )
+    .all(user.id) as { response_id: number; c: number }[];
+  const messagesSent = dmRows.reduce((sum, r) => sum + Math.min(10, Number(r.c)), 0);
   const friendsCount = (
     db.prepare('SELECT COUNT(*) as c FROM user_friends WHERE user_id = ?').get(user.id) as { c: number }
   ).c;
-  const groupMessagesSent = (
-    db.prepare('SELECT COUNT(*) as c FROM group_chat_messages WHERE sender_id = ?').get(user.id) as { c: number }
-  ).c;
+  const groupRows = db
+    .prepare(
+      'SELECT group_id, COUNT(*) as c FROM group_chat_messages WHERE sender_id = ? AND LENGTH(TRIM(text)) >= 4 GROUP BY group_id'
+    )
+    .all(user.id) as { group_id: number; c: number }[];
+  const groupMessagesSent = groupRows.reduce((sum, r) => sum + Math.min(50, Number(r.c)), 0);
   const tgSharesCount = (
     db
       .prepare(
@@ -226,7 +233,7 @@ export function computeUserAchievements(user: User): AchievementItem[] {
     {
       id: 'soul_of_company',
       title: 'Душа компанії',
-      description: 'Напиши 25 повідомлень у внутрішніх чатах',
+      description: 'Напиши 25 змістовних повідомлень у різних приватних чатах (до 10 з одного чату)',
       category: 'social',
       icon: '/achieves/soul_of_company.svg',
       badge_icon: '/badges/badge_dusha.svg',
@@ -246,7 +253,7 @@ export function computeUserAchievements(user: User): AchievementItem[] {
     {
       id: 'flood_master',
       title: 'Флуд-майстер',
-      description: 'Напиши 100 повідомлень у груповому чаті',
+      description: 'Напиши 100 змістовних повідомлень у різних групових чатах (до 50 з одного чату)',
       category: 'social',
       icon: '/achieves/flood_master.svg',
       badge_icon: '/badges/badge_flood_master.svg?v=2',

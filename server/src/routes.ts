@@ -55,6 +55,56 @@ export function createApiRoutes(): Hono<Env> {
     return ts !== undefined && Date.now() - ts <= 10_000;
   };
 
+  // In-memory anti-flood / anti-spam guard for DM & Group chats (15s temporary mute)
+  type SpamEntry = {
+    recent: { ts: number; norm: string; shortOrMedia: boolean }[];
+    mutedUntil: number;
+  };
+  const chatSpamTracker = new Map<string, SpamEntry>();
+
+  const checkChatAntiSpam = (userId: number, scopeKey: string, text: string, isAdmin: boolean): string | null => {
+    if (isAdmin) return null;
+    const now = Date.now();
+    const key = `${userId}:${scopeKey}`;
+    let entry = chatSpamTracker.get(key);
+    if (!entry) {
+      entry = { recent: [], mutedUntil: 0 };
+      chatSpamTracker.set(key, entry);
+    }
+    if (now < entry.mutedUntil) {
+      const secs = Math.max(1, Math.ceil((entry.mutedUntil - now) / 1000));
+      return `Занадто багато повідомлень поспіль. Зачекай ${secs} сек.`;
+    }
+    entry.recent = entry.recent.filter((r) => now - r.ts <= 20_000);
+    const norm = text.trim().toLowerCase().replace(/\s+/g, ' ');
+    const shortOrMedia = norm.length <= 4;
+    const inLast8s = entry.recent.filter((r) => now - r.ts <= 8_000);
+    const inLast15s = entry.recent.filter((r) => now - r.ts <= 15_000);
+    const sameIn15s = inLast15s.filter((r) => r.norm === norm).length;
+    const shortIn15s = inLast15s.filter((r) => r.shortOrMedia).length;
+
+    if (
+      inLast8s.length >= 4 ||
+      sameIn15s >= 2 ||
+      (shortOrMedia && shortIn15s >= 3) ||
+      entry.recent.length >= 6
+    ) {
+      entry.mutedUntil = now + 15_000;
+      entry.recent = [];
+      return 'Занадто часті або однотипні повідомлення. Чат тимчасово призупинено на 15 сек.';
+    }
+
+    entry.recent.push({ ts: now, norm, shortOrMedia });
+    if (chatSpamTracker.size > 5000) {
+      for (const [k, v] of chatSpamTracker) {
+        if (now >= v.mutedUntil && v.recent.every((r) => now - r.ts > 20_000)) {
+          chatSpamTracker.delete(k);
+        }
+      }
+    }
+    return null;
+  };
+
   function parseChatImages(raw: unknown): string[] {
     const s = String(raw ?? '').trim();
     if (!s) return [];
@@ -1405,6 +1455,9 @@ export function createApiRoutes(): Hono<Env> {
     const toId = Number(respRow.to_user_id);
     if (fromId !== me.id && toId !== me.id) return c.json({ error: 'Немає доступу' }, 403);
 
+    const spamErr = checkChatAntiSpam(me.id, `dm:${responseId}`, text, me.is_admin);
+    if (spamErr) return c.json({ error: spamErr }, 429);
+
     // Server-side idempotency guard: prevent accidental double-sends within 3 seconds
     const recentDup = db
       .prepare(
@@ -2274,6 +2327,9 @@ export function createApiRoutes(): Hono<Env> {
     if (g.is_nsfw && !canSeeNsfwGroups(me)) {
       return c.json({ error: 'Цей груповий чат доступний лише для 18+' }, 403);
     }
+
+    const spamErr = checkChatAntiSpam(me.id, `grp:${gid}`, text, me.is_admin);
+    if (spamErr) return c.json({ error: spamErr }, 429);
 
     db.prepare('INSERT OR IGNORE INTO group_chat_members (group_id, user_id) VALUES (?, ?)').run(gid, me.id);
 

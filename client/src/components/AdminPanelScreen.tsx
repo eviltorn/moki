@@ -366,16 +366,6 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
               label="Налаштування правил"
               onClick={() => setSection('rules')}
             />
-            {currentUser.role === 'owner' && (
-              <AdminMenuButton
-                icon={<span className="text-base leading-none">🎉</span>}
-                label="Прев'ю анімації Супер метчу"
-                onClick={() => {
-                  onClose();
-                  window.dispatchEvent(new CustomEvent('moki:test-super-match'));
-                }}
-              />
-            )}
           </>
         ) : section === 'stats' && data.analytics ? (
           (() => {

@@ -582,7 +582,7 @@ export function GroupChatModal({
           </div>
         )}
 
-        {messages.map((m) => {
+        {messages.map((m, msgIdx) => {
           const isMe = m.sender_id === currentUserId;
           const imgs = m.image_urls && m.image_urls.length > 0 ? m.image_urls : m.image_url ? [m.image_url] : [];
           const isSticker = imgs.length === 1 && imgs[0].startsWith('/stickers/') && !m.text && !m.reply_to;
@@ -631,7 +631,7 @@ export function GroupChatModal({
                 {showMenu && (
                   <div
                     onClick={(e) => e.stopPropagation()}
-                    className={`absolute -top-11 z-20 flex items-center gap-1 px-2 py-1 rounded-full bg-white border border-[#E4DAD0] shadow-lg ${
+                    className={`absolute ${msgIdx === 0 ? 'top-full mt-1.5' : '-top-11'} z-20 flex items-center gap-1 px-2 py-1 rounded-full bg-white border border-[#E4DAD0] shadow-lg ${
                       isMe ? 'right-0' : 'left-0'
                     }`}
                   >

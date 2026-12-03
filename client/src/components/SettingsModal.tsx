@@ -321,6 +321,24 @@ export function SettingsModal({
             </span>
           </button>
 
+          {/* Other Projects: Artotron */}
+          <div className="p-3.5 rounded-2xl bg-white border border-[#E4DAD0] space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="w-6 h-6 rounded-lg bg-[#6C53A8] text-white text-xs font-black flex items-center justify-center shrink-0">
+                  🎨
+                </span>
+                <span className="text-xs font-extrabold text-[#2B243A]">Артотрон (Artotron)</span>
+              </div>
+              <span className="px-2 py-0.5 rounded-full bg-[#EDE6F7] text-[#5B4196] text-[10px] font-extrabold">
+                Інший проєкт
+              </span>
+            </div>
+            <p className="text-xs text-[#6F6680] leading-snug">
+              Ще один творчий проєкт від автора MOKI для художників та ілюстраторів: челенджі, арт-інструменти та натхнення для щоденної практики.
+            </p>
+          </div>
+
           {/* Support Project (Monobank Jar) */}
           <div className="p-3.5 rounded-2xl bg-white border border-[#E4DAD0] space-y-2.5">
             <div className="flex items-start gap-2.5">
