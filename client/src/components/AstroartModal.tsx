@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { motion } from 'framer-motion';
-import { Lock, Pause, Play, RotateCcw, Trophy, X } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { Pause, Play, RotateCcw, X } from 'lucide-react';
 import { api } from '../api';
 import { haptic, hapticSuccess } from '../telegram';
 
@@ -23,7 +23,17 @@ interface Props {
   onClose: () => void;
 }
 
-type ScreenMode = 'menu' | 'playing' | 'gameover' | 'reward';
+type ScreenMode = 'menu' | 'playing' | 'gameover';
+type BossVariant = 'artblock' | 'procrastination' | 'scary_ai' | 'deadline';
+
+const BOSS_ORDER: BossVariant[] = ['artblock', 'procrastination', 'scary_ai', 'deadline'];
+
+const BOSS_META: Record<BossVariant, { name: string; color: string; accent: string }> = {
+  artblock: { name: 'Артблок', color: '#8B5CF6', accent: '#C4B5FD' },
+  procrastination: { name: 'Прокрастинація', color: '#F59E0B', accent: '#FDE68A' },
+  scary_ai: { name: 'Страшний ШІ', color: '#10B981', accent: '#6EE7B7' },
+  deadline: { name: 'Дедлайн', color: '#EF4444', accent: '#FCA5A5' },
+};
 
 interface Star {
   x: number;
@@ -46,6 +56,7 @@ interface Bullet {
 interface Enemy {
   id: number;
   kind: 'asteroid' | 'wedge' | 'sine' | 'mini' | 'boss';
+  bossVariant?: BossVariant;
   x: number;
   y: number;
   vx: number;
@@ -114,23 +125,85 @@ const REWARD_THRESHOLDS: Record<1 | 2 | 3, number> = {
   3: 3000,
 };
 
-const REWARD_META: Record<1 | 2 | 3, { title: string; subtitle: string; icon: string }> = {
-  1: {
-    title: 'Секретна ачівка "Астроарт"!',
-    subtitle: 'Ти знайшов(ла) перший космічний кейс. Ачівка вже у твоїй колекції!',
-    icon: '/achieves/astroart.svg',
-  },
-  2: {
-    title: 'Бейдж "Астроарт"!',
-    subtitle: 'Тепер ти можеш закріпити ексклюзивний бейдж Астроарт у своєму профілі!',
-    icon: '/badges/badge_astroart.svg',
-  },
-  3: {
-    title: 'Скін профілю "Астроарт"!',
-    subtitle: 'Максимальна нагорода! Закріпи бейдж Астроарт у профілі, щоб увімкнути космічне оформлення.',
-    icon: '/skins/avatar_astroart.svg',
-  },
+const REWARD_TITLES: Record<1 | 2 | 3, string> = {
+  1: 'Секретна ачівка "Астроарт"',
+  2: 'Бейдж "Астроарт" для профілю',
+  3: 'Скін профілю "Астроарт"',
 };
+
+function StarPathMiniMap({ tier, activeTier }: { tier: number; activeTier?: 1 | 2 | 3 | null }) {
+  const highlighted = activeTier ?? (tier > 0 ? (Math.min(3, tier) as 1 | 2 | 3) : null);
+  return (
+    <div className="w-full py-1">
+      <div className="relative grid grid-cols-3 items-center">
+        {/* Dashed star path line */}
+        <div className="pointer-events-none absolute left-3 right-3 top-1/2 -translate-y-1/2 border-t-2 border-dashed border-white/55 z-0" />
+
+        {([1, 2, 3] as const).map((step) => {
+          const isOpen = tier >= step;
+          const isCurrent = highlighted === step;
+          return (
+            <div key={step} className="relative z-10 flex flex-col items-center">
+              {/* Top reward icon above opened chest */}
+              <div className="h-9 flex items-center justify-center mb-1">
+                {isOpen ? (
+                  step === 1 ? (
+                    <img
+                      src="/achieves/astroart.svg"
+                      alt="Ачівка"
+                      className="w-7 h-7 object-contain brightness-0 invert drop-shadow-[0_0_8px_rgba(255,255,255,0.55)]"
+                    />
+                  ) : step === 2 ? (
+                    <img
+                      src="/badges/badge_astroart.svg"
+                      alt="Бейдж"
+                      className="w-8 h-8 object-contain drop-shadow-[0_0_8px_rgba(250,204,21,0.5)]"
+                    />
+                  ) : (
+                    <span className="text-2xl leading-none text-white drop-shadow-[0_0_10px_rgba(250,204,21,0.85)]">
+                      ★
+                    </span>
+                  )
+                ) : (
+                  <div className="w-7 h-7" />
+                )}
+              </div>
+
+              {/* Chest icon */}
+              <div className="w-11 h-10 rounded-xl bg-[#1F1A2B] flex items-center justify-center">
+                <img
+                  src={isOpen ? '/astroart/case_open.svg' : '/astroart/case_close.svg'}
+                  alt={isOpen ? 'Відкритий кейс' : 'Закритий кейс'}
+                  className={`w-10 h-10 object-contain brightness-0 invert transition ${
+                    isOpen ? 'opacity-100 drop-shadow-[0_0_8px_rgba(250,204,21,0.45)]' : 'opacity-60'
+                  }`}
+                />
+              </div>
+
+              {/* Bottom rocket pointer under current milestone */}
+              <div className="h-11 flex flex-col items-center justify-start mt-1">
+                {isCurrent && (
+                  <>
+                    <img
+                      src="/astroart/arrow_up.svg"
+                      alt=""
+                      className="w-2.5 h-2.5 object-contain brightness-0 invert"
+                    />
+                    <img
+                      src="/achieves/astroart.svg"
+                      alt="Ви тут"
+                      className="w-6 h-6 object-contain brightness-0 invert mt-0.5"
+                    />
+                  </>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 export function AstroartModal({ onClose }: Props) {
   const [mode, setMode] = useState<ScreenMode>('menu');
@@ -144,17 +217,16 @@ export function AstroartModal({ onClose }: Props) {
   const [hp, setHp] = useState(3);
   const [hasShield, setHasShield] = useState(false);
   const [tripleLeft, setTripleLeft] = useState(0);
-  const [bossHpPct, setBossHpPct] = useState<number | null>(null);
+  const [bossHud, setBossHud] = useState<{ name: string; pct: number; color: string } | null>(null);
   const [crateNotice, setCrateNotice] = useState(false);
-  const [lastResult, setLastResult] = useState<{
-    score: number;
-    isNewRecord: boolean;
-    unlockedTier: number;
-  } | null>(null);
+  const [activeRewardPopup, setActiveRewardPopup] = useState<1 | 2 | 3 | null>(null);
+  const [lastResult, setLastResult] = useState<{ score: number; isNewRecord: boolean } | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const pausedRef = useRef(false);
   pausedRef.current = paused;
+  const rewardCruiseRef = useRef(false);
+  rewardCruiseRef.current = activeRewardPopup !== null;
   const rewardTierRef = useRef(0);
   rewardTierRef.current = meBoard?.reward_tier ?? 0;
 
@@ -175,22 +247,17 @@ export function AstroartModal({ onClose }: Props) {
     loadLeaderboard();
   }, [loadLeaderboard]);
 
-  const finishRun = useCallback(async (finalScore: number, durationSec: number, claimedTier = 0) => {
-    setBossHpPct(null);
+  const claimCrateInFlight = useCallback(async (curScore: number, durationSec: number, pickedTier: 1 | 2 | 3) => {
     setCrateNotice(false);
-    setMode(claimedTier > 0 ? 'reward' : 'gameover');
-    if (claimedTier > 0) hapticSuccess();
-    else haptic('heavy');
+    setBossHud(null);
+    setActiveRewardPopup(pickedTier);
+    rewardTierRef.current = Math.max(rewardTierRef.current, pickedTier);
+    hapticSuccess();
 
     try {
-      const res = await api.submitAstroartScore(finalScore, durationSec, claimedTier);
+      const res = await api.submitAstroartScore(curScore, durationSec, pickedTier);
       setLeaders(res.leaders);
       setMeBoard(res.me);
-      setLastResult({
-        score: finalScore,
-        isNewRecord: res.is_new_record,
-        unlockedTier: res.newly_unlocked_tier || claimedTier,
-      });
       if (res.newly_unlocked_tier > 0) {
         const toastMsg =
           res.newly_unlocked_tier === 1
@@ -201,7 +268,23 @@ export function AstroartModal({ onClose }: Props) {
         window.dispatchEvent(new CustomEvent('moki:achievement-unlocked', { detail: { text: toastMsg } }));
       }
     } catch {
-      setLastResult({ score: finalScore, isNewRecord: false, unlockedTier: claimedTier });
+      // Non-blocking
+    }
+  }, []);
+
+  const finishRun = useCallback(async (finalScore: number, durationSec: number) => {
+    setBossHud(null);
+    setCrateNotice(false);
+    setActiveRewardPopup(null);
+    setMode('gameover');
+    haptic('heavy');
+    try {
+      const res = await api.submitAstroartScore(finalScore, durationSec, 0);
+      setLeaders(res.leaders);
+      setMeBoard(res.me);
+      setLastResult({ score: finalScore, isNewRecord: res.is_new_record });
+    } catch {
+      setLastResult({ score: finalScore, isNewRecord: false });
     }
   }, []);
 
@@ -244,13 +327,11 @@ export function AstroartModal({ onClose }: Props) {
     let shootTimer = 0;
     let asteroidTimer = 0.55;
     let waveTimer = 2.2;
-    let nextBossScore = 280;
+    let nextBossScore = 260;
+    let bossIndex = 0;
     let bossActive = false;
     let enemyIdSeq = 1;
 
-    // Next unclaimed reward crate target
-    const startTier = rewardTierRef.current;
-    const targetTier: 1 | 2 | 3 | null = startTier < 3 ? ((startTier + 1) as 1 | 2 | 3) : null;
     let activeCrate: RewardCrate | null = null;
     let crateRespawnCd = 0;
 
@@ -313,7 +394,7 @@ export function AstroartModal({ onClose }: Props) {
       }
     };
 
-    const spawnAsteroid = () => {
+    const spawnAsteroid = (fromX?: number, fromY?: number) => {
       const w = getW();
       const big = Math.random() < 0.36;
       const r = big ? 20 + Math.random() * 8 : 11 + Math.random() * 7;
@@ -321,9 +402,9 @@ export function AstroartModal({ onClose }: Props) {
       enemies.push({
         id: enemyIdSeq++,
         kind: 'asteroid',
-        x: r + Math.random() * Math.max(40, w - r * 2),
-        y: -r - 10,
-        vx: (Math.random() - 0.5) * 58,
+        x: fromX ?? r + Math.random() * Math.max(40, w - r * 2),
+        y: fromY ?? -r - 10,
+        vx: (Math.random() - 0.5) * 65,
         vy: 105 + Math.random() * 85 + Math.min(110, curScore * 0.06),
         r,
         hp: big ? 4 : 2,
@@ -399,13 +480,18 @@ export function AstroartModal({ onClose }: Props) {
     const spawnBoss = () => {
       const w = getW();
       bossActive = true;
-      const bossHp = 48 + Math.floor(curScore / 350) * 14;
+      const variant = BOSS_ORDER[bossIndex % BOSS_ORDER.length];
+      bossIndex += 1;
+      const meta = BOSS_META[variant];
+      const bossHp = 46 + Math.floor(curScore / 350) * 14;
+      const speedX = variant === 'deadline' ? 115 : variant === 'scary_ai' ? 80 : 62;
       enemies.push({
         id: enemyIdSeq++,
         kind: 'boss',
+        bossVariant: variant,
         x: w / 2,
         y: -70,
-        vx: 68,
+        vx: speedX,
         vy: 56,
         r: 42,
         hp: bossHp,
@@ -414,11 +500,11 @@ export function AstroartModal({ onClose }: Props) {
         rotSpeed: 1.0,
         phase: 0,
         baseX: w / 2,
-        shootCd: 1.05,
+        shootCd: 1.0,
         spawnCd: 2.8,
         points: 100,
       });
-      setBossHpPct(100);
+      setBossHud({ name: meta.name, pct: 100, color: meta.color });
       haptic('heavy');
     };
 
@@ -430,7 +516,7 @@ export function AstroartModal({ onClose }: Props) {
     };
 
     const damagePlayer = () => {
-      if (invulnTimer > 0) return;
+      if (invulnTimer > 0 || rewardCruiseRef.current) return;
       if (shield) {
         shield = false;
         invulnTimer = 0.95;
@@ -450,12 +536,12 @@ export function AstroartModal({ onClose }: Props) {
       if (curHp <= 0) {
         alive = false;
         const durationSec = Math.max(1, (performance.now() - startTime) / 1000);
-        finishRun(curScore, durationSec, 0);
+        finishRun(curScore, durationSec);
       }
     };
 
-    // Pointer / Touch / Keyboard input
     const updatePointer = (clientX: number, clientY: number, isTouch: boolean) => {
+      if (rewardCruiseRef.current) return;
       const rect = canvas.getBoundingClientRect();
       player.targetX = Math.max(20, Math.min(getW() - 20, clientX - rect.left));
       player.targetY = Math.max(50, Math.min(getH() - 24, clientY - rect.top - (isTouch ? 42 : 0)));
@@ -497,203 +583,149 @@ export function AstroartModal({ onClose }: Props) {
 
       const w = getW();
       const h = getH();
+      const inCruise = rewardCruiseRef.current;
 
-      // Keyboard movement
-      const kbSpeed = 310;
-      if (keys['arrowleft'] || keys['a']) player.targetX = Math.max(20, player.targetX - kbSpeed * dt);
-      if (keys['arrowright'] || keys['d']) player.targetX = Math.min(w - 20, player.targetX + kbSpeed * dt);
-      if (keys['arrowup'] || keys['w']) player.targetY = Math.max(50, player.targetY - kbSpeed * dt);
-      if (keys['arrowdown'] || keys['s']) player.targetY = Math.min(h - 24, player.targetY + kbSpeed * dt);
-
-      player.x += (player.targetX - player.x) * Math.min(1, dt * 16);
-      player.y += (player.targetY - player.y) * Math.min(1, dt * 16);
-
-      if (invulnTimer > 0) invulnTimer = Math.max(0, invulnTimer - dt);
-      if (tripleTimer > 0) tripleTimer = Math.max(0, tripleTimer - dt);
-
-      // Auto-fire
-      shootTimer -= dt;
-      if (shootTimer <= 0) {
-        shootTimer = tripleTimer > 0 ? 0.12 : 0.19;
-        if (tripleTimer > 0) {
-          bullets.push(
-            { x: player.x, y: player.y - 20, vx: 0, vy: -560, color: '#FACC15', r: 4.2 },
-            { x: player.x - 11, y: player.y - 12, vx: -105, vy: -530, color: '#FB923C', r: 3.6 },
-            { x: player.x + 11, y: player.y - 12, vx: 105, vy: -530, color: '#FB923C', r: 3.6 }
-          );
-        } else {
-          bullets.push(
-            { x: player.x - 7, y: player.y - 14, vx: 0, vy: -510, color: '#FF4F79', r: 3 },
-            { x: player.x + 7, y: player.y - 14, vx: 0, vy: -510, color: '#FF4F79', r: 3 }
-          );
-        }
-      }
-
-      // Reward Crate Spawn Check (500 / 1000 / 3000)
-      if (targetTier !== null && !activeCrate && curScore >= REWARD_THRESHOLDS[targetTier]) {
-        if (crateRespawnCd > 0) {
-          crateRespawnCd -= dt;
-        } else {
-          activeCrate = {
-            tier: targetTier,
-            x: w / 2,
-            y: -36,
-            vy: 58,
-            phase: 0,
-          };
-          setCrateNotice(true);
-          hapticSuccess();
-        }
-      }
-
-      // Boss & Wave Spawning
-      if (!bossActive && curScore >= nextBossScore) {
-        spawnBoss();
-        nextBossScore += 450;
-      }
-
-      asteroidTimer -= dt;
-      if (asteroidTimer <= 0) {
-        asteroidTimer = bossActive ? 1.35 : Math.max(0.32, 0.85 - curScore * 0.00035);
-        spawnAsteroid();
-      }
-
-      if (!bossActive) {
-        waveTimer -= dt;
-        if (waveTimer <= 0) {
-          waveTimer = Math.max(2.5, 4.3 - curScore * 0.0012);
-          if (Math.random() < 0.52) spawnWedgeFormation();
-          else spawnSineSquad();
-        }
-      }
-
-      // Stars
+      // Stars ALWAYS move so space feels alive even during reward cruise!
       for (const s of stars) {
-        s.y += s.speed * dt;
+        s.y += s.speed * (inCruise ? 1.55 : 1) * dt;
         if (s.y > h) {
           s.y = -4;
           s.x = Math.random() * w;
         }
       }
 
-      // Reward Crate Update & Pickup
-      if (activeCrate) {
-        activeCrate.phase += dt * 4;
-        activeCrate.y += activeCrate.vy * dt;
-        activeCrate.x = w / 2 + Math.sin(activeCrate.phase * 0.6) * 28;
-        const dx = activeCrate.x - player.x;
-        const dy = activeCrate.y - player.y;
-        if (dx * dx + dy * dy < (28 + player.r) ** 2) {
-          const pickedTier = activeCrate.tier;
-          spawnExplosion(activeCrate.x, activeCrate.y, '#FACC15', 36, 1.5);
-          addShockwave(activeCrate.x, activeCrate.y, '#FACC15', 90);
-          activeCrate = null;
-          alive = false;
-          const durationSec = Math.max(1, (performance.now() - startTime) / 1000);
-          finishRun(curScore, durationSec, pickedTier);
-          return;
-        }
-        if (activeCrate.y > h + 45) {
-          activeCrate = null;
-          setCrateNotice(false);
-          crateRespawnCd = 5.5; // Will drop again if missed!
-        }
-      }
+      if (inCruise) {
+        // Gentle autopilot cruise in bottom center while admiring the Star Path reward map
+        player.targetX = w / 2 + Math.sin(now * 0.0022) * 28;
+        player.targetY = h - 78 + Math.cos(now * 0.003) * 8;
+        player.x += (player.targetX - player.x) * Math.min(1, dt * 6);
+        player.y += (player.targetY - player.y) * Math.min(1, dt * 6);
+      } else {
+        // Normal combat controls & spawning
+        const kbSpeed = 310;
+        if (keys['arrowleft'] || keys['a']) player.targetX = Math.max(20, player.targetX - kbSpeed * dt);
+        if (keys['arrowright'] || keys['d']) player.targetX = Math.min(w - 20, player.targetX + kbSpeed * dt);
+        if (keys['arrowup'] || keys['w']) player.targetY = Math.max(50, player.targetY - kbSpeed * dt);
+        if (keys['arrowdown'] || keys['s']) player.targetY = Math.min(h - 24, player.targetY + kbSpeed * dt);
 
-      // Bullets
-      for (let i = bullets.length - 1; i >= 0; i -= 1) {
-        const b = bullets[i];
-        b.x += b.vx * dt;
-        b.y += b.vy * dt;
-        if (b.x < -20 || b.x > w + 20 || b.y < -30 || b.y > h + 30) {
-          bullets.splice(i, 1);
-          continue;
-        }
-        if (b.fromEnemy) {
-          const dx = b.x - player.x;
-          const dy = b.y - player.y;
-          if (dx * dx + dy * dy < (b.r + player.r - 3) ** 2) {
-            bullets.splice(i, 1);
-            damagePlayer();
-          }
-        }
-      }
+        player.x += (player.targetX - player.x) * Math.min(1, dt * 16);
+        player.y += (player.targetY - player.y) * Math.min(1, dt * 16);
 
-      // Enemies
-      for (let i = enemies.length - 1; i >= 0; i -= 1) {
-        const e = enemies[i];
-        e.phase += dt * 3.4;
-        e.rot += e.rotSpeed * dt;
+        if (invulnTimer > 0) invulnTimer = Math.max(0, invulnTimer - dt);
+        if (tripleTimer > 0) tripleTimer = Math.max(0, tripleTimer - dt);
 
-        if (e.kind === 'sine') {
-          e.y += e.vy * dt;
-          e.x = Math.max(18, Math.min(w - 18, e.baseX + Math.sin(e.phase) * 68));
-          e.shootCd -= dt;
-          if (e.shootCd <= 0 && e.y > 20 && e.y < h * 0.68) {
-            e.shootCd = 1.6 + Math.random() * 1.0;
-            bullets.push({
-              x: e.x,
-              y: e.y + e.r,
-              vx: 0,
-              vy: 255,
-              fromEnemy: true,
-              color: '#38BDF8',
-              r: 3.5,
-            });
-          }
-        } else if (e.kind === 'boss') {
-          if (e.y < 92) {
-            e.y += e.vy * dt;
+        shootTimer -= dt;
+        if (shootTimer <= 0) {
+          shootTimer = tripleTimer > 0 ? 0.12 : 0.19;
+          if (tripleTimer > 0) {
+            bullets.push(
+              { x: player.x, y: player.y - 20, vx: 0, vy: -560, color: '#FACC15', r: 4.2 },
+              { x: player.x - 11, y: player.y - 12, vx: -105, vy: -530, color: '#FB923C', r: 3.6 },
+              { x: player.x + 11, y: player.y - 12, vx: 105, vy: -530, color: '#FB923C', r: 3.6 }
+            );
           } else {
-            e.x += e.vx * dt;
-            if (e.x < 56 || e.x > w - 56) e.vx = -e.vx;
+            bullets.push(
+              { x: player.x - 7, y: player.y - 14, vx: 0, vy: -510, color: '#FF4F79', r: 3 },
+              { x: player.x + 7, y: player.y - 14, vx: 0, vy: -510, color: '#FF4F79', r: 3 }
+            );
           }
-          e.shootCd -= dt;
-          if (e.shootCd <= 0) {
-            e.shootCd = 1.15;
-            const spokes = 12;
-            const baseAng = e.phase * 0.55;
-            for (let k = 0; k < spokes; k += 1) {
-              const ang = baseAng + (k / spokes) * Math.PI * 2;
-              bullets.push({
-                x: e.x,
-                y: e.y + 8,
-                vx: Math.cos(ang) * 185,
-                vy: Math.sin(ang) * 185,
-                fromEnemy: true,
-                color: '#FACC15',
-                r: 4,
-              });
+        }
+
+        // Dynamic next unclaimed reward tier (supports unlocking multiple tiers in ONE run!)
+        const nextTierNum = rewardTierRef.current < 3 ? ((rewardTierRef.current + 1) as 1 | 2 | 3) : null;
+        if (nextTierNum !== null && !activeCrate && curScore >= REWARD_THRESHOLDS[nextTierNum]) {
+          if (crateRespawnCd > 0) {
+            crateRespawnCd -= dt;
+          } else {
+            activeCrate = {
+              tier: nextTierNum,
+              x: w / 2,
+              y: -36,
+              vy: 56,
+              phase: 0,
+            };
+            setCrateNotice(true);
+            hapticSuccess();
+          }
+        }
+
+        if (!bossActive && curScore >= nextBossScore) {
+          spawnBoss();
+          nextBossScore += 450;
+        }
+
+        asteroidTimer -= dt;
+        if (asteroidTimer <= 0) {
+          asteroidTimer = bossActive ? 1.35 : Math.max(0.32, 0.85 - curScore * 0.00035);
+          spawnAsteroid();
+        }
+
+        if (!bossActive) {
+          waveTimer -= dt;
+          if (waveTimer <= 0) {
+            waveTimer = Math.max(2.5, 4.3 - curScore * 0.0012);
+            if (Math.random() < 0.52) spawnWedgeFormation();
+            else spawnSineSquad();
+          }
+        }
+
+        // Reward Crate Update & Pickup -> enters Cruise Mode instead of ending run!
+        if (activeCrate) {
+          activeCrate.phase += dt * 4;
+          activeCrate.y += activeCrate.vy * dt;
+          activeCrate.x = w / 2 + Math.sin(activeCrate.phase * 0.6) * 28;
+          const dx = activeCrate.x - player.x;
+          const dy = activeCrate.y - player.y;
+          if (dx * dx + dy * dy < (30 + player.r) ** 2) {
+            const pickedTier = activeCrate.tier;
+            spawnExplosion(activeCrate.x, activeCrate.y, '#FACC15', 38, 1.5);
+            addShockwave(activeCrate.x, activeCrate.y, '#FACC15', 100);
+            // Dissolve all enemies & enemy bullets into peaceful stardust!
+            for (const en of enemies) {
+              spawnExplosion(en.x, en.y, '#C4B5FD', 10, 0.9);
+            }
+            enemies.length = 0;
+            bullets.length = 0;
+            bossActive = false;
+            activeCrate = null;
+            invulnTimer = 1.6;
+            const durationSec = Math.max(1, (performance.now() - startTime) / 1000);
+            claimCrateInFlight(curScore, durationSec, pickedTier);
+          } else if (activeCrate.y > h + 45) {
+            activeCrate = null;
+            setCrateNotice(false);
+            crateRespawnCd = 5.5;
+          }
+        }
+
+        // Bullets
+        for (let i = bullets.length - 1; i >= 0; i -= 1) {
+          const b = bullets[i];
+          b.x += b.vx * dt;
+          b.y += b.vy * dt;
+          if (b.x < -20 || b.x > w + 20 || b.y < -30 || b.y > h + 30) {
+            bullets.splice(i, 1);
+            continue;
+          }
+          if (b.fromEnemy) {
+            const dx = b.x - player.x;
+            const dy = b.y - player.y;
+            if (dx * dx + dy * dy < (b.r + player.r - 3) ** 2) {
+              bullets.splice(i, 1);
+              damagePlayer();
             }
           }
-          e.spawnCd -= dt;
-          if (e.spawnCd <= 0) {
-            e.spawnCd = 2.7;
-            for (const side of [-1, 1]) {
-              enemies.push({
-                id: enemyIdSeq++,
-                kind: 'mini',
-                x: e.x + side * 34,
-                y: e.y + 18,
-                vx: side * 62,
-                vy: 175,
-                r: 10,
-                hp: 1,
-                maxHp: 1,
-                rot: 0,
-                rotSpeed: 0,
-                phase: 0,
-                baseX: e.x + side * 34,
-                shootCd: 99,
-                spawnCd: 99,
-                points: 8,
-              });
-            }
-          }
-        } else {
-          e.x += e.vx * dt;
-          e.y += e.vy * dt;
-          if (e.kind === 'wedge') {
+        }
+
+        // Enemies
+        for (let i = enemies.length - 1; i >= 0; i -= 1) {
+          const e = enemies[i];
+          e.phase += dt * 3.4;
+          e.rot += e.rotSpeed * dt;
+
+          if (e.kind === 'sine') {
+            e.y += e.vy * dt;
+            e.x = Math.max(18, Math.min(w - 18, e.baseX + Math.sin(e.phase) * 68));
             e.shootCd -= dt;
             if (e.shootCd <= 0 && e.y > 20 && e.y < h * 0.68) {
               e.shootCd = 1.6 + Math.random() * 1.0;
@@ -703,98 +735,224 @@ export function AstroartModal({ onClose }: Props) {
                 vx: 0,
                 vy: 255,
                 fromEnemy: true,
-                color: '#FF4F79',
+                color: '#38BDF8',
                 r: 3.5,
               });
             }
-          }
-        }
-
-        if (e.y > h + 60) {
-          if (e.kind === 'boss') {
-            bossActive = false;
-            setBossHpPct(null);
-          }
-          enemies.splice(i, 1);
-          continue;
-        }
-
-        let destroyed = false;
-        for (let j = bullets.length - 1; j >= 0; j -= 1) {
-          const b = bullets[j];
-          if (b.fromEnemy) continue;
-          const dx = b.x - e.x;
-          const dy = b.y - e.y;
-          if (dx * dx + dy * dy < (b.r + e.r) ** 2) {
-            bullets.splice(j, 1);
-            e.hp -= 1;
-            spawnExplosion(b.x, b.y, '#FACC15', 4, 0.45);
-            if (e.kind === 'boss') {
-              setBossHpPct(Math.max(0, Math.round((e.hp / e.maxHp) * 100)));
+          } else if (e.kind === 'boss') {
+            const variant = e.bossVariant ?? 'artblock';
+            if (e.y < 92) {
+              e.y += e.vy * dt;
+            } else {
+              e.x += e.vx * dt;
+              if (e.x < 56 || e.x > w - 56) e.vx = -e.vx;
             }
-            if (e.hp <= 0) {
-              curScore += e.points;
-              if (e.kind === 'boss') {
-                bossActive = false;
-                setBossHpPct(null);
-                spawnExplosion(e.x, e.y, '#FF4F79', 42, 1.7);
-                spawnExplosion(e.x, e.y, '#FACC15', 26, 1.3);
-                addShockwave(e.x, e.y, '#FACC15', 95);
-                addFloatingText(e.x, e.y, '+100 БОС!', '#FACC15');
-                maybeDropPowerUp(e.x, e.y, 0.8);
-                hapticSuccess();
+            e.shootCd -= dt;
+            if (e.shootCd <= 0) {
+              if (variant === 'artblock') {
+                // Heavy 8-way purple shock bolts
+                e.shootCd = 1.25;
+                for (let k = 0; k < 8; k += 1) {
+                  const ang = e.phase * 0.4 + (k / 8) * Math.PI * 2;
+                  bullets.push({
+                    x: e.x,
+                    y: e.y + 6,
+                    vx: Math.cos(ang) * 165,
+                    vy: Math.sin(ang) * 165,
+                    fromEnemy: true,
+                    color: '#C4B5FD',
+                    r: 5,
+                  });
+                }
+              } else if (variant === 'procrastination') {
+                // Hypnotic rotating spiral stream
+                e.shootCd = 0.28;
+                const ang = e.phase * 1.4;
+                for (let k = 0; k < 2; k += 1) {
+                  const a = ang + k * Math.PI;
+                  bullets.push({
+                    x: e.x,
+                    y: e.y + 4,
+                    vx: Math.cos(a) * 170,
+                    vy: Math.sin(a) * 170,
+                    fromEnemy: true,
+                    color: '#FACC15',
+                    r: 4,
+                  });
+                }
+              } else if (variant === 'scary_ai') {
+                // Aimed cyber-fan laser burst toward player
+                e.shootCd = 0.95;
+                const aim = Math.atan2(player.y - e.y, player.x - e.x);
+                for (const spread of [-0.35, -0.17, 0, 0.17, 0.35]) {
+                  bullets.push({
+                    x: e.x,
+                    y: e.y + 12,
+                    vx: Math.cos(aim + spread) * 235,
+                    vy: Math.sin(aim + spread) * 235,
+                    fromEnemy: true,
+                    color: '#34D399',
+                    r: 3.8,
+                  });
+                }
               } else {
-                spawnExplosion(e.x, e.y, e.kind === 'asteroid' ? '#A78BFA' : '#FF6B4A', 12, 0.9);
-                maybeDropPowerUp(e.x, e.y, 0.085);
+                // Deadline: fast 12-way fire ring
+                e.shootCd = 1.05;
+                for (let k = 0; k < 12; k += 1) {
+                  const ang = e.phase * 0.65 + (k / 12) * Math.PI * 2;
+                  bullets.push({
+                    x: e.x,
+                    y: e.y + 8,
+                    vx: Math.cos(ang) * 195,
+                    vy: Math.sin(ang) * 195,
+                    fromEnemy: true,
+                    color: '#F87171',
+                    r: 4,
+                  });
+                }
               }
-              enemies.splice(i, 1);
-              destroyed = true;
-              break;
+            }
+            e.spawnCd -= dt;
+            if (e.spawnCd <= 0) {
+              e.spawnCd = variant === 'scary_ai' ? 2.2 : 2.9;
+              if (variant === 'artblock') {
+                spawnAsteroid(e.x - 28, e.y + 20);
+                spawnAsteroid(e.x + 28, e.y + 20);
+              } else {
+                for (const side of [-1, 1]) {
+                  enemies.push({
+                    id: enemyIdSeq++,
+                    kind: 'mini',
+                    x: e.x + side * 34,
+                    y: e.y + 18,
+                    vx: side * 62,
+                    vy: 175,
+                    r: 10,
+                    hp: 1,
+                    maxHp: 1,
+                    rot: 0,
+                    rotSpeed: 0,
+                    phase: 0,
+                    baseX: e.x + side * 34,
+                    shootCd: 99,
+                    spawnCd: 99,
+                    points: 8,
+                  });
+                }
+              }
+            }
+          } else {
+            e.x += e.vx * dt;
+            e.y += e.vy * dt;
+            if (e.kind === 'wedge') {
+              e.shootCd -= dt;
+              if (e.shootCd <= 0 && e.y > 20 && e.y < h * 0.68) {
+                e.shootCd = 1.6 + Math.random() * 1.0;
+                bullets.push({
+                  x: e.x,
+                  y: e.y + e.r,
+                  vx: 0,
+                  vy: 255,
+                  fromEnemy: true,
+                  color: '#FF4F79',
+                  r: 3.5,
+                });
+              }
             }
           }
-        }
-        if (destroyed) continue;
 
-        const pdx = e.x - player.x;
-        const pdy = e.y - player.y;
-        if (pdx * pdx + pdy * pdy < (e.r + player.r - 4) ** 2) {
-          if (e.kind !== 'boss') enemies.splice(i, 1);
-          damagePlayer();
-        }
-      }
-
-      // PowerUps (clear feedback: floating text + shockwave + visible ship aura!)
-      for (let i = powerUps.length - 1; i >= 0; i -= 1) {
-        const p = powerUps[i];
-        p.y += p.vy * dt;
-        if (p.y > h + 20) {
-          powerUps.splice(i, 1);
-          continue;
-        }
-        const dx = p.x - player.x;
-        const dy = p.y - player.y;
-        if (dx * dx + dy * dy < (18 + player.r) ** 2) {
-          if (p.kind === 'triple') {
-            tripleTimer = 9;
-            addShockwave(player.x, player.y, '#FACC15', 60);
-            addFloatingText(player.x, player.y - 24, '⚡ ПОТРІЙНИЙ ЛАЗЕР!', '#FACC15');
-          } else if (p.kind === 'shield') {
-            shield = true;
-            addShockwave(player.x, player.y, '#38BDF8', 60);
-            addFloatingText(player.x, player.y - 24, '🛡️ ЕНЕРГОЩИТ!', '#38BDF8');
-          } else if (p.kind === 'heal') {
-            curHp = Math.min(MAX_HP, curHp + 1);
-            addShockwave(player.x, player.y, '#34D399', 60);
-            addFloatingText(player.x, player.y - 24, '❤️ +1 ЖИТТЯ!', '#34D399');
+          if (e.y > h + 60) {
+            if (e.kind === 'boss') {
+              bossActive = false;
+              setBossHud(null);
+            }
+            enemies.splice(i, 1);
+            continue;
           }
-          spawnExplosion(p.x, p.y, '#34D399', 14, 0.85);
-          haptic('medium');
-          powerUps.splice(i, 1);
-          syncHud();
+
+          let destroyed = false;
+          for (let j = bullets.length - 1; j >= 0; j -= 1) {
+            const b = bullets[j];
+            if (b.fromEnemy) continue;
+            const dx = b.x - e.x;
+            const dy = b.y - e.y;
+            if (dx * dx + dy * dy < (b.r + e.r) ** 2) {
+              bullets.splice(j, 1);
+              e.hp -= 1;
+              spawnExplosion(b.x, b.y, '#FACC15', 4, 0.45);
+              if (e.kind === 'boss') {
+                const meta = BOSS_META[e.bossVariant ?? 'artblock'];
+                setBossHud({
+                  name: meta.name,
+                  pct: Math.max(0, Math.round((e.hp / e.maxHp) * 100)),
+                  color: meta.color,
+                });
+              }
+              if (e.hp <= 0) {
+                curScore += e.points;
+                if (e.kind === 'boss') {
+                  const meta = BOSS_META[e.bossVariant ?? 'artblock'];
+                  bossActive = false;
+                  setBossHud(null);
+                  spawnExplosion(e.x, e.y, meta.color, 44, 1.7);
+                  spawnExplosion(e.x, e.y, '#FACC15', 26, 1.3);
+                  addShockwave(e.x, e.y, meta.accent, 95);
+                  addFloatingText(e.x, e.y, `+100 ${meta.name.toUpperCase()}!`, '#FACC15');
+                  maybeDropPowerUp(e.x, e.y, 0.85);
+                  hapticSuccess();
+                } else {
+                  spawnExplosion(e.x, e.y, e.kind === 'asteroid' ? '#A78BFA' : '#FF6B4A', 12, 0.9);
+                  maybeDropPowerUp(e.x, e.y, 0.085);
+                }
+                enemies.splice(i, 1);
+                destroyed = true;
+                break;
+              }
+            }
+          }
+          if (destroyed) continue;
+
+          const pdx = e.x - player.x;
+          const pdy = e.y - player.y;
+          if (pdx * pdx + pdy * pdy < (e.r + player.r - 4) ** 2) {
+            if (e.kind !== 'boss') enemies.splice(i, 1);
+            damagePlayer();
+          }
+        }
+
+        // PowerUps
+        for (let i = powerUps.length - 1; i >= 0; i -= 1) {
+          const p = powerUps[i];
+          p.y += p.vy * dt;
+          if (p.y > h + 20) {
+            powerUps.splice(i, 1);
+            continue;
+          }
+          const dx = p.x - player.x;
+          const dy = p.y - player.y;
+          if (dx * dx + dy * dy < (18 + player.r) ** 2) {
+            if (p.kind === 'triple') {
+              tripleTimer = 9;
+              addShockwave(player.x, player.y, '#FACC15', 60);
+              addFloatingText(player.x, player.y - 24, '⚡ ПОТРІЙНИЙ ЛАЗЕР!', '#FACC15');
+            } else if (p.kind === 'shield') {
+              shield = true;
+              addShockwave(player.x, player.y, '#38BDF8', 60);
+              addFloatingText(player.x, player.y - 24, '🛡️ ЕНЕРГОЩИТ!', '#38BDF8');
+            } else if (p.kind === 'heal') {
+              curHp = Math.min(MAX_HP, curHp + 1);
+              addShockwave(player.x, player.y, '#34D399', 60);
+              addFloatingText(player.x, player.y - 24, '❤️ +1 ЖИТТЯ!', '#34D399');
+            }
+            spawnExplosion(p.x, p.y, '#34D399', 14, 0.85);
+            haptic('medium');
+            powerUps.splice(i, 1);
+            syncHud();
+          }
         }
       }
 
-      // Particles, shockwaves, floating texts
+      // Particles, shockwaves, floating texts animate in both combat & cruise
       for (let i = particles.length - 1; i >= 0; i -= 1) {
         const pt = particles[i];
         pt.x += pt.vx * dt;
@@ -830,7 +988,6 @@ export function AstroartModal({ onClose }: Props) {
         ctx.fillRect(s.x, s.y, s.size, s.size);
       }
 
-      // Shockwaves
       for (const sw of shockwaves) {
         ctx.save();
         ctx.globalAlpha = Math.max(0, sw.life / 0.42);
@@ -842,7 +999,6 @@ export function AstroartModal({ onClose }: Props) {
         ctx.restore();
       }
 
-      // PowerUps (labeled clearly)
       for (const p of powerUps) {
         ctx.save();
         ctx.translate(p.x, p.y);
@@ -861,12 +1017,11 @@ export function AstroartModal({ onClose }: Props) {
         ctx.restore();
       }
 
-      // Super-Noticeable Golden Reward Crate!
+      // Golden Reward Crate
       if (activeCrate) {
         ctx.save();
         ctx.translate(activeCrate.x, activeCrate.y);
         const pulse = 1 + Math.sin(activeCrate.phase * 2) * 0.1;
-        // Rotating golden aura rays
         ctx.save();
         ctx.rotate(activeCrate.phase * 0.6);
         for (let rIdx = 0; rIdx < 8; rIdx += 1) {
@@ -880,7 +1035,6 @@ export function AstroartModal({ onClose }: Props) {
           ctx.fill();
         }
         ctx.restore();
-        // Outer pulsing ring
         ctx.beginPath();
         ctx.arc(0, 0, 30 * pulse, 0, Math.PI * 2);
         ctx.fillStyle = 'rgba(250, 204, 21, 0.22)';
@@ -888,7 +1042,6 @@ export function AstroartModal({ onClose }: Props) {
         ctx.strokeStyle = '#FACC15';
         ctx.lineWidth = 2.5;
         ctx.stroke();
-        // Chest body
         ctx.fillStyle = '#F59E0B';
         ctx.strokeStyle = '#FEF08A';
         ctx.lineWidth = 2.5;
@@ -896,12 +1049,10 @@ export function AstroartModal({ onClose }: Props) {
         ctx.roundRect(-20, -16, 40, 32, 7);
         ctx.fill();
         ctx.stroke();
-        // Lid strap & lock
         ctx.fillStyle = '#7C2D12';
         ctx.fillRect(-20, -3, 40, 5);
         ctx.fillStyle = '#FEF08A';
         ctx.fillRect(-5, -6, 10, 11);
-        // Floating label above chest
         ctx.font = 'bold 11px sans-serif';
         ctx.fillStyle = '#FEF08A';
         ctx.textAlign = 'center';
@@ -909,7 +1060,6 @@ export function AstroartModal({ onClose }: Props) {
         ctx.restore();
       }
 
-      // Bullets
       for (const b of bullets) {
         ctx.beginPath();
         ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
@@ -917,7 +1067,7 @@ export function AstroartModal({ onClose }: Props) {
         ctx.fill();
       }
 
-      // Enemies
+      // Enemies (with 4 visually distinct boss silhouettes!)
       for (const e of enemies) {
         ctx.save();
         ctx.translate(e.x, e.y);
@@ -938,23 +1088,88 @@ export function AstroartModal({ onClose }: Props) {
           ctx.lineWidth = 2;
           ctx.stroke();
         } else if (e.kind === 'boss') {
-          ctx.beginPath();
-          ctx.moveTo(0, e.r);
-          ctx.lineTo(-e.r * 1.1, 4);
-          ctx.lineTo(-e.r * 0.75, -e.r * 0.7);
-          ctx.lineTo(0, -e.r * 0.9);
-          ctx.lineTo(e.r * 0.75, -e.r * 0.7);
-          ctx.lineTo(e.r * 1.1, 4);
-          ctx.closePath();
-          ctx.fillStyle = '#4A1D42';
-          ctx.fill();
-          ctx.strokeStyle = '#FF4F79';
-          ctx.lineWidth = 3;
-          ctx.stroke();
-          ctx.beginPath();
-          ctx.arc(0, 0, 13 + Math.sin(e.phase * 2) * 2, 0, Math.PI * 2);
-          ctx.fillStyle = '#FACC15';
-          ctx.fill();
+          const variant = e.bossVariant ?? 'artblock';
+          if (variant === 'artblock') {
+            // Purple hexagonal crystal monolith
+            ctx.beginPath();
+            for (let k = 0; k < 6; k += 1) {
+              const a = (k / 6) * Math.PI * 2 + Math.PI / 6;
+              const px = Math.cos(a) * e.r;
+              const py = Math.sin(a) * e.r * 0.85;
+              if (k === 0) ctx.moveTo(px, py);
+              else ctx.lineTo(px, py);
+            }
+            ctx.closePath();
+            ctx.fillStyle = '#3B1E66';
+            ctx.fill();
+            ctx.strokeStyle = '#C4B5FD';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+            ctx.strokeStyle = '#8B5CF6';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(-18, -14);
+            ctx.lineTo(0, 4);
+            ctx.lineTo(16, -12);
+            ctx.moveTo(0, 4);
+            ctx.lineTo(0, 24);
+            ctx.stroke();
+          } else if (variant === 'procrastination') {
+            // Golden hypnotic ringed saucer
+            ctx.beginPath();
+            ctx.ellipse(0, 0, e.r * 1.15, e.r * 0.62, 0, 0, Math.PI * 2);
+            ctx.fillStyle = '#45260E';
+            ctx.fill();
+            ctx.strokeStyle = '#F59E0B';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+            ctx.rotate(e.phase * 0.8);
+            ctx.beginPath();
+            ctx.arc(0, 0, 20, 0, Math.PI * 1.4);
+            ctx.strokeStyle = '#FEF08A';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+          } else if (variant === 'scary_ai') {
+            // Cyber diamond matrix with glowing red AI eye
+            ctx.beginPath();
+            ctx.moveTo(0, -e.r);
+            ctx.lineTo(e.r * 1.05, 0);
+            ctx.lineTo(0, e.r);
+            ctx.lineTo(-e.r * 1.05, 0);
+            ctx.closePath();
+            ctx.fillStyle = '#0D332B';
+            ctx.fill();
+            ctx.strokeStyle = '#34D399';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(Math.sin(e.phase) * 8, 0, 11, 0, Math.PI * 2);
+            ctx.fillStyle = '#EF4444';
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(Math.sin(e.phase) * 8, 0, 4, 0, Math.PI * 2);
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fill();
+          } else {
+            // Deadline: fiery spiked dreadnought
+            ctx.beginPath();
+            ctx.moveTo(0, e.r * 1.05);
+            ctx.lineTo(-e.r * 1.15, 2);
+            ctx.lineTo(-e.r * 0.75, -e.r * 0.75);
+            ctx.lineTo(0, -e.r * 0.9);
+            ctx.lineTo(e.r * 0.75, -e.r * 0.75);
+            ctx.lineTo(e.r * 1.15, 2);
+            ctx.closePath();
+            ctx.fillStyle = '#52141E';
+            ctx.fill();
+            ctx.strokeStyle = '#EF4444';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(0, 0, 13 + Math.sin(e.phase * 2.5) * 3, 0, Math.PI * 2);
+            ctx.fillStyle = '#FACC15';
+            ctx.fill();
+          }
         } else {
           ctx.beginPath();
           ctx.moveTo(0, e.r);
@@ -969,10 +1184,10 @@ export function AstroartModal({ onClose }: Props) {
       }
 
       // Player Ship
-      if (invulnTimer <= 0 || Math.floor(invulnTimer * 14) % 2 === 0) {
+      if (invulnTimer <= 0 || inCruise || Math.floor(invulnTimer * 14) % 2 === 0) {
         ctx.save();
         ctx.translate(player.x, player.y);
-        if (tripleTimer > 0) {
+        if (tripleTimer > 0 && !inCruise) {
           ctx.beginPath();
           ctx.arc(0, 0, 24, 0, Math.PI * 2);
           ctx.fillStyle = 'rgba(250, 204, 21, 0.14)';
@@ -1014,7 +1229,6 @@ export function AstroartModal({ onClose }: Props) {
         ctx.restore();
       }
 
-      // Particles
       for (const pt of particles) {
         ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
         ctx.fillStyle = pt.color;
@@ -1022,7 +1236,6 @@ export function AstroartModal({ onClose }: Props) {
       }
       ctx.globalAlpha = 1;
 
-      // Floating Power-Up / Bonus Texts
       for (const ft of floatingTexts) {
         ctx.save();
         ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
@@ -1045,7 +1258,7 @@ export function AstroartModal({ onClose }: Props) {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
     };
-  }, [finishRun, mode]);
+  }, [claimCrateInFlight, finishRun, mode]);
 
   const startNewGame = () => {
     haptic('medium');
@@ -1054,8 +1267,9 @@ export function AstroartModal({ onClose }: Props) {
     setHp(3);
     setHasShield(false);
     setTripleLeft(0);
-    setBossHpPct(null);
+    setBossHud(null);
     setCrateNotice(false);
+    setActiveRewardPopup(null);
     setLastResult(null);
     setMode('playing');
   };
@@ -1098,6 +1312,7 @@ export function AstroartModal({ onClose }: Props) {
                 type="button"
                 onClick={() => {
                   setPaused(false);
+                  setActiveRewardPopup(null);
                   setMode('menu');
                   loadLeaderboard();
                 }}
@@ -1108,21 +1323,21 @@ export function AstroartModal({ onClose }: Props) {
             </div>
           </div>
 
-          {crateNotice && (
+          {crateNotice && !activeRewardPopup && (
             <div className="absolute top-11 left-1/2 -translate-x-1/2 z-10 pointer-events-none px-3 py-1 rounded-full bg-amber-400/20 border border-amber-300/60 text-[#FEF08A] text-[11px] font-black animate-bounce whitespace-nowrap">
               🎁 Злови золотий кейс!
             </div>
           )}
 
-          {bossHpPct !== null && (
+          {bossHud && !activeRewardPopup && (
             <div className="absolute top-12 left-4 right-4 z-10 pointer-events-none space-y-0.5">
-              <div className="text-[10px] font-black uppercase tracking-wider text-center text-[#FF4F79]">
-                ⚠️ Вундервафля
+              <div className="text-[10px] font-black uppercase tracking-wider text-center" style={{ color: bossHud.color }}>
+                ⚠️ Бос: {bossHud.name}
               </div>
-              <div className="h-2 rounded-full bg-[#2E2442] border border-[#FF4F79]/50 overflow-hidden">
+              <div className="h-2 rounded-full bg-[#2E2442] border border-white/20 overflow-hidden">
                 <div
-                  className="h-full bg-gradient-to-r from-[#FF4F79] to-[#FACC15] transition-all duration-100"
-                  style={{ width: `${bossHpPct}%` }}
+                  className="h-full transition-all duration-100"
+                  style={{ width: `${bossHud.pct}%`, backgroundColor: bossHud.color }}
                 />
               </div>
             </div>
@@ -1132,7 +1347,43 @@ export function AstroartModal({ onClose }: Props) {
             <canvas ref={canvasRef} className="block w-full h-full touch-none" />
           </div>
 
-          {paused && (
+          {/* In-Flight Reward Overlay (Ship cruises peacefully below!) */}
+          <AnimatePresence>
+            {activeRewardPopup && (
+              <motion.div
+                initial={{ opacity: 0, y: -16 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -16 }}
+                className="absolute inset-x-4 top-16 z-30 rounded-3xl bg-[#1F1A2B]/92 backdrop-blur-md border border-[#FF4F79]/45 p-5 shadow-2xl text-center space-y-3"
+              >
+                <div className="text-[11px] font-extrabold uppercase tracking-widest text-[#FACC15]">
+                  Шлях до зірок · Кейс {activeRewardPopup}/3
+                </div>
+                <div className="text-base font-black text-white">
+                  {REWARD_TITLES[activeRewardPopup]}
+                </div>
+
+                <StarPathMiniMap tier={Math.max(curRewardTier, activeRewardPopup)} activeTier={activeRewardPopup} />
+
+                <p className="text-xs font-bold text-[#FF859D]">
+                  {activeRewardPopup >= 3 ? 'Всі нагороди розблоковано!' : 'Нагороду отримано, продовжуй шлях'}
+                </p>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    haptic('light');
+                    setActiveRewardPopup(null);
+                  }}
+                  className="w-full py-2.5 rounded-2xl bg-gradient-to-r from-[#FF4F79] to-[#FF6B4A] text-white font-black text-sm shadow-lg active:scale-95 transition cursor-pointer"
+                >
+                  Летіти далі 🚀
+                </button>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {paused && !activeRewardPopup && (
             <div className="absolute inset-0 z-20 bg-[#191426]/80 backdrop-blur-xs flex flex-col items-center justify-center gap-3 p-6">
               <div className="text-xl font-black text-[#FF4F79]">Пауза</div>
               <button
@@ -1156,85 +1407,28 @@ export function AstroartModal({ onClose }: Props) {
             </div>
           )}
         </div>
-      ) : mode === 'reward' && lastResult && lastResult.unlockedTier >= 1 && lastResult.unlockedTier <= 3 ? (
-        (() => {
-          const meta = REWARD_META[lastResult.unlockedTier as 1 | 2 | 3];
-          return (
-            <div className="flex-1 flex flex-col items-center justify-center px-6 text-center space-y-5">
-              <motion.div
-                initial={{ scale: 0.5, rotate: -10, opacity: 0 }}
-                animate={{ scale: 1, rotate: 0, opacity: 1 }}
-                transition={{ type: 'spring', stiffness: 240, damping: 16 }}
-                className="relative w-28 h-28 rounded-3xl bg-gradient-to-br from-amber-400/25 via-[#FF4F79]/25 to-[#6C53A8]/35 border-2 border-[#FACC15] flex items-center justify-center p-4 shadow-[0_0_35px_rgba(250,204,21,0.35)]"
-              >
-                <img src={meta.icon} alt={meta.title} className="w-full h-full object-contain drop-shadow-lg" />
-              </motion.div>
-
-              <div className="space-y-1.5 max-w-xs">
-                <div className="text-xs font-extrabold uppercase tracking-widest text-[#FACC15]">
-                  🎁 Кейс відкрито · Нагорода {lastResult.unlockedTier}/3
-                </div>
-                <h2 className="text-xl font-black text-white">{meta.title}</h2>
-                <p className="text-xs text-white/80 leading-relaxed">{meta.subtitle}</p>
-                <div className="pt-1 text-xs font-extrabold text-[#FF6B8B]">
-                  Рахунок: {lastResult.score} очок {lastResult.isNewRecord ? '· ✨ Новий рекорд!' : ''}
-                </div>
-              </div>
-
-              <div className="w-full max-w-xs space-y-2.5 pt-2">
-                <button
-                  type="button"
-                  onClick={startNewGame}
-                  className="w-full py-3 rounded-2xl bg-gradient-to-r from-[#FACC15] to-[#FF6B4A] text-[#1F1A2B] font-black text-sm cursor-pointer active:scale-95 transition"
-                >
-                  Грати далі
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMode('menu')}
-                  className="w-full py-3 rounded-2xl bg-[#2E2442] text-[#FF5C77] font-extrabold text-sm cursor-pointer"
-                >
-                  В меню (Лідери)
-                </button>
-              </div>
-            </div>
-          );
-        })()
       ) : (
-        <div className="flex-1 overflow-y-auto px-5 py-6 flex flex-col items-center">
+        <div className="flex-1 overflow-y-auto px-5 py-5 flex flex-col items-center">
           {/* Logo & Tagline */}
           <img
             src="/astroart/astroart_logo.svg"
             alt="Астроарт"
-            className="w-44 h-auto object-contain drop-shadow-[0_0_20px_rgba(255,79,121,0.35)]"
+            className="w-40 h-auto object-contain drop-shadow-[0_0_20px_rgba(255,79,121,0.35)]"
           />
-          <p className="text-[11px] font-bold text-[#FF5C77] mt-1.5 text-center">
+          <p className="text-[11px] font-bold text-[#FF5C77] mt-1 text-center">
             Досліджуй, перемагай, отримуй винагороду
           </p>
 
-          {/* 3-Stage Spoiler-Free Reward Progress */}
-          <div className="w-full max-w-xs grid grid-cols-3 gap-1.5 mt-3">
-            {([1, 2, 3] as const).map((tier) => {
-              const unlocked = curRewardTier >= tier;
-              return (
-                <div
-                  key={tier}
-                  className={`px-2 py-1.5 rounded-xl border text-center transition ${
-                    unlocked
-                      ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-300'
-                      : 'bg-[#2B2042]/70 border-white/10 text-white/55'
-                  }`}
-                >
-                  <div className="flex items-center justify-center gap-1 text-[10px] font-extrabold">
-                    {unlocked ? <Trophy className="w-3 h-3 text-[#FACC15]" /> : <Lock className="w-3 h-3 opacity-70" />}
-                    <span>Нагорода {tier}</span>
-                  </div>
-                  <div className="text-[9px] font-bold mt-0.5 opacity-85">
-                    {unlocked ? 'Отримано' : 'Приховано'}
-                  </div>
-                </div>
-              );
-            })}
+          {/* Star Path Mini-Map right in Menu */}
+          <div className="w-full max-w-xs mt-2 px-2 py-2 rounded-2xl bg-[#261E38]/75 border border-white/10">
+            <StarPathMiniMap tier={curRewardTier} />
+            <div className="text-[10px] font-bold text-center text-white/70 -mt-1">
+              {curRewardTier >= 3
+                ? 'Всі нагороди розблоковано ✨'
+                : curRewardTier > 0
+                ? 'Нагороду отримано, продовжуй шлях'
+                : 'Шукай шлях до зірок...'}
+            </div>
           </div>
 
           {/* Game Over Result Banner */}
@@ -1249,7 +1443,7 @@ export function AstroartModal({ onClose }: Props) {
           )}
 
           {/* Retro Arcade Leaderboard Table (1..10 + Ви.) */}
-          <div className="w-full max-w-xs mt-4">
+          <div className="w-full max-w-xs mt-3.5">
             <div className="text-xs font-extrabold text-[#FF5C77] mb-1">лідери:</div>
             <div className="text-xs font-bold border-t border-[#FF4F79]/60">
               {Array.from({ length: 10 }, (_, idx) => {
@@ -1283,7 +1477,7 @@ export function AstroartModal({ onClose }: Props) {
           </div>
 
           {/* Menu Buttons */}
-          <div className="w-full max-w-xs mt-5 space-y-2.5">
+          <div className="w-full max-w-xs mt-4 space-y-2.5">
             <button
               type="button"
               onClick={startNewGame}

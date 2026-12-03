@@ -482,7 +482,10 @@ export function computeUserAchievements(user: User): AchievementItem[] {
     {
       id: 'astroart',
       title: 'Астроарт',
-      description: 'Шукай шлях до зірок.',
+      description:
+        (user.astroart_tier ?? 0) >= 3
+          ? 'Шукай шлях до зірок. Всі нагороди розблоковано!'
+          : 'Шукай шлях до зірок. Продовжуй шлях...',
       category: 'special',
       icon: '/achieves/astroart.svg',
       badge_icon: '/badges/badge_astroart.svg',
