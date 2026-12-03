@@ -50,6 +50,7 @@ export interface User {
   profile_link?: string;
   birthday?: string;
   is_birthday_today?: boolean;
+  group_muted_until?: string;
   was_reincarnated?: boolean;
   read_news?: boolean;
   read_rules?: boolean;

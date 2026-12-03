@@ -1,10 +1,12 @@
 import {
   addModerationLog,
   db,
+  getKyivTodayParts,
   getUserById,
 } from '../db.js';
 import { notifyUser } from '../bot.js';
 import { containsLinksOrMentions } from '../moderation.js';
+import { convertKeyboardLayout, formatMuteDuration, parseMuteMinutes } from '../utils/groupCommands.js';
 import type { User } from '../types.js';
 import type { ApiRouter, RouteContext } from './shared.js';
 
@@ -51,22 +53,27 @@ export function registerGroupRoutes(api: ApiRouter, ctx: RouteContext): void {
 
       const lastRow = db
         .prepare(
-          `SELECT m.text, m.image_url, m.created_at, u.display_name as sender_name
+          `SELECT m.sender_id, m.text, m.image_url, m.created_at, u.display_name as sender_name
            FROM group_chat_messages m
-           JOIN users u ON u.id = m.sender_id
+           LEFT JOIN users u ON u.id = m.sender_id
            WHERE m.group_id = ?
            ORDER BY m.id DESC LIMIT 1`
         )
-        .get(gid) as { text?: string; image_url?: string; created_at?: string; sender_name?: string } | undefined;
+        .get(gid) as { sender_id?: number; text?: string; image_url?: string; created_at?: string; sender_name?: string } | undefined;
 
       let lastMessage = '';
       let lastMessageAt = String(g.created_at ?? '');
       if (lastRow) {
         const imgUrl = String(lastRow.image_url ?? '');
-        const bodyText =
+        let bodyText =
           String(lastRow.text ?? '').trim() ||
           (imgUrl.startsWith('/stickers/') ? '✨ Стікер' : imgUrl ? '🖼️ Зображення' : '');
-        lastMessage = lastRow.sender_name ? `${lastRow.sender_name}: ${bodyText}` : bodyText;
+        if (bodyText.startsWith('🎉 ПРИВІТАННЯ|')) {
+          const parts = bodyText.split('|');
+          bodyText = `🎉 Привітання для ${parts[1] || 'митця'}!`;
+        }
+        const sName = Number(lastRow.sender_id) === 0 ? '🤖 MOKI Бот' : lastRow.sender_name;
+        lastMessage = sName ? `${sName}: ${bodyText}` : bodyText;
         if (lastRow.created_at) lastMessageAt = String(lastRow.created_at);
       }
 
@@ -374,7 +381,7 @@ export function registerGroupRoutes(api: ApiRouter, ctx: RouteContext): void {
         `SELECT * FROM (
            SELECT m.*, u.display_name as sender_name, u.avatar_url as sender_avatar, u.role as sender_role, u.is_admin as sender_is_admin
            FROM group_chat_messages m
-           JOIN users u ON u.id = m.sender_id
+           LEFT JOIN users u ON u.id = m.sender_id
            WHERE m.group_id = ?
            ORDER BY m.id DESC
            LIMIT 300
@@ -384,28 +391,34 @@ export function registerGroupRoutes(api: ApiRouter, ctx: RouteContext): void {
 
     const byId = new Map<number, { id: number; sender_name: string; sender_avatar: string; text: string }>();
     for (const m of rows) {
+      const isBot = Number(m.sender_id) === 0;
       const imgUrl = String(m.image_url ?? '');
-      const preview =
+      let preview =
         String(m.text ?? '').trim() ||
         (imgUrl.startsWith('/stickers/') ? '✨ Стікер' : imgUrl ? '🖼️ Зображення' : '');
+      if (preview.startsWith('🎉 ПРИВІТАННЯ|')) {
+        const parts = preview.split('|');
+        preview = `🎉 Привітання для ${parts[1] || 'митця'}!`;
+      }
       byId.set(Number(m.id), {
         id: Number(m.id),
-        sender_name: String(m.sender_name ?? 'Митець'),
-        sender_avatar: String(m.sender_avatar ?? '/artlink_logo.svg'),
+        sender_name: isBot ? 'MOKI Бот' : String(m.sender_name ?? 'Митець'),
+        sender_avatar: isBot ? '/artlink_logo.svg' : String(m.sender_avatar ?? '/artlink_logo.svg'),
         text: preview.slice(0, 100),
       });
     }
 
     const messages = rows.map((m) => {
+      const isBot = Number(m.sender_id) === 0;
       const replyId = m.reply_to_id !== null && m.reply_to_id !== undefined ? Number(m.reply_to_id) : null;
       return {
         id: Number(m.id),
         group_id: Number(m.group_id),
         sender_id: Number(m.sender_id),
-        sender_name: String(m.sender_name ?? 'Митець'),
-        sender_avatar: String(m.sender_avatar ?? '/artlink_logo.svg'),
+        sender_name: isBot ? 'MOKI Бот' : String(m.sender_name ?? 'Митець'),
+        sender_avatar: isBot ? '/artlink_logo.svg' : String(m.sender_avatar ?? '/artlink_logo.svg'),
         sender_is_admin:
-          Boolean(m.sender_is_admin) || String(m.sender_role) === 'owner' || String(m.sender_role) === 'moderator',
+          isBot || Boolean(m.sender_is_admin) || String(m.sender_role) === 'owner' || String(m.sender_role) === 'moderator',
         text: String(m.text ?? ''),
         image_url: parseChatImages(m.image_url)[0] ?? '',
         image_urls: parseChatImages(m.image_url),
@@ -521,15 +534,16 @@ export function registerGroupRoutes(api: ApiRouter, ctx: RouteContext): void {
     const replyToId = body.reply_to_id ? Number(body.reply_to_id) : null;
     if (!text && imageUrls.length === 0) return c.json({ error: 'Повідомлення порожнє' }, 400);
 
-    // Links & @mentions are allowed ONLY for admins / moderators in group chats
-    if (!me.is_admin && text && containsLinksOrMentions(text)) {
-      return c.json(
-        {
-          error:
-            'Посилання та @згадки у груповому чаті заборонені. Щоб перейти до приватного спілкування, натисніть на нік учасника.',
-        },
-        400
-      );
+    // Check global group mute (admins/moderators are exempt)
+    if (!me.is_admin && me.group_muted_until) {
+      const muteUntilMs = Date.parse(me.group_muted_until);
+      if (Number.isFinite(muteUntilMs) && muteUntilMs > Date.now()) {
+        const minsLeft = Math.max(1, Math.ceil((muteUntilMs - Date.now()) / 60_000));
+        return c.json(
+          { error: `🔇 Вам видано мовчанку в групових чатах ще на ${formatMuteDuration(minsLeft)}.` },
+          403
+        );
+      }
     }
 
     const g = db.prepare('SELECT id, title, is_closed, status, is_nsfw FROM group_chats WHERE id = ?').get(gid) as
@@ -546,6 +560,216 @@ export function registerGroupRoutes(api: ApiRouter, ctx: RouteContext): void {
     if (spamErr) return c.json({ error: spamErr }, 429);
 
     db.prepare('INSERT OR IGNORE INTO group_chat_members (group_id, user_id) VALUES (?, ?)').run(gid, me.id);
+
+    // --- Group Chat Commands: !бля, !привітання, !мют / !розмут ---
+    const lowerCmd = text.toLowerCase();
+    const isBlyaCmd = lowerCmd === '!бля' || lowerCmd.startsWith('!бля ');
+    const isCongratsCmd = lowerCmd === '!привітання' || lowerCmd.startsWith('!привітання ');
+    const isMuteCmd =
+      lowerCmd === '!мют' ||
+      lowerCmd.startsWith('!мют ') ||
+      lowerCmd === '!мут' ||
+      lowerCmd.startsWith('!мут ');
+    const isUnmuteCmd = lowerCmd === '!розмут' || lowerCmd.startsWith('!розмут ');
+
+    const insertBotMessage = (botText: string, refId: number | null) => {
+      const botInfo = db
+        .prepare('INSERT INTO group_chat_messages (group_id, sender_id, text, image_url, reply_to_id) VALUES (?, 0, ?, ?, ?)')
+        .run(gid, botText, '', refId);
+      const botMsgId = Number(botInfo.lastInsertRowid);
+      markGroupViewing(gid, me.id);
+      db.prepare(
+        'UPDATE group_chat_members SET last_read_msg_id = MAX(last_read_msg_id, ?) WHERE group_id = ? AND user_id = ?'
+      ).run(botMsgId, gid, me.id);
+      const botRow = db.prepare('SELECT * FROM group_chat_messages WHERE id = ?').get(botMsgId) as Record<string, unknown>;
+      let botReplyPreview: { id: number; sender_name: string; sender_avatar: string; text: string } | null = null;
+      if (refId) {
+        const refRow = db
+          .prepare(
+            `SELECT m.id, m.sender_id, m.text, m.image_url, u.display_name, u.avatar_url
+             FROM group_chat_messages m
+             LEFT JOIN users u ON u.id = m.sender_id
+             WHERE m.id = ? AND m.group_id = ?`
+          )
+          .get(refId, gid) as Record<string, unknown> | undefined;
+        if (refRow) {
+          botReplyPreview = {
+            id: Number(refRow.id),
+            sender_name: Number(refRow.sender_id) === 0 ? 'MOKI Бот' : String(refRow.display_name ?? 'Митець'),
+            sender_avatar: Number(refRow.sender_id) === 0 ? '/artlink_logo.svg' : String(refRow.avatar_url ?? '/artlink_logo.svg'),
+            text: String(refRow.text ?? '').trim().slice(0, 100),
+          };
+        }
+      }
+      return {
+        id: Number(botRow.id),
+        group_id: gid,
+        sender_id: 0,
+        sender_name: 'MOKI Бот',
+        sender_avatar: '/artlink_logo.svg',
+        sender_is_admin: true,
+        text: String(botRow.text ?? ''),
+        image_url: '',
+        image_urls: [],
+        edited_at: '',
+        reactions: {},
+        reply_to_id: refId,
+        reply_to: botReplyPreview,
+        created_at: String(botRow.created_at ?? ''),
+      };
+    };
+
+    const resolveCommandTarget = (mentionArg: string): User | null => {
+      if (replyToId) {
+        const ref = db
+          .prepare('SELECT sender_id FROM group_chat_messages WHERE id = ? AND group_id = ?')
+          .get(replyToId, gid) as { sender_id?: number } | undefined;
+        if (ref?.sender_id && Number(ref.sender_id) > 0) {
+          return getUserById(Number(ref.sender_id));
+        }
+      }
+      const clean = mentionArg.replace(/^@/, '').trim().toLowerCase();
+      if (!clean) return null;
+      const memberRows = db
+        .prepare(
+          `SELECT u.id, u.display_name, u.username
+           FROM group_chat_members gm
+           JOIN users u ON u.id = gm.user_id
+           WHERE gm.group_id = ?`
+        )
+        .all(gid) as { id: number; display_name: string; username: string }[];
+      const exact = memberRows.find(
+        (m) => m.display_name.toLowerCase() === clean || m.username.toLowerCase() === clean
+      );
+      if (exact) return getUserById(exact.id);
+      const partial = memberRows.find(
+        (m) => m.display_name.toLowerCase().startsWith(clean) || (m.username && m.username.toLowerCase().startsWith(clean))
+      );
+      if (partial) return getUserById(partial.id);
+      return null;
+    };
+
+    if (isBlyaCmd) {
+      let sourceText = text.slice(4).trim();
+      let authorName = me.display_name;
+      if (!sourceText && replyToId) {
+        const refRow = db
+          .prepare(
+            `SELECT m.text, m.sender_id, u.display_name
+             FROM group_chat_messages m
+             LEFT JOIN users u ON u.id = m.sender_id
+             WHERE m.id = ? AND m.group_id = ?`
+          )
+          .get(replyToId, gid) as { text?: string; sender_id?: number; display_name?: string } | undefined;
+        if (!refRow || !String(refRow.text ?? '').trim()) {
+          return c.json({ error: 'Відповідайте командою !бля на текстове повідомлення (або напишіть: !бля текст)' }, 400);
+        }
+        sourceText = String(refRow.text ?? '').trim();
+        authorName = Number(refRow.sender_id) === 0 ? 'MOKI Бот' : String(refRow.display_name ?? 'Користувач');
+      }
+      if (!sourceText) {
+        return c.json({ error: 'Натисни "Відповісти" на повідомлення і напиши !бля (або: !бля текст)' }, 400);
+      }
+      const converted = convertKeyboardLayout(sourceText);
+      const botText = `🔄 ${authorName} мав(ла) на увазі:\n${converted}`;
+      return c.json({ message: insertBotMessage(botText, replyToId) }, 201);
+    }
+
+    if (isCongratsCmd) {
+      const rest = text.slice('!привітання'.length).trim();
+      let target: User | null = null;
+      let customWish = '';
+      if (replyToId) {
+        target = resolveCommandTarget('');
+        customWish = rest;
+      } else {
+        const parts = rest.split(/\s+/);
+        const firstToken = parts[0] ?? '';
+        target = resolveCommandTarget(firstToken);
+        customWish = parts.slice(1).join(' ').trim();
+      }
+      if (!target) {
+        return c.json(
+          { error: 'Вкажи кого вітаємо: відповідай на повідомлення з !привітання або напиши !привітання @імʼя' },
+          400
+        );
+      }
+      if (target.id === me.id && !me.is_admin) {
+        return c.json({ error: 'Себе вітати не можна :)' }, 400);
+      }
+      if (!me.is_admin) {
+        const { iso } = getKyivTodayParts();
+        const exists = db
+          .prepare('SELECT 1 FROM group_congrats_log WHERE from_user_id = ? AND target_user_id = ? AND congrats_date = ?')
+          .get(me.id, target.id, iso);
+        if (exists) {
+          return c.json({ error: `Ви вже надіслали привітання для ${target.display_name} сьогодні!` }, 400);
+        }
+        db.prepare(
+          'INSERT OR IGNORE INTO group_congrats_log (from_user_id, target_user_id, congrats_date) VALUES (?, ?, ?)'
+        ).run(me.id, target.id, iso);
+      }
+      const safeWish = customWish.replace(/\|/g, ' ').slice(0, 140);
+      const botText = `🎉 ПРИВІТАННЯ|${target.display_name.replace(/\|/g, '')}|${me.display_name.replace(/\|/g, '')}|${safeWish}`;
+      return c.json({ message: insertBotMessage(botText, replyToId) }, 201);
+    }
+
+    if (isMuteCmd || isUnmuteCmd) {
+      if (!me.is_admin) {
+        return c.json({ error: 'Команда !мют доступна лише адмінам та модераторам' }, 403);
+      }
+      const cmdWord = text.split(/\s+/)[0];
+      const rest = text.slice(cmdWord.length).trim();
+      let target: User | null = null;
+      let durationArg = '';
+      if (replyToId) {
+        target = resolveCommandTarget('');
+        durationArg = rest.split(/\s+/)[0] ?? '';
+      } else {
+        const parts = rest.split(/\s+/).filter(Boolean);
+        if (parts.length >= 2 && /^\d+/.test(parts[parts.length - 1])) {
+          durationArg = parts[parts.length - 1];
+          target = resolveCommandTarget(parts.slice(0, -1).join(' '));
+        } else {
+          target = resolveCommandTarget(rest);
+        }
+      }
+      if (!target) {
+        return c.json({ error: 'Відповідай на повідомлення користувача з !мют 15 (або !мют @імʼя 30)' }, 400);
+      }
+      if (target.is_admin) {
+        return c.json({ error: 'Не можна видати мовчанку адміну або модератору' }, 400);
+      }
+      const mins = isUnmuteCmd ? 0 : parseMuteMinutes(durationArg);
+      if (mins === 0) {
+        db.prepare("UPDATE users SET group_muted_until = '' WHERE id = ?").run(target.id);
+        addModerationLog(me.id, me.display_name, 'Знято мовчанку в групах', target.display_name);
+        return c.json({ message: insertBotMessage(`🔊 Мовчанку з ${target.display_name} знято.`, replyToId) }, 201);
+      }
+      const untilIso = new Date(Date.now() + mins * 60_000).toISOString();
+      db.prepare('UPDATE users SET group_muted_until = ? WHERE id = ?').run(untilIso, target.id);
+      addModerationLog(me.id, me.display_name, `Мовчанка в групах (${formatMuteDuration(mins)})`, target.display_name);
+      return c.json(
+        {
+          message: insertBotMessage(
+            `🔇 ${me.display_name} видав(ла) мовчанку користувачу ${target.display_name} на ${formatMuteDuration(mins)} у всіх групових чатах.`,
+            replyToId
+          ),
+        },
+        201
+      );
+    }
+
+    // Links & @mentions are allowed ONLY for admins / moderators in group chats
+    if (!me.is_admin && text && containsLinksOrMentions(text)) {
+      return c.json(
+        {
+          error:
+            'Посилання та @згадки у груповому чаті заборонені. Щоб перейти до приватного спілкування, натисніть на нік учасника.',
+        },
+        400
+      );
+    }
 
     // 3s duplicate message guard
     const recentDup = db
@@ -673,21 +897,26 @@ export function registerGroupRoutes(api: ApiRouter, ctx: RouteContext): void {
     if (replyToId) {
       const refRow = db
         .prepare(
-          `SELECT m.id, m.text, m.image_url, u.display_name, u.avatar_url
+          `SELECT m.id, m.sender_id, m.text, m.image_url, u.display_name, u.avatar_url
            FROM group_chat_messages m
-           JOIN users u ON u.id = m.sender_id
+           LEFT JOIN users u ON u.id = m.sender_id
            WHERE m.id = ? AND m.group_id = ?`
         )
         .get(replyToId, gid) as Record<string, unknown> | undefined;
       if (refRow) {
+        const isBotRef = Number(refRow.sender_id) === 0;
         const refImg = String(refRow.image_url ?? '');
-        const refText =
+        let refText =
           String(refRow.text ?? '').trim() ||
           (refImg.startsWith('/stickers/') ? '✨ Стікер' : refImg ? '🖼️ Зображення' : '');
+        if (refText.startsWith('🎉 ПРИВІТАННЯ|')) {
+          const parts = refText.split('|');
+          refText = `🎉 Привітання для ${parts[1] || 'митця'}!`;
+        }
         replyPreview = {
           id: Number(refRow.id),
-          sender_name: String(refRow.display_name ?? 'Митець'),
-          sender_avatar: String(refRow.avatar_url ?? '/artlink_logo.svg'),
+          sender_name: isBotRef ? 'MOKI Бот' : String(refRow.display_name ?? 'Митець'),
+          sender_avatar: isBotRef ? '/artlink_logo.svg' : String(refRow.avatar_url ?? '/artlink_logo.svg'),
           text: refText.slice(0, 100),
         };
       }

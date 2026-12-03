@@ -609,9 +609,11 @@ export function GroupChatModal({
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
-                    onOpenUserProfile(m.sender_id);
+                    if (m.sender_id > 0) onOpenUserProfile(m.sender_id);
                   }}
-                  className="flex items-center gap-1.5 mb-0.5 pl-1 cursor-pointer hover:opacity-80"
+                  className={`flex items-center gap-1.5 mb-0.5 pl-1 ${
+                    m.sender_id > 0 ? 'cursor-pointer hover:opacity-80' : 'cursor-default'
+                  }`}
                 >
                   <img
                     src={m.sender_avatar || '/artlink_logo.svg'}
@@ -619,12 +621,16 @@ export function GroupChatModal({
                     className="w-5 h-5 rounded-full object-cover border border-[#E6DDD2]"
                   />
                   <span className="text-[11px] font-extrabold text-[#5B4196]">{m.sender_name}</span>
-                  {m.sender_is_admin && (
+                  {m.sender_id === 0 ? (
+                    <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded-full bg-[#6C53A8]/15 text-[#6C53A8] text-[9px] font-extrabold">
+                      🤖 Бот
+                    </span>
+                  ) : m.sender_is_admin ? (
                     <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded-full bg-rose-500/15 text-rose-500 text-[9px] font-extrabold">
                       <Shield className="w-2.5 h-2.5" />
                       Модер
                     </span>
-                  )}
+                  ) : null}
                 </button>
               )}
 
@@ -770,7 +776,36 @@ export function GroupChatModal({
                       ))}
                     </div>
                   )}
-                  {m.text && <span><BionicText text={m.text} /></span>}
+                  {m.text && m.text.startsWith('🎉 ПРИВІТАННЯ|') ? (
+                    (() => {
+                      const [, targetName, fromName, customWish] = m.text.split('|');
+                      return (
+                        <div className="rounded-xl bg-gradient-to-br from-[#5B3E9E] via-[#7A4DB8] to-[#D94F84] text-white p-3 space-y-1.5 shadow-sm -mx-1 -my-0.5">
+                          <div className="flex items-center gap-1.5 text-[11px] font-extrabold text-[#F3B76B] uppercase tracking-wider">
+                            <span>🎂</span>
+                            <span>Святкове привітання</span>
+                          </div>
+                          <div className="text-sm font-black leading-snug">
+                            Вітаємо, {targetName || 'митця'}! 🎉
+                          </div>
+                          {customWish ? (
+                            <p className="text-xs text-white/90 leading-relaxed">
+                              <BionicText text={customWish} />
+                            </p>
+                          ) : (
+                            <p className="text-xs text-white/85 leading-relaxed">
+                              Бажаємо натхнення, крутих артів, тепла та яскравих емоцій!
+                            </p>
+                          )}
+                          <div className="text-[10px] font-bold text-white/75 pt-0.5">
+                            Від {fromName || 'спільноти MOKI'} ✨
+                          </div>
+                        </div>
+                      );
+                    })()
+                  ) : (
+                    m.text && <span><BionicText text={m.text} /></span>
+                  )}
                   {isSticker ? (
                     <div className="flex justify-end mt-0.5">
                       <div className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-[#2B243A]/65 text-white/90 text-[9px] font-bold">

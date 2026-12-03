@@ -259,6 +259,15 @@ ensureColumn('users', 'initial_age', 'INTEGER DEFAULT NULL');
 ensureColumn('users', 'is_verified', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('users', 'profile_link', "TEXT NOT NULL DEFAULT ''");
 ensureColumn('users', 'birthday', "TEXT NOT NULL DEFAULT ''");
+ensureColumn('users', 'group_muted_until', "TEXT NOT NULL DEFAULT ''");
+db.exec(`
+  CREATE TABLE IF NOT EXISTS group_congrats_log (
+    from_user_id INTEGER NOT NULL,
+    target_user_id INTEGER NOT NULL,
+    congrats_date TEXT NOT NULL,
+    PRIMARY KEY (from_user_id, target_user_id, congrats_date)
+  );
+`);
 db.exec(`
   CREATE TABLE IF NOT EXISTS birthday_wishes (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -376,6 +385,7 @@ export function mapUser(row: Record<string, unknown>): User {
     profile_link: String(row.profile_link ?? ''),
     birthday: String(row.birthday ?? ''),
     is_birthday_today: Boolean(row.birthday && String(row.birthday) === getKyivTodayParts().mmdd),
+    group_muted_until: String(row.group_muted_until ?? ''),
     was_reincarnated: Boolean(row.was_reincarnated),
     read_news: Boolean(row.read_news),
     read_rules: Boolean(row.read_rules),
