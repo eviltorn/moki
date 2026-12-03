@@ -9,7 +9,7 @@ import { cors } from 'hono/cors';
 import { seedDatabase } from './db.js';
 import { createApiRoutes } from './routes.js';
 import { startBot } from './bot.js';
-import { COVERS_DIR, SEED_DIR, UPLOADS_DIR } from './storage.js';
+import { COVERS_DIR, detectRealImageMime, SEED_DIR, UPLOADS_DIR } from './storage.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CLIENT_DIST = path.resolve(__dirname, '../../client/dist');
@@ -100,9 +100,11 @@ app.get('/uploads/*', async (c) => {
   }
 
   const data = await fs.promises.readFile(fullPath);
+  // Detect actual image MIME from magic bytes so in-place WebP-optimized files keep old URLs seamlessly
+  const resolvedContentType = detectRealImageMime(data) ?? contentType;
   return new Response(data, {
     headers: {
-      'Content-Type': contentType,
+      'Content-Type': resolvedContentType,
       'Accept-Ranges': 'bytes',
       'Cache-Control': 'public, max-age=31536000, immutable',
     },

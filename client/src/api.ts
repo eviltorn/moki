@@ -526,4 +526,41 @@ export const api = {
     request<{
       messages: { id: number; sender_id: number; sender_name: string; text: string; created_at: string }[];
     }>(`/admin/chat-audit/${responseId}`),
+  getAdminStorage: () =>
+    request<{
+      stats: {
+        db_bytes: number;
+        wal_bytes: number;
+        images_bytes: number;
+        images_count: number;
+        voices_bytes: number;
+        voices_count: number;
+        orphan_bytes: number;
+        orphan_count: number;
+        heavy_images_bytes: number;
+        heavy_images_count: number;
+        total_bytes: number;
+      };
+    }>('/admin/storage'),
+  optimizeAdminStorage: () =>
+    request<{
+      deleted_orphans: number;
+      freed_orphan_bytes: number;
+      compressed_images: number;
+      freed_compress_bytes: number;
+      total_freed_bytes: number;
+      stats: {
+        db_bytes: number;
+        wal_bytes: number;
+        images_bytes: number;
+        images_count: number;
+        voices_bytes: number;
+        voices_count: number;
+        orphan_bytes: number;
+        orphan_count: number;
+        heavy_images_bytes: number;
+        heavy_images_count: number;
+        total_bytes: number;
+      };
+    }>('/admin/storage/optimize', { method: 'POST' }),
 };

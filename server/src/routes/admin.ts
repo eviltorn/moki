@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import {
   addModerationLog,
   db,
@@ -11,6 +13,7 @@ import {
   setSetting,
 } from '../db.js';
 import { notifyUser } from '../bot.js';
+import { DATA_DIR, detectRealImageExt, optimizeImageFileInPlace, UPLOADS_DIR } from '../storage.js';
 import type { ApiRouter, RouteContext } from './shared.js';
 
 export function registerAdminRoutes(api: ApiRouter, ctx: RouteContext): void {
@@ -711,6 +714,194 @@ export function registerAdminRoutes(api: ApiRouter, ctx: RouteContext): void {
         created_at: String(r.created_at ?? ''),
       })),
     });
+  });
+
+  // --- Storage Diagnostics & Optimization ---
+  const collectReferencedUploads = (): Set<string> => {
+    const refs = new Set<string>();
+    const addRaw = (raw: unknown) => {
+      if (typeof raw !== 'string' || !raw) return;
+      const matches = raw.match(/\/uploads\/[^\s"',\]]+/g);
+      if (!matches) return;
+      for (const m of matches) {
+        refs.add(m.replace(/^\/uploads\//, '').replace(/\\/g, '/'));
+      }
+    };
+    const queries = [
+      'SELECT avatar_url, cover_url FROM users',
+      'SELECT artworks FROM applications',
+      'SELECT screenshots FROM feedback',
+      'SELECT image_url FROM chat_messages',
+      'SELECT avatar_url FROM group_chats',
+      'SELECT image_url, voice_url FROM group_chat_messages',
+      'SELECT cover_url FROM challenges',
+      'SELECT image_url FROM challenge_entries',
+    ];
+    for (const sql of queries) {
+      try {
+        const rows = db.prepare(sql).all() as Record<string, unknown>[];
+        for (const r of rows) {
+          for (const val of Object.values(r)) addRaw(val);
+        }
+      } catch {
+        // Ignore if a column does not exist on an older DB
+      }
+    }
+    return refs;
+  };
+
+  const computeStorageStats = async () => {
+    const refs = collectReferencedUploads();
+    const statSize = (p: string) => {
+      try {
+        return fs.statSync(p).size;
+      } catch {
+        return 0;
+      }
+    };
+    const dbBytes = statSize(path.join(DATA_DIR, 'artlink.db'));
+    const walBytes =
+      statSize(path.join(DATA_DIR, 'artlink.db-wal')) + statSize(path.join(DATA_DIR, 'artlink.db-shm'));
+
+    let imagesBytes = 0;
+    let imagesCount = 0;
+    let voicesBytes = 0;
+    let voicesCount = 0;
+    let orphanBytes = 0;
+    let orphanCount = 0;
+    let heavyImagesBytes = 0;
+    let heavyImagesCount = 0;
+
+    const scanDir = async (dir: string, relPrefix: string, isVoice: boolean) => {
+      if (!fs.existsSync(dir)) return;
+      const entries = await fs.promises.readdir(dir, { withFileTypes: true });
+      for (const entry of entries) {
+        if (!entry.isFile()) continue;
+        if (entry.name.endsWith('.opt.tmp')) continue;
+        const full = path.join(dir, entry.name);
+        const st = await fs.promises.stat(full);
+        const rel = relPrefix ? `${relPrefix}/${entry.name}` : entry.name;
+        if (isVoice) {
+          voicesBytes += st.size;
+          voicesCount += 1;
+        } else {
+          imagesBytes += st.size;
+          imagesCount += 1;
+          if (st.size > 350 * 1024 && !entry.name.toLowerCase().endsWith('.gif')) {
+            heavyImagesBytes += st.size;
+            heavyImagesCount += 1;
+          }
+        }
+        if (!refs.has(rel)) {
+          orphanBytes += st.size;
+          orphanCount += 1;
+        }
+      }
+    };
+
+    await scanDir(UPLOADS_DIR, '', false);
+    await scanDir(path.join(UPLOADS_DIR, 'voices'), 'voices', true);
+
+    return {
+      db_bytes: dbBytes,
+      wal_bytes: walBytes,
+      images_bytes: imagesBytes,
+      images_count: imagesCount,
+      voices_bytes: voicesBytes,
+      voices_count: voicesCount,
+      orphan_bytes: orphanBytes,
+      orphan_count: orphanCount,
+      heavy_images_bytes: heavyImagesBytes,
+      heavy_images_count: heavyImagesCount,
+      total_bytes: dbBytes + walBytes + imagesBytes + voicesBytes,
+    };
+  };
+
+  api.get('/admin/storage', async (c) => {
+    const stats = await computeStorageStats();
+    return c.json({ stats });
+  });
+
+  let storageOptimizeRunning = false;
+  api.post('/admin/storage/optimize', async (c) => {
+    if (storageOptimizeRunning) {
+      return c.json({ error: 'Оптимізація вже виконується, зачекайте кілька секунд' }, 409);
+    }
+    storageOptimizeRunning = true;
+    try {
+      const refs = collectReferencedUploads();
+      const cutoffMs = Date.now() - 10 * 60 * 1000;
+      let deletedOrphans = 0;
+      let freedOrphanBytes = 0;
+      let compressedImages = 0;
+      let freedCompressBytes = 0;
+
+      const cleanOrphansInDir = async (dir: string, relPrefix: string) => {
+        if (!fs.existsSync(dir)) return;
+        const entries = await fs.promises.readdir(dir, { withFileTypes: true });
+        for (const entry of entries) {
+          if (!entry.isFile()) continue;
+          const full = path.join(dir, entry.name);
+          const st = await fs.promises.stat(full);
+          if (entry.name.endsWith('.opt.tmp')) {
+            await fs.promises.unlink(full).catch(() => {});
+            continue;
+          }
+          const rel = relPrefix ? `${relPrefix}/${entry.name}` : entry.name;
+          if (!refs.has(rel) && st.mtimeMs < cutoffMs) {
+            await fs.promises.unlink(full).catch(() => {});
+            deletedOrphans += 1;
+            freedOrphanBytes += st.size;
+          }
+        }
+      };
+
+      await cleanOrphansInDir(UPLOADS_DIR, '');
+      await cleanOrphansInDir(path.join(UPLOADS_DIR, 'voices'), 'voices');
+
+      // Compress remaining non-GIF images in-place (keeps exact same URLs!)
+      if (fs.existsSync(UPLOADS_DIR)) {
+        const entries = await fs.promises.readdir(UPLOADS_DIR, { withFileTypes: true });
+        for (const entry of entries) {
+          if (!entry.isFile() || entry.name.endsWith('.opt.tmp')) continue;
+          const full = path.join(UPLOADS_DIR, entry.name);
+          try {
+            const head = Buffer.alloc(12);
+            const fh = await fs.promises.open(full, 'r');
+            await fh.read(head, 0, 12, 0);
+            await fh.close();
+            const realExt = detectRealImageExt(head);
+            if (!realExt || realExt === '.gif') continue;
+            const saved = await optimizeImageFileInPlace(full);
+            if (saved > 0) {
+              compressedImages += 1;
+              freedCompressBytes += saved;
+            }
+          } catch {
+            // Skip unreadable file
+          }
+        }
+      }
+
+      // Shrink SQLite WAL file
+      try {
+        db.exec('PRAGMA wal_checkpoint(TRUNCATE);');
+      } catch {
+        // Ignore
+      }
+
+      const stats = await computeStorageStats();
+      return c.json({
+        deleted_orphans: deletedOrphans,
+        freed_orphan_bytes: freedOrphanBytes,
+        compressed_images: compressedImages,
+        freed_compress_bytes: freedCompressBytes,
+        total_freed_bytes: freedOrphanBytes + freedCompressBytes,
+        stats,
+      });
+    } finally {
+      storageOptimizeRunning = false;
+    }
   });
 
 }

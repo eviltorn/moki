@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -10,6 +10,7 @@ import {
   ExternalLink,
   Eye,
   FileText,
+  HardDrive,
   MessageCircle,
   MessageSquareHeart,
   Search,
@@ -45,7 +46,7 @@ const OWNER_AWARDS: {
   { key: 'idea_maker', field: 'is_idea_maker', label: 'Ідейник', desc: 'За гарні ідеї', icon: '/badges/badge_bot.svg' },
 ];
 
-type Section = 'menu' | 'stats' | 'polls' | 'chat_audit' | 'premod' | 'group_requests' | 'reports' | 'feedback' | 'users' | 'logs' | 'rules';
+type Section = 'menu' | 'stats' | 'storage' | 'polls' | 'chat_audit' | 'premod' | 'group_requests' | 'reports' | 'feedback' | 'users' | 'logs' | 'rules';
 
 export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat, onToggleFavorite, onClose }: Props) {
   const [data, setData] = useState<AdminOverview | null>(null);
@@ -80,6 +81,55 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
     { id: number; sender_id: number; sender_name: string; text: string; created_at: string }[]
   >([]);
   const [loadingAudit, setLoadingAudit] = useState(false);
+
+  // Storage diagnostics & optimization state
+  const [storageStats, setStorageStats] = useState<{
+    db_bytes: number;
+    wal_bytes: number;
+    images_bytes: number;
+    images_count: number;
+    voices_bytes: number;
+    voices_count: number;
+    orphan_bytes: number;
+    orphan_count: number;
+    heavy_images_bytes: number;
+    heavy_images_count: number;
+    total_bytes: number;
+  } | null>(null);
+  const [loadingStorage, setLoadingStorage] = useState(false);
+  const [optimizingStorage, setOptimizingStorage] = useState(false);
+  const [optimizeResult, setOptimizeResult] = useState<string>('');
+
+  const formatMb = (bytes: number) => `${(bytes / (1024 * 1024)).toFixed(1)} МБ`;
+
+  const loadStorage = async () => {
+    setLoadingStorage(true);
+    try {
+      const res = await api.getAdminStorage();
+      setStorageStats(res.stats);
+    } catch {
+      // Ignore
+    } finally {
+      setLoadingStorage(false);
+    }
+  };
+
+  const handleOptimizeStorage = async () => {
+    if (optimizingStorage) return;
+    setOptimizingStorage(true);
+    setOptimizeResult('');
+    try {
+      const res = await api.optimizeAdminStorage();
+      setStorageStats(res.stats);
+      setOptimizeResult(
+        `Готово! Звільнено ${formatMb(res.total_freed_bytes)} (видалено невикористаних: ${res.deleted_orphans}, стиснуто фото: ${res.compressed_images}).`
+      );
+    } catch (err) {
+      setOptimizeResult(err instanceof Error ? err.message : 'Помилка оптимізації');
+    } finally {
+      setOptimizingStorage(false);
+    }
+  };
 
   // Users search & filters
   const [userSearch, setUserSearch] = useState('');
@@ -367,7 +417,83 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
               label="Налаштування правил"
               onClick={() => setSection('rules')}
             />
+            <AdminMenuButton
+              icon={<HardDrive className="w-5 h-5 text-[#F3B76B]" />}
+              label="Сховище та оптимізація"
+              onClick={() => {
+                setSection('storage');
+                setOptimizeResult('');
+                loadStorage();
+              }}
+            />
           </>
+        ) : section === 'storage' ? (
+          <div className="space-y-3">
+            <div className="rounded-2xl bg-[#342C47] p-4 border border-white/10 space-y-2.5 text-xs">
+              <div className="flex items-center justify-between">
+                <div className="text-sm font-extrabold text-[#FBF7F2]">💾 Сховище сервера (/data)</div>
+                <button
+                  type="button"
+                  onClick={loadStorage}
+                  disabled={loadingStorage}
+                  className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/15 text-[11px] font-bold cursor-pointer disabled:opacity-50"
+                >
+                  {loadingStorage ? '...' : 'Оновити'}
+                </button>
+              </div>
+              {loadingStorage && !storageStats ? (
+                <div className="py-6 text-center text-white/60">Сканування сховища...</div>
+              ) : storageStats ? (
+                <div className="space-y-2">
+                  <div className="text-lg font-extrabold text-[#F3B76B]">
+                    Усього зайнято: {formatMb(storageStats.total_bytes)}
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="rounded-xl bg-white/5 p-2.5">
+                      <div className="text-white/60 text-[10px]">Картинки ({storageStats.images_count})</div>
+                      <div className="font-extrabold text-sm">{formatMb(storageStats.images_bytes)}</div>
+                    </div>
+                    <div className="rounded-xl bg-white/5 p-2.5">
+                      <div className="text-white/60 text-[10px]">База + WAL</div>
+                      <div className="font-extrabold text-sm">
+                        {formatMb(storageStats.db_bytes + storageStats.wal_bytes)}
+                      </div>
+                      <div className="text-[10px] text-white/50">WAL: {formatMb(storageStats.wal_bytes)}</div>
+                    </div>
+                    <div className="rounded-xl bg-white/5 p-2.5">
+                      <div className="text-white/60 text-[10px]">Голосові ({storageStats.voices_count})</div>
+                      <div className="font-extrabold text-sm">{formatMb(storageStats.voices_bytes)}</div>
+                    </div>
+                    <div className="rounded-xl bg-white/5 p-2.5">
+                      <div className="text-white/60 text-[10px]">Невикористані ({storageStats.orphan_count})</div>
+                      <div className="font-extrabold text-sm text-rose-300">{formatMb(storageStats.orphan_bytes)}</div>
+                    </div>
+                  </div>
+                  <div className="rounded-xl bg-amber-500/10 border border-amber-400/25 p-2.5 text-[11px] text-amber-200">
+                    Важких фото (&gt;350 КБ): <strong>{storageStats.heavy_images_count}</strong> ({formatMb(storageStats.heavy_images_bytes)})
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleOptimizeStorage}
+                    disabled={optimizingStorage}
+                    className="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-600 disabled:opacity-50 text-white font-extrabold text-xs cursor-pointer transition"
+                  >
+                    {optimizingStorage ? 'Оптимізація... (може тривати 10-30 сек)' : '⚡ Оптимізувати сховище зараз'}
+                  </button>
+                  <div className="text-[10px] text-white/55 leading-relaxed">
+                    Видалить невикористані файли, стисне важкі старі зображення у WebP (усі старі посилання збережуться) та очистить WAL бази. Усі нові фото вже стискаються автоматично.
+                  </div>
+                  {optimizeResult && (
+                    <div className="rounded-xl bg-emerald-500/15 border border-emerald-400/30 p-2.5 text-[11px] font-bold text-emerald-200">
+                      {optimizeResult}
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="text-white/60">Не вдалося отримати статистику</div>
+              )}
+            </div>
+          </div>
         ) : section === 'stats' && data.analytics ? (
           (() => {
             const a = data.analytics;
