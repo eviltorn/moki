@@ -373,6 +373,55 @@ export function GroupChatModal({
     setConfirmAction('close');
   };
 
+  const renderMessageWithMentions = (rawText: string, isMine: boolean) => {
+    if (!rawText.includes('@') || members.length === 0) {
+      return <BionicText text={rawText} />;
+    }
+    const sortedMembers = [...members]
+      .filter((mem) => mem.display_name.trim().length > 0)
+      .sort((a, b) => b.display_name.length - a.display_name.length);
+    if (sortedMembers.length === 0) {
+      return <BionicText text={rawText} />;
+    }
+    const escapedNames = sortedMembers.map((mem) =>
+      mem.display_name.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    );
+    const mentionRe = new RegExp(`(@(?:${escapedNames.join('|')}))(?=$|\\s|[.,!?:;)])`, 'gi');
+    const parts = rawText.split(mentionRe);
+    if (parts.length === 1) {
+      return <BionicText text={rawText} />;
+    }
+    return parts.map((part, idx) => {
+      if (!part) return null;
+      if (part.startsWith('@')) {
+        const cleanName = part.slice(1).toLowerCase();
+        const found = sortedMembers.find((mem) => mem.display_name.trim().toLowerCase() === cleanName);
+        if (found) {
+          return (
+            <button
+              key={idx}
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                haptic('light');
+                setActiveActionMsgId(null);
+                setSelectedMember(found);
+              }}
+              className={`inline-flex items-center px-1.5 py-0.2 mx-0.5 rounded-md font-extrabold align-baseline cursor-pointer transition active:scale-95 ${
+                isMine
+                  ? 'bg-white/22 hover:bg-white/32 text-white'
+                  : 'bg-[#EDE6F7] hover:bg-[#DFD2F2] text-[#5B4196]'
+              }`}
+            >
+              {part}
+            </button>
+          );
+        }
+      }
+      return <BionicText key={idx} text={part} />;
+    });
+  };
+
   const executeConfirmAction = async () => {
     const act = confirmAction;
     setConfirmAction(null);
@@ -853,7 +902,7 @@ export function GroupChatModal({
                       );
                     })()
                   ) : (
-                    m.text && <span><BionicText text={m.text} /></span>
+                    m.text && <span>{renderMessageWithMentions(m.text, isMe)}</span>
                   )}
                   {isSticker ? (
                     <div className="flex justify-end mt-0.5">
