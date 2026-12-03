@@ -9,8 +9,8 @@ const COMPRESS_THRESHOLD = 450 * 1024; // 450 KB
 const MAX_DIMENSION = 1600;
 
 export async function prepareImageForUpload(file: File): Promise<File> {
-  // Keep animated GIFs intact
-  if (file.type === 'image/gif' && file.size <= 15 * 1024 * 1024) {
+  // Keep animated GIFs intact (capped at 8 MB on server)
+  if (file.type === 'image/gif' && file.size <= 8 * 1024 * 1024) {
     return file;
   }
 

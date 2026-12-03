@@ -120,12 +120,15 @@ export async function optimizeImageFileInPlace(fullPath: string): Promise<number
 
 class LocalStorageProvider implements StorageProvider {
   async saveFile(buffer: Buffer, _originalName: string, _mimeType: string): Promise<string> {
-    if (buffer.length > 20 * 1024 * 1024) {
-      throw new Error('Файл завеликий (максимум 20 МБ)');
+    if (buffer.length > 12 * 1024 * 1024) {
+      throw new Error('Файл завеликий (максимум 12 МБ)');
     }
     const rawExt = detectRealImageExt(buffer);
     if (!rawExt) {
       throw new Error('Підтримуються лише зображення JPG, PNG, WebP або GIF (HEIC iPhone конвертуйте або збережіть як JPG)');
+    }
+    if (rawExt === '.gif' && buffer.length > 8 * 1024 * 1024) {
+      throw new Error('GIF-анімація завелика (максимум 8 МБ)');
     }
     const { data, ext } = await compressImageBuffer(buffer, rawExt);
     const filename = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}${ext}`;
