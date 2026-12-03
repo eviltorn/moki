@@ -173,7 +173,7 @@ export function SettingsModal({
                 <div>
                   <div className="text-xs font-extrabold text-[#2B243A]">Біонічний текст</div>
                   <div className="text-[11px] text-[#6F6680]">
-                    Полегшує читання в чатах, анкетах і профілях
+                    Полегшує читання в чатах, анкетах і профілях для людей з РДУГ
                   </div>
                 </div>
               </div>
