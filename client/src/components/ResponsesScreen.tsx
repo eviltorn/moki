@@ -2,6 +2,7 @@
 import { BellOff, Briefcase, Check, ImagePlus, Lock, MessageCircle, Plus, Shield, Star, User as UserIcon, Users, X } from 'lucide-react';
 import { api } from '../api';
 import type { AppResponse, GroupChat } from '../types';
+import { BionicText } from './BionicText';
 
 interface Props {
   incoming: AppResponse[];
@@ -324,7 +325,7 @@ export function ResponsesScreen({
                           unread > 0 ? 'text-[#2B243A] font-extrabold' : 'text-[#5E5470] font-semibold'
                         }`}
                       >
-                        {resp.last_message}
+                        <BionicText text={resp.last_message} />
                       </p>
                     ) : (
                       <>
@@ -533,11 +534,11 @@ export function ResponsesScreen({
                           g.unread_count > 0 ? 'text-[#2B243A] font-extrabold' : 'text-[#5E5470] font-semibold'
                         }`}
                       >
-                        {g.last_message}
+                        <BionicText text={g.last_message} />
                       </p>
                     ) : (
                       g.description && (
-                        <p className="text-xs text-[#6F6680] truncate mt-0.5">{g.description}</p>
+                        <p className="text-xs text-[#6F6680] truncate mt-0.5"><BionicText text={g.description} /></p>
                       )
                     )}
                     <div className="text-[10px] font-bold text-[#8C829E] mt-1">
@@ -607,7 +608,7 @@ export function ResponsesScreen({
                     {resp.kind === 'like' ? (
                       <p className="text-xs font-bold text-[#E83A65] mt-1">❤️ Вподобав(-ла) вашу анкету</p>
                     ) : (
-                      <p className="text-xs text-[#4A415D] mt-1 leading-relaxed">{resp.message}</p>
+                      <p className="text-xs text-[#4A415D] mt-1 leading-relaxed"><BionicText text={resp.message} /></p>
                     )}
                   </div>
                 </div>

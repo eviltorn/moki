@@ -4,6 +4,7 @@ import { ArrowLeft, AtSign, Bell, BellOff, Check, CheckCheck, ImagePlus, LogOut,
 import { api } from '../api';
 import { haptic } from '../telegram';
 import type { GroupChat, GroupChatMember, GroupChatMessage } from '../types';
+import { BionicText } from './BionicText';
 import { ZoomableLightbox } from './ZoomableLightbox';
 
 const REACTION_EMOJIS = ['❤️', '👍', '🔥', '😂', '😢', '✨'];
@@ -769,7 +770,7 @@ export function GroupChatModal({
                       ))}
                     </div>
                   )}
-                  {m.text && <span>{m.text}</span>}
+                  {m.text && <span><BionicText text={m.text} /></span>}
                   {isSticker ? (
                     <div className="flex justify-end mt-0.5">
                       <div className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-[#2B243A]/65 text-white/90 text-[9px] font-bold">

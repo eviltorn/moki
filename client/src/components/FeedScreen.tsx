@@ -1,4 +1,5 @@
 ﻿import { useEffect, useState } from 'react';
+import { BionicText } from './BionicText';
 import {
   AnimatePresence,
   motion,
@@ -688,7 +689,9 @@ function SwipeableLeafCard({
           )}
         </div>
 
-        <p className="text-sm text-[#3B3250] font-semibold line-clamp-2 leading-snug">{application.title}</p>
+        <p className="text-sm text-[#3B3250] font-semibold line-clamp-2 leading-snug">
+          <BionicText text={application.title} />
+        </p>
 
         <div className="flex flex-wrap gap-1.5 pt-0.5">
           {application.tags.slice(0, 4).map((tag) => (

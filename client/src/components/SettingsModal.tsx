@@ -1,10 +1,11 @@
 ﻿import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Coffee, ExternalLink, ImagePlus, MessageSquareHeart, Moon, Share2, Snowflake, Sparkles, Sun, X } from 'lucide-react';
+import { BookOpen, Coffee, ExternalLink, ImagePlus, MessageSquareHeart, Moon, Share2, Snowflake, Sparkles, Sun, X } from 'lucide-react';
 import { api } from '../api';
 import { PATCH_NOTES, SUPPORT_JAR_URL } from '../constants';
-import { openExternalLink } from '../telegram';
+import { openExternalLink, openTelegramChat } from '../telegram';
 import type { User } from '../types';
+import { BionicText, setBionicReading, useBionicReading } from './BionicText';
 
 interface Props {
   user: User;
@@ -48,6 +49,7 @@ export function SettingsModal({
     user.group_notifications_enabled ?? true
   );
   const [showChangelog, setShowChangelog] = useState(false);
+  const bionicEnabled = useBionicReading();
 
   const handleUploadCover = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -154,6 +156,43 @@ export function SettingsModal({
                 className={`w-5 h-5 rounded-full bg-white shadow transition-transform ${
                   snowEnabled ? 'translate-x-5' : 'translate-x-0'
                 }`}
+              />
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setBionicReading(!bionicEnabled)}
+            className="mt-2.5 w-full p-3 rounded-2xl border border-[#E4DAD0] bg-white text-left space-y-2 cursor-pointer"
+          >
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-xl bg-[#EDE6F7] text-[#6C53A8] flex items-center justify-center shrink-0">
+                  <BookOpen className="w-4 h-4" />
+                </div>
+                <div>
+                  <div className="text-xs font-extrabold text-[#2B243A]">Біонічний текст</div>
+                  <div className="text-[11px] text-[#6F6680]">
+                    Полегшує читання в чатах, анкетах і профілях
+                  </div>
+                </div>
+              </div>
+              <div
+                className={`w-11 h-6 rounded-full p-0.5 transition-colors shrink-0 ${
+                  bionicEnabled ? 'bg-[#6C53A8]' : 'bg-[#D6CFC7]'
+                }`}
+              >
+                <div
+                  className={`w-5 h-5 rounded-full bg-white shadow transition-transform ${
+                    bionicEnabled ? 'translate-x-5' : 'translate-x-0'
+                  }`}
+                />
+              </div>
+            </div>
+            <div className="px-2.5 py-2 rounded-xl bg-[#FBF7F2] border border-[#EAE1D7] text-[11px] text-[#3B3250] leading-relaxed">
+              <BionicText
+                force
+                text="Початок кожного слова виділяється помітніше, щоб очам і мозку було легше читати тексти."
               />
             </div>
           </button>
@@ -322,22 +361,27 @@ export function SettingsModal({
           </button>
 
           {/* Other Projects: Artotron */}
-          <div className="p-3.5 rounded-2xl bg-white border border-[#E4DAD0] space-y-1.5">
+          <button
+            type="button"
+            onClick={() => openTelegramChat('artotron_bot')}
+            className="w-full p-3.5 rounded-2xl bg-white border border-[#E4DAD0] hover:border-[#6C53A8]/60 text-left space-y-1.5 transition cursor-pointer"
+          >
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <span className="w-6 h-6 rounded-lg bg-[#6C53A8] text-white text-xs font-black flex items-center justify-center shrink-0">
                   🎨
                 </span>
-                <span className="text-xs font-extrabold text-[#2B243A]">Артотрон (Artotron)</span>
+                <span className="text-xs font-extrabold text-[#2B243A]">Артотрон</span>
               </div>
-              <span className="px-2 py-0.5 rounded-full bg-[#EDE6F7] text-[#5B4196] text-[10px] font-extrabold">
-                Інший проєкт
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#EDE6F7] text-[#5B4196] text-[10px] font-extrabold">
+                @artotron_bot
+                <ExternalLink className="w-3 h-3" />
               </span>
             </div>
             <p className="text-xs text-[#6F6680] leading-snug">
-              Ще один творчий проєкт від автора MOKI для художників та ілюстраторів: челенджі, арт-інструменти та натхнення для щоденної практики.
+              Генератор ідей для художників - ще один творчий проєкт у Telegram.
             </p>
-          </div>
+          </button>
 
           {/* Support Project (Monobank Jar) */}
           <div className="p-3.5 rounded-2xl bg-white border border-[#E4DAD0] space-y-2.5">

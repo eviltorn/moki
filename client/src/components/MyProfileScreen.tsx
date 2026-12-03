@@ -4,6 +4,7 @@ import { api } from '../api';
 import { CATEGORY_META, EXPERIENCE_LEVELS, GENDER_OPTIONS } from '../constants';
 import type { Application, ContactItem, GenderOption, MePayload, User } from '../types';
 import { AchievementsModal } from './AchievementsModal';
+import { BionicText } from './BionicText';
 import { getActiveProfileSkin } from '../utils/profileSkins';
 import { TagSelector } from './TagSelector';
 
@@ -383,7 +384,7 @@ export function MyProfileScreen({
                   />
                   <div className="flex-1 min-w-0">
                     <h3 className="font-extrabold text-sm text-[#2B243A] truncate">{app.title}</h3>
-                    <p className="text-[11px] text-[#6F6680] line-clamp-1 mt-0.5">{app.description}</p>
+                    <p className="text-[11px] text-[#6F6680] line-clamp-1 mt-0.5"><BionicText text={app.description} /></p>
                     <div className="flex flex-wrap gap-1 mt-1">
                       <span className="px-2 py-0.5 rounded-full bg-[#EDE6F7] text-[#5B4196] text-[10px] font-bold">
                         {CATEGORY_META[app.category]?.short}
@@ -591,7 +592,9 @@ export function MyProfileScreen({
             <div className="bg-white rounded-2xl p-4 border border-[#EAE1D7] space-y-2.5 text-sm">
               <div>
                 <span className="text-xs font-extrabold text-[#8C829E] uppercase">Біо</span>
-                <p className="text-[#3B3250] mt-0.5">{me.user.bio || 'Поки що не заповнено'}</p>
+                <p className="text-[#3B3250] mt-0.5">
+                  {me.user.bio ? <BionicText text={me.user.bio} /> : 'Поки що не заповнено'}
+                </p>
               </div>
               <div className="flex justify-between pt-1 border-t border-[#F3ECE3]">
                 <span className="text-[#6F6680] font-semibold">Стать / займенники</span>

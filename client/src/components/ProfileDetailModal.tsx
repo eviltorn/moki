@@ -4,6 +4,7 @@ import { AlertTriangle, ArrowLeft, Bot, Clock, Eye, Flag, Laptop, ShieldAlert, S
 import { api } from '../api';
 import { AVAILABILITY_META, CATEGORY_META, GENDER_OPTIONS } from '../constants';
 import type { AchievementItem, Application } from '../types';
+import { BionicText } from './BionicText';
 import { ZoomableLightbox } from './ZoomableLightbox';
 import { getActiveProfileSkin } from '../utils/profileSkins';
 
@@ -589,9 +590,9 @@ export function ProfileDetailModal({
 
         {/* Application Title & Description */}
         <div className="relative bg-white rounded-2xl p-3.5 border border-[#EAE1D7]">
-          <h3 className="font-extrabold text-[#2B243A] text-base pr-8">{appState.title}</h3>
+          <h3 className="font-extrabold text-[#2B243A] text-base pr-8"><BionicText text={appState.title} /></h3>
           <p className="text-sm text-[#4A415D] mt-1.5 leading-relaxed whitespace-pre-line">
-            {appState.description}
+            <BionicText text={appState.description} />
           </p>
           {canModerate && appState.id > 0 && (
             <button
@@ -609,7 +610,7 @@ export function ProfileDetailModal({
         {author?.bio && appState.category !== 'resume' && (
           <div>
             <div className="text-xs font-extrabold text-[#6F6680] uppercase tracking-wider mb-1">Про себе</div>
-            <p className="text-sm text-[#4A415D] leading-relaxed">{author.bio}</p>
+            <p className="text-sm text-[#4A415D] leading-relaxed"><BionicText text={author.bio} /></p>
           </div>
         )}
 

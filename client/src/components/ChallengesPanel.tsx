@@ -13,6 +13,7 @@ import {
 import { api } from '../api';
 import { haptic, hapticSuccess } from '../telegram';
 import type { ArtChallenge, ChallengeEntry, User } from '../types';
+import { BionicText } from './BionicText';
 import { ZoomableLightbox } from './ZoomableLightbox';
 
 interface Props {
@@ -279,7 +280,7 @@ export function ChallengesPanel({ user, onOpenUserProfile }: Props) {
                     </span>
                   )}
                   {ch.description && (
-                    <p className="text-xs text-[#4A415D] leading-relaxed whitespace-pre-line">{ch.description}</p>
+                    <p className="text-xs text-[#4A415D] leading-relaxed whitespace-pre-line"><BionicText text={ch.description} /></p>
                   )}
 
                   {ch.status === 'active' && (
@@ -430,7 +431,7 @@ export function ChallengesPanel({ user, onOpenUserProfile }: Props) {
                               </span>
                             </button>
                             {entry.caption && (
-                              <p className="text-[11px] text-[#5E5470] line-clamp-2 mt-1">{entry.caption}</p>
+                              <p className="text-[11px] text-[#5E5470] line-clamp-2 mt-1"><BionicText text={entry.caption} /></p>
                             )}
                           </div>
 
@@ -527,7 +528,7 @@ export function ChallengesPanel({ user, onOpenUserProfile }: Props) {
 
                 <h3 className="text-sm font-extrabold text-[#2B243A]">{ch.title}</h3>
                 {ch.description && (
-                  <p className="text-xs text-[#5E5470] line-clamp-2">{ch.description}</p>
+                  <p className="text-xs text-[#5E5470] line-clamp-2"><BionicText text={ch.description} /></p>
                 )}
 
                 <div className="flex items-center justify-between pt-1 text-[11px] font-bold text-[#6C53A8]">

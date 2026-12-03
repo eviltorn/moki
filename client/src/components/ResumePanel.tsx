@@ -3,6 +3,7 @@ import { Briefcase, Clock, Laptop, MessageCircle, Plus, Search } from 'lucide-re
 import { api } from '../api';
 import { AVAILABILITY_META } from '../constants';
 import type { Application } from '../types';
+import { BionicText } from './BionicText';
 
 // In-memory cache so switching tabs to Resume is instant (0ms) without lag or flash
 let cachedResumes: Application[] | null = null;
@@ -238,7 +239,7 @@ export function ResumePanel({ currentUserId, onOpenResume, onOpenWorkChat, onCre
                 <div className="p-3.5 space-y-2.5">
                   <div>
                     <h3 className="text-sm font-extrabold text-[#2B243A] leading-snug">{app.title}</h3>
-                    <p className="text-xs text-[#6F6680] line-clamp-2 mt-0.5">{app.description}</p>
+                    <p className="text-xs text-[#6F6680] line-clamp-2 mt-0.5"><BionicText text={app.description} /></p>
                   </div>
 
                   {/* Grades preview */}

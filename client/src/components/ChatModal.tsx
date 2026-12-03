@@ -4,6 +4,7 @@ import { ArrowLeft, Check, CheckCheck, ExternalLink, ImagePlus, Lock, Pencil, Re
 import { api } from '../api';
 import { haptic, hapticSuccess, openTelegramChat } from '../telegram';
 import type { AppResponse, ChatMessage, User } from '../types';
+import { BionicText } from './BionicText';
 import { ZoomableLightbox } from './ZoomableLightbox';
 
 interface Props {
@@ -669,7 +670,7 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
                       )}
                       {m.text && (
                         <div className={`whitespace-pre-wrap ${imgs.length > 0 ? 'px-2 pt-1.5 pb-0.5' : ''}`}>
-                          {m.text}
+                          <BionicText text={m.text} />
                         </div>
                       )}
                       <div
