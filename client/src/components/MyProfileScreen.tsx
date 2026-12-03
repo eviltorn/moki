@@ -98,7 +98,7 @@ export function MyProfileScreen({
     }
   };
 
-  const activeSkin = getActiveProfileSkin(me.user.display_badges);
+  const activeSkin = getActiveProfileSkin(me.user.display_badges, me.user.astroart_tier ?? 0);
   const [virusIntroAnim, setVirusIntroAnim] = useState(false);
 
   useEffect(() => {

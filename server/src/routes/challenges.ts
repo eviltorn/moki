@@ -375,7 +375,7 @@ export function registerChallengeRoutes(api: ApiRouter): void {
   });
 
   // --- Secret Arcade Minigame: Astroart ---
-  const buildAstroartLeaderboard = (meId: number, meName: string, meUnlocked: boolean) => {
+  const buildAstroartLeaderboard = (meId: number, meName: string, meTier: number) => {
     const topRows = db
       .prepare(
         `SELECT s.user_id, s.best_score, u.display_name
@@ -417,14 +417,15 @@ export function registerChallengeRoutes(api: ApiRouter): void {
         rank: myScore > 0 ? higherCount + 1 : null,
         display_name: meName,
         score: myScore,
-        achievement_unlocked: meUnlocked,
+        achievement_unlocked: meTier >= 1,
+        reward_tier: meTier,
       },
     };
   };
 
   api.get('/astroart/leaderboard', (c) => {
     const me = c.get('user');
-    return c.json(buildAstroartLeaderboard(me.id, me.display_name, Boolean(me.ach_astroart)));
+    return c.json(buildAstroartLeaderboard(me.id, me.display_name, me.astroart_tier ?? 0));
   });
 
   api.post('/astroart/score', async (c) => {
@@ -432,11 +433,11 @@ export function registerChallengeRoutes(api: ApiRouter): void {
     const body = await c.req.json();
     const rawScore = Math.floor(Number(body.score ?? 0));
     const durationSec = Math.max(1, Math.min(3600, Number(body.duration_sec ?? 1) || 1));
+    const claimedTier = Math.max(0, Math.min(3, Math.floor(Number(body.claimed_tier ?? 0) || 0)));
     if (!Number.isFinite(rawScore) || rawScore < 0 || rawScore > 250000) {
       return c.json({ error: 'Некоректний рахунок' }, 400);
     }
-    // Basic anti-cheat sanity cap
-    const maxPlausible = Math.max(250, Math.ceil(durationSec * 160));
+    const maxPlausible = Math.max(250, Math.ceil(durationSec * 140));
     const score = Math.min(rawScore, maxPlausible);
 
     const prev = db
@@ -456,20 +457,34 @@ export function registerChallengeRoutes(api: ApiRouter): void {
       ).run(me.id, score);
     }
 
-    let unlockedNow = false;
-    let unlocked = Boolean(me.ach_astroart);
-    if (score >= 500 && !unlocked) {
-      db.prepare('UPDATE users SET ach_astroart = 1 WHERE id = ?').run(me.id);
-      unlocked = true;
-      unlockedNow = true;
+    // 3-tier crate progression: Tier 1 @ 500 (achievement), Tier 2 @ 1000 (badge), Tier 3 @ 3000 (skin)
+    let curTier = me.astroart_tier ?? 0;
+    let newlyUnlockedTier = 0;
+    const thresholds = [0, 500, 1000, 3000];
+    if (claimedTier === curTier + 1 && score >= thresholds[claimedTier]) {
+      curTier = claimedTier;
+      newlyUnlockedTier = claimedTier;
+      db.prepare('UPDATE users SET ach_astroart = ? WHERE id = ?').run(curTier, me.id);
+
+      // If Tier 3 (skin) is unlocked and user ALREADY has astroart badge pinned, auto-replace any other skin badge
+      if (curTier >= 3) {
+        const currentPinned = me.pinned_badges ?? [];
+        if (currentPinned.includes('astroart')) {
+          const otherSkins = new Set(['virus', 'matrix', 'super_match']);
+          const cleaned = currentPinned.filter((id) => !otherSkins.has(id));
+          db.prepare('UPDATE users SET pinned_badges = ? WHERE id = ?').run(JSON.stringify(cleaned), me.id);
+        }
+      }
     }
 
-    const board = buildAstroartLeaderboard(me.id, me.display_name, unlocked);
+    const board = buildAstroartLeaderboard(me.id, me.display_name, curTier);
     return c.json({
       best_score: nextBest,
       is_new_record: isNewRecord,
-      achievement_unlocked: unlocked,
-      achievement_unlocked_now: unlockedNow,
+      reward_tier: curTier,
+      newly_unlocked_tier: newlyUnlockedTier,
+      achievement_unlocked: curTier >= 1,
+      achievement_unlocked_now: newlyUnlockedTier > 0,
       ...board,
     });
   });

@@ -55,9 +55,11 @@ export function AchievementsModal({ onClose }: Props) {
     if (item.pinned) {
       nextPinned = currentPinned.filter((id) => id !== item.id);
     } else {
-      // Only one profile skin badge can be active at a time: pinning a new skin replaces any previous skin badge
-      const base =
-        item.id in PROFILE_SKINS ? currentPinned.filter((id) => !(id in PROFILE_SKINS)) : currentPinned;
+      // Only one active profile skin badge at a time: pinning a new skin replaces any previous skin badge
+      const activatesSkin = item.id in PROFILE_SKINS && (item.id !== 'astroart' || item.current >= 3);
+      const base = activatesSkin
+        ? currentPinned.filter((id) => !(id in PROFILE_SKINS))
+        : currentPinned;
       nextPinned = base.length >= 5 ? [...base.slice(1), item.id] : [...base, item.id];
     }
 

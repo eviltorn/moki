@@ -29,14 +29,23 @@ export const PROFILE_SKINS: Record<string, ProfileSkin> = {
     badgeId: 'matrix',
     coverClassName: 'matrix-cover-glitch',
   },
+  astroart: {
+    badgeId: 'astroart',
+    avatarFrame: '/skins/avatar_astroart.svg?v=1',
+    avatarLayer: 'under',
+    coverLeft: '/skins/cover_left_astroart.svg?v=1',
+    coverRight: '/skins/cover_right_astroart.svg?v=1',
+    shadow: 'drop-shadow(0 4px 10px rgba(0, 0, 0, 0.42))',
+  },
 };
 
-export function getActiveProfileSkin(badges?: { id: string }[] | string[]): ProfileSkin | null {
+export function getActiveProfileSkin(badges?: { id: string }[] | string[], astroartTier = 3): ProfileSkin | null {
   if (!badges || badges.length === 0) return null;
   // Pick the last pinned badge that has a matching profile skin (each skin badge replaces any previous one)
   for (let i = badges.length - 1; i >= 0; i -= 1) {
     const item = badges[i];
     const id = typeof item === 'string' ? item : item.id;
+    if (id === 'astroart' && astroartTier < 3) continue;
     if (PROFILE_SKINS[id]) {
       return PROFILE_SKINS[id];
     }

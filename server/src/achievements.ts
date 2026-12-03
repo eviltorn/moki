@@ -482,12 +482,13 @@ export function computeUserAchievements(user: User): AchievementItem[] {
     {
       id: 'astroart',
       title: 'Астроарт',
-      description: 'Набери 500 очок у секретній грі Астроарт',
+      description: 'Шукай шлях до зірок.',
       category: 'special',
-      icon: '/astroart/astroart_logo.svg',
-      badge_icon: '/badges/rocket.png',
-      current: user.ach_astroart ? 1 : 0,
+      icon: '/achieves/astroart.svg',
+      badge_icon: '/badges/badge_astroart.svg',
+      current: Math.min(3, user.astroart_tier ?? (user.ach_astroart ? 1 : 0)),
       target: 1,
+      pinnable: (user.astroart_tier ?? 0) >= 2,
       secret: true,
     },
 

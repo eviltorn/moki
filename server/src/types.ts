@@ -70,6 +70,7 @@ export interface User {
   ach_virus?: boolean;
   ach_super_match?: boolean;
   ach_astroart?: boolean;
+  astroart_tier?: number;
   badge_changes_count?: number;
   created_at: string;
 }

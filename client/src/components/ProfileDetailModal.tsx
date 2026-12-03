@@ -153,7 +153,10 @@ export function ProfileDetailModal({
   const author = appState.author;
   const genderShort = GENDER_OPTIONS.find((g) => g.value === author?.gender)?.short ?? '';
   const isBlurred = appState.age_rating === '18+' && !revealedNsfw;
-  const activeSkin = getActiveProfileSkin(authorBadges.length > 0 ? authorBadges : author?.display_badges);
+  const activeSkin = getActiveProfileSkin(
+    authorBadges.length > 0 ? authorBadges : author?.display_badges,
+    author?.astroart_tier ?? 0
+  );
 
   return (
     <motion.div

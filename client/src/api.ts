@@ -468,19 +468,21 @@ export const api = {
   getAstroartLeaderboard: () =>
     request<{
       leaders: { rank: number; user_id: number; display_name: string; score: number }[];
-      me: { rank: number | null; display_name: string; score: number; achievement_unlocked: boolean };
+      me: { rank: number | null; display_name: string; score: number; achievement_unlocked: boolean; reward_tier: number };
     }>('/astroart/leaderboard'),
-  submitAstroartScore: (score: number, duration_sec: number) =>
+  submitAstroartScore: (score: number, duration_sec: number, claimed_tier = 0) =>
     request<{
       best_score: number;
       is_new_record: boolean;
+      reward_tier: number;
+      newly_unlocked_tier: number;
       achievement_unlocked: boolean;
       achievement_unlocked_now: boolean;
       leaders: { rank: number; user_id: number; display_name: string; score: number }[];
-      me: { rank: number | null; display_name: string; score: number; achievement_unlocked: boolean };
+      me: { rank: number | null; display_name: string; score: number; achievement_unlocked: boolean; reward_tier: number };
     }>('/astroart/score', {
       method: 'POST',
-      body: JSON.stringify({ score, duration_sec }),
+      body: JSON.stringify({ score, duration_sec, claimed_tier }),
     }),
   getBirthdaysToday: () =>
     request<{ birthdays: import('./types').BirthdayPerson[]; today: string }>('/birthdays/today'),

@@ -421,7 +421,8 @@ export function mapUser(row: Record<string, unknown>): User {
     matrix_glitches: Number(row.ach_matrix ?? 0),
     ach_virus: Boolean(row.ach_virus),
     ach_super_match: Boolean(row.ach_super_match),
-    ach_astroart: Boolean(row.ach_astroart),
+    ach_astroart: Number(row.ach_astroart ?? 0) >= 1,
+    astroart_tier: Number(row.ach_astroart ?? 0),
     badge_changes_count: Number(row.badge_changes_count ?? 0),
     created_at: String(row.created_at ?? ''),
   };
