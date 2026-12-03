@@ -458,13 +458,28 @@ export function createApiRoutes(): Hono<Env> {
     const experience = typeof body.experience === 'string' ? body.experience : user.experience;
     const timezone = typeof body.timezone === 'string' ? body.timezone : user.timezone;
     const portfolioUrl = typeof body.portfolio_url === 'string' ? body.portfolio_url.trim().slice(0, 200) : user.portfolio_url;
+    let profileLink = user.profile_link ?? '';
+    if (typeof body.profile_link === 'string' && user.is_verified) {
+      const rawLink = body.profile_link.trim().slice(0, 200);
+      if (!rawLink) {
+        profileLink = '';
+      } else if (rawLink.startsWith('@')) {
+        profileLink = `https://t.me/${rawLink.slice(1).trim()}`;
+      } else if (/^https?:\/\//i.test(rawLink)) {
+        profileLink = rawLink;
+      } else if (/^[a-z0-9.-]+\.[a-z]{2,}(\/.*)?$/i.test(rawLink)) {
+        profileLink = `https://${rawLink}`;
+      } else {
+        return c.json({ error: 'Вкажіть коректне посилання (наприклад https://... або @username)' }, 400);
+      }
+    }
     const avatarUrl = typeof body.avatar_url === 'string' && body.avatar_url ? body.avatar_url : user.avatar_url;
     const coverUrl = typeof body.cover_url === 'string' && body.cover_url ? body.cover_url : user.cover_url;
     const isOnline = typeof body.is_online === 'boolean' ? (body.is_online ? 1 : 0) : user.is_online ? 1 : 0;
 
     db.prepare(
       `UPDATE users
-       SET display_name = ?, username = ?, age = ?, initial_age = ?, gender = ?, show_nsfw = ?, notifications_enabled = ?, group_notifications_enabled = ?, bio = ?, tags = ?, experience = ?, timezone = ?, portfolio_url = ?, avatar_url = ?, cover_url = ?, is_online = ?
+       SET display_name = ?, username = ?, age = ?, initial_age = ?, gender = ?, show_nsfw = ?, notifications_enabled = ?, group_notifications_enabled = ?, bio = ?, tags = ?, experience = ?, timezone = ?, portfolio_url = ?, profile_link = ?, avatar_url = ?, cover_url = ?, is_online = ?
        WHERE id = ?`
     ).run(
       displayName || user.display_name,
@@ -480,6 +495,7 @@ export function createApiRoutes(): Hono<Env> {
       experience,
       timezone,
       portfolioUrl,
+      profileLink,
       avatarUrl,
       coverUrl,
       isOnline,
@@ -3281,6 +3297,7 @@ export function createApiRoutes(): Hono<Env> {
       patron: { col: 'is_patron', label: 'Меценат' },
       bug_hunter: { col: 'is_bug_hunter', label: 'Багхантер' },
       idea_maker: { col: 'is_idea_maker', label: 'Ідейник' },
+      verified: { col: 'is_verified', label: 'Перевірений профіль' },
     };
     const meta = map[award];
     if (!meta) return c.json({ error: 'Невідома нагорода' }, 400);
@@ -3294,15 +3311,15 @@ export function createApiRoutes(): Hono<Env> {
     addModerationLog(
       admin.id,
       admin.display_name,
-      nextVal ? `Видано ачівку ${meta.label}` : `Знято ачівку ${meta.label}`,
+      nextVal ? `Видано статус: ${meta.label}` : `Знято статус: ${meta.label}`,
       target.display_name
     );
     if (nextVal === 1 && target.notifications_enabled) {
-      await notifyUser(
-        target.telegram_id,
-        `🏅 <b>Вітаємо! Ви отримали особливу ачівку "${meta.label}" у MOKI!</b>\nЇї вже можна переглянути в розділі Ачівки та закріпити бейджем у профілі.`,
-        process.env.WEBAPP_URL
-      );
+      const msg =
+        award === 'verified'
+          ? `☑️ <b>Вітаємо! Ваш профіль у MOKI отримав статус Перевіреного!</b>\nТепер у редагуванні профілю відкрито слот для вашого посилання - його бачитимуть інші користувачі у ваших анкетах.`
+          : `🏅 <b>Вітаємо! Ви отримали особливу ачівку "${meta.label}" у MOKI!</b>\nЇї вже можна переглянути в розділі Ачівки та закріпити бейджем у профілі.`;
+      await notifyUser(target.telegram_id, msg, process.env.WEBAPP_URL);
     }
     return c.json({ awarded: Boolean(nextVal) });
   });

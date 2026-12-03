@@ -364,27 +364,31 @@ export function SettingsModal({
           <button
             type="button"
             onClick={() => openTelegramChat('artotron_bot')}
-            className="w-full p-3.5 rounded-2xl bg-white border border-[#E4DAD0] hover:border-[#6C53A8]/60 text-left space-y-1.5 transition cursor-pointer"
+            className="artotron-card w-full p-3.5 rounded-2xl border hover:brightness-[0.98] text-left space-y-1.5 transition cursor-pointer shadow-xs"
           >
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <span className="w-6 h-6 rounded-lg bg-[#6C53A8] text-white text-xs font-black flex items-center justify-center shrink-0">
+                <span className="w-6 h-6 rounded-lg bg-[#2589F5] text-white text-xs font-black flex items-center justify-center shrink-0 shadow-xs">
                   🎨
                 </span>
                 <span className="text-xs font-extrabold text-[#2B243A]">Артотрон</span>
               </div>
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#EDE6F7] text-[#5B4196] text-[10px] font-extrabold">
+              <span className="artotron-badge inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#2589F5]/15 text-[#1B6EC2] text-[10px] font-extrabold">
                 @artotron_bot
                 <ExternalLink className="w-3 h-3" />
               </span>
             </div>
-            <p className="text-xs text-[#6F6680] leading-snug">
+            <p className="artotron-desc text-xs text-[#4A5568] leading-snug">
               Генератор ідей для художників - ще один творчий проєкт у Telegram.
             </p>
           </button>
 
           {/* Support Project (Monobank Jar) */}
-          <div className="p-3.5 rounded-2xl bg-white border border-[#E4DAD0] space-y-2.5">
+          <button
+            type="button"
+            onClick={() => openExternalLink(SUPPORT_JAR_URL)}
+            className="w-full p-3.5 rounded-2xl bg-white border border-[#E4DAD0] hover:border-[#6C53A8]/60 text-left space-y-2.5 transition cursor-pointer"
+          >
             <div className="flex items-start gap-2.5">
               <Coffee className="w-4 h-4 text-[#FF5468] shrink-0 mt-0.5" />
               <div className="text-xs">
@@ -394,14 +398,11 @@ export function SettingsModal({
                 </p>
               </div>
             </div>
-            <button
-              onClick={() => openExternalLink(SUPPORT_JAR_URL)}
-              className="w-full py-2.5 rounded-xl bg-[#2B243A] hover:bg-[#3B3250] text-white font-extrabold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer"
-            >
+            <div className="w-full py-2.5 rounded-xl bg-[#2B243A] text-white font-extrabold text-xs flex items-center justify-center gap-1.5">
               <span>Підтримати на Monobank</span>
               <ExternalLink className="w-3.5 h-3.5 text-[#F3B76B]" />
-            </button>
-          </div>
+            </div>
+          </button>
         </div>
       </div>
 

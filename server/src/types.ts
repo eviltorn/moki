@@ -46,6 +46,8 @@ export interface User {
   is_patron?: boolean;
   is_bug_hunter?: boolean;
   is_idea_maker?: boolean;
+  is_verified?: boolean;
+  profile_link?: string;
   was_reincarnated?: boolean;
   read_news?: boolean;
   read_rules?: boolean;

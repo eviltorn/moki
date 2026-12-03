@@ -1,7 +1,8 @@
 ﻿import { useEffect, useState } from 'react';
-import { Ban, BookOpen, MessageSquarePlus, Pencil, Settings, Shield, Star, Trash2, Trophy, X } from 'lucide-react';
+import { BadgeCheck, Ban, BookOpen, ExternalLink, Link2, Lock, MessageSquarePlus, Pencil, Settings, Shield, Star, Trash2, Trophy, X } from 'lucide-react';
 import { api } from '../api';
 import { CATEGORY_META, EXPERIENCE_LEVELS, GENDER_OPTIONS } from '../constants';
+import { openExternalLink, openTelegramChat } from '../telegram';
 import type { Application, ContactItem, GenderOption, MePayload, User } from '../types';
 import { AchievementsModal } from './AchievementsModal';
 import { BionicText } from './BionicText';
@@ -52,6 +53,7 @@ export function MyProfileScreen({
   const [gender, setGender] = useState<GenderOption>(me.user.gender || 'unspecified');
   const [showNsfw, setShowNsfw] = useState(me.user.show_nsfw);
   const [bio, setBio] = useState(me.user.bio);
+  const [profileLink, setProfileLink] = useState(me.user.profile_link ?? '');
   const [experience, setExperience] = useState(me.user.experience);
   const [tags, setTags] = useState<string[]>(me.user.tags);
   const [saving, setSaving] = useState(false);
@@ -77,6 +79,7 @@ export function MyProfileScreen({
         gender,
         show_nsfw: age && Number(age) < 16 ? false : showNsfw,
         bio,
+        ...(me.user.is_verified ? { profile_link: profileLink } : {}),
         experience,
         tags,
       });
@@ -262,6 +265,15 @@ export function MyProfileScreen({
               <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-rose-500/12 text-[#E45D78] text-[10px] font-extrabold">
                 ❤️ {me.user.likes_received ?? 0}
               </span>
+              {me.user.is_verified && (
+                <span
+                  title="Перевірений профіль"
+                  className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-[#38BDF8]/15 border border-[#38BDF8]/35 text-[#0EA5E9] dark:text-[#38BDF8] text-[10px] font-extrabold"
+                >
+                  <BadgeCheck className="w-3.5 h-3.5" />
+                  Перевірений
+                </span>
+              )}
             </div>
             {me.user.display_badges && me.user.display_badges.length > 0 && (
               <div className="relative mt-1.5">
@@ -596,6 +608,25 @@ export function MyProfileScreen({
                   {me.user.bio ? <BionicText text={me.user.bio} /> : 'Поки що не заповнено'}
                 </p>
               </div>
+              {me.user.is_verified && me.user.profile_link && (
+                <div className="pt-1 border-t border-[#F3ECE3]">
+                  <span className="text-xs font-extrabold text-[#8C829E] uppercase block mb-1">Посилання</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const url = me.user.profile_link!;
+                      const tgMatch = url.match(/^https?:\/\/t\.me\/([a-zA-Z0-9_]+)/i);
+                      if (tgMatch) openTelegramChat(tgMatch[1]);
+                      else openExternalLink(url);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#38BDF8]/12 border border-[#38BDF8]/30 text-[#0284C7] dark:text-[#7DD3FC] text-xs font-extrabold hover:brightness-95 transition cursor-pointer max-w-full"
+                  >
+                    <Link2 className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">{me.user.profile_link.replace(/^https?:\/\//i, '')}</span>
+                    <ExternalLink className="w-3 h-3 shrink-0 opacity-75" />
+                  </button>
+                </div>
+              )}
               <div className="flex justify-between pt-1 border-t border-[#F3ECE3]">
                 <span className="text-[#6F6680] font-semibold">Стать / займенники</span>
                 <span className="font-extrabold text-[#2B243A]">{genderLabel}</span>
@@ -700,6 +731,31 @@ export function MyProfileScreen({
                 className="w-full mt-1 px-3.5 py-2.5 rounded-xl bg-white border border-[#E4DAD0] text-sm"
               />
             </div>
+
+            {me.user.is_verified ? (
+              <div>
+                <label className="text-xs font-extrabold text-[#0284C7] dark:text-[#38BDF8] flex items-center gap-1">
+                  <BadgeCheck className="w-3.5 h-3.5" />
+                  Посилання в профілі (видно у всіх ваших анкетах)
+                </label>
+                <input
+                  value={profileLink}
+                  onChange={(e) => setProfileLink(e.target.value)}
+                  placeholder="https://instagram.com/... або @channel"
+                  className="w-full mt-1 px-3.5 py-2.5 rounded-xl bg-white border border-[#38BDF8]/50 text-sm font-semibold"
+                />
+              </div>
+            ) : (
+              <div className="p-3 rounded-xl bg-[#F3ECE3]/70 border border-[#E4DAD0] flex items-start gap-2 text-xs text-[#6F6680]">
+                <Lock className="w-4 h-4 shrink-0 mt-0.5 text-[#8C829E]" />
+                <div>
+                  <div className="font-extrabold text-[#3B3250]">Посилання в профілі</div>
+                  <div className="text-[11px] leading-snug mt-0.5">
+                    Слот для власного посилання у профілі та анкетах відкривається для перевірених акаунтів.
+                  </div>
+                </div>
+              </div>
+            )}
 
             {(!age || Number(age) >= 16) && (
               <label className="flex items-center justify-between p-3 rounded-xl bg-white border border-[#E4DAD0] cursor-pointer">

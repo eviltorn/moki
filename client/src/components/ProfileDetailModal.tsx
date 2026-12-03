@@ -1,8 +1,9 @@
 ﻿import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { AlertTriangle, ArrowLeft, Bot, Clock, Eye, Flag, Laptop, ShieldAlert, Star, Trash2 } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, BadgeCheck, Bot, Clock, ExternalLink, Eye, Flag, Laptop, Link2, ShieldAlert, Star, Trash2 } from 'lucide-react';
 import { api } from '../api';
 import { AVAILABILITY_META, CATEGORY_META, GENDER_OPTIONS } from '../constants';
+import { openExternalLink, openTelegramChat } from '../telegram';
 import type { AchievementItem, Application } from '../types';
 import { BionicText } from './BionicText';
 import { ZoomableLightbox } from './ZoomableLightbox';
@@ -273,6 +274,15 @@ export function ProfileDetailModal({
                 <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-rose-500/12 text-[#E45D78] text-[10px] font-extrabold">
                   ❤️ {author?.likes_received ?? 0}
                 </span>
+                {author?.is_verified && (
+                  <span
+                    title="Перевірений профіль"
+                    className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-[#38BDF8]/15 border border-[#38BDF8]/35 text-[#0EA5E9] dark:text-[#38BDF8] text-[10px] font-extrabold"
+                  >
+                    <BadgeCheck className="w-3.5 h-3.5" />
+                    Перевірений
+                  </span>
+                )}
               </div>
               {authorBadges.length > 0 && (
                 <div className="relative mt-1.5">
@@ -611,6 +621,32 @@ export function ProfileDetailModal({
           <div>
             <div className="text-xs font-extrabold text-[#6F6680] uppercase tracking-wider mb-1">Про себе</div>
             <p className="text-sm text-[#4A415D] leading-relaxed"><BionicText text={author.bio} /></p>
+          </div>
+        )}
+
+        {/* Verified Account Profile Link */}
+        {author?.is_verified && author?.profile_link && (
+          <div>
+            <div className="text-xs font-extrabold text-[#0284C7] dark:text-[#38BDF8] uppercase tracking-wider mb-1.5 flex items-center gap-1">
+              <BadgeCheck className="w-3.5 h-3.5" />
+              Посилання автора
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                const url = author.profile_link!;
+                const tgMatch = url.match(/^https?:\/\/t\.me\/([a-zA-Z0-9_]+)/i);
+                if (tgMatch) openTelegramChat(tgMatch[1]);
+                else openExternalLink(url);
+              }}
+              className="w-full px-3.5 py-2.5 rounded-2xl bg-[#38BDF8]/12 border border-[#38BDF8]/35 hover:bg-[#38BDF8]/18 text-[#0284C7] dark:text-[#7DD3FC] text-xs font-extrabold flex items-center justify-between gap-2 transition cursor-pointer"
+            >
+              <span className="flex items-center gap-2 min-w-0">
+                <Link2 className="w-4 h-4 shrink-0" />
+                <span className="truncate">{author.profile_link.replace(/^https?:\/\//i, '')}</span>
+              </span>
+              <ExternalLink className="w-3.5 h-3.5 shrink-0 opacity-80" />
+            </button>
           </div>
         )}
 

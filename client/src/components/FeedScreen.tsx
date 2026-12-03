@@ -8,6 +8,7 @@ import {
   type PanInfo,
 } from 'framer-motion';
 import {
+  BadgeCheck,
   BarChart3,
   Bookmark,
   Bot,
@@ -617,9 +618,14 @@ function SwipeableLeafCard({
         <div className="flex items-start justify-between gap-2">
           <div>
             <div className="flex items-center gap-1.5 flex-wrap">
-              <h2 className="text-xl font-extrabold text-[#2B243A] leading-tight">
-                {application.author?.display_name ?? 'Митець'}
-                {application.author?.age ? `, ${application.author.age}` : ''}
+              <h2 className="text-xl font-extrabold text-[#2B243A] leading-tight inline-flex items-center gap-1">
+                <span>
+                  {application.author?.display_name ?? 'Митець'}
+                  {application.author?.age ? `, ${application.author.age}` : ''}
+                </span>
+                {application.author?.is_verified && (
+                  <BadgeCheck className="w-4.5 h-4.5 text-[#38BDF8] shrink-0" aria-label="Перевірений профіль" />
+                )}
               </h2>
               {application.author?.display_badges && application.author.display_badges.length > 0 && (
                 <div className="inline-flex items-center gap-1 shrink-0">

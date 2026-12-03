@@ -96,6 +96,22 @@ html, body, #root {
   color: #F6F1EB !important;
 }
 
+/* Artotron project card (sky-blue tint in both light & dark themes) */
+.artotron-card {
+  background: linear-gradient(135deg, #EBF6FF 0%, #DFEEFF 100%);
+  border-color: #B9DCFF;
+}
+.theme-dark .artotron-card {
+  background: linear-gradient(135deg, #213047 0%, #242947 100%);
+  border-color: #36527A;
+}
+.theme-dark .artotron-card .artotron-badge {
+  color: #7CC4FF;
+}
+.theme-dark .artotron-card .artotron-desc {
+  color: #C8D8EE;
+}
+
 /* Bionic Reading typography: crisp Inter 300/600 + opacity contrast (no heavy blobbing) */
 .bionic-text {
   font-family: 'Inter', system-ui, -apple-system, sans-serif;

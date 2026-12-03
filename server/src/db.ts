@@ -256,6 +256,8 @@ ensureColumn('users', 'ach_matrix', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('users', 'ach_virus', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('users', 'badge_changes_count', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('users', 'initial_age', 'INTEGER DEFAULT NULL');
+ensureColumn('users', 'is_verified', 'INTEGER NOT NULL DEFAULT 0');
+ensureColumn('users', 'profile_link', "TEXT NOT NULL DEFAULT ''");
 ensureColumn('applications', 'is_ai', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('applications', 'ai_detected_reason', "TEXT NOT NULL DEFAULT ''");
 ensureColumn('applications', 'age_rating', "TEXT NOT NULL DEFAULT 'all'");
@@ -295,6 +297,8 @@ ensureColumn('group_chat_messages', 'reply_to_id', 'INTEGER DEFAULT NULL');
 db.exec("UPDATE users SET role = 'owner' WHERE is_admin = 1 AND role = 'user'");
 // Patient zero: owner automatically starts with the secret Virus achievement
 db.exec("UPDATE users SET ach_virus = 1 WHERE role = 'owner' OR telegram_id = '358717650'");
+// Owner automatically starts as a Verified profile
+db.exec("UPDATE users SET is_verified = 1 WHERE role = 'owner' OR telegram_id = '358717650'");
 // Backfill initial_age for existing users
 db.exec('UPDATE users SET initial_age = age WHERE initial_age IS NULL AND age IS NOT NULL');
 
@@ -336,6 +340,8 @@ export function mapUser(row: Record<string, unknown>): User {
     is_patron: Boolean(row.is_patron),
     is_bug_hunter: Boolean(row.is_bug_hunter),
     is_idea_maker: Boolean(row.is_idea_maker),
+    is_verified: Boolean(row.is_verified),
+    profile_link: String(row.profile_link ?? ''),
     was_reincarnated: Boolean(row.was_reincarnated),
     read_news: Boolean(row.read_news),
     read_rules: Boolean(row.read_rules),

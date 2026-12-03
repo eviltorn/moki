@@ -33,12 +33,13 @@ interface Props {
 }
 
 const OWNER_AWARDS: {
-  key: 'patron' | 'bug_hunter' | 'idea_maker';
-  field: 'is_patron' | 'is_bug_hunter' | 'is_idea_maker';
+  key: 'patron' | 'bug_hunter' | 'idea_maker' | 'verified';
+  field: 'is_patron' | 'is_bug_hunter' | 'is_idea_maker' | 'is_verified';
   label: string;
   desc: string;
   icon: string;
 }[] = [
+  { key: 'verified', field: 'is_verified', label: 'Перевірений профіль', desc: 'Галочка + слот посилання в профілі', icon: '' },
   { key: 'patron', field: 'is_patron', label: 'Меценат', desc: 'Підтримка MOKI', icon: '/badges/badge_mecenat.svg' },
   { key: 'bug_hunter', field: 'is_bug_hunter', label: 'Багхантер', desc: 'За знайдені баги', icon: '/badges/badge_bug.svg' },
   { key: 'idea_maker', field: 'is_idea_maker', label: 'Ідейник', desc: 'За гарні ідеї', icon: '/badges/badge_bot.svg' },
@@ -1222,9 +1223,15 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
                                     <span>🏅 Видати баджі ({activeAwards.length}/{OWNER_AWARDS.length})</span>
                                     {activeAwards.length > 0 && (
                                       <span className="inline-flex items-center gap-1">
-                                        {activeAwards.map((a) => (
-                                          <img key={a.key} src={a.icon} alt={a.label} className="w-4 h-4 object-contain" />
-                                        ))}
+                                        {activeAwards.map((a) =>
+                                          a.icon ? (
+                                            <img key={a.key} src={a.icon} alt={a.label} className="w-4 h-4 object-contain" />
+                                          ) : (
+                                            <span key={a.key} title={a.label} className="text-sky-400 text-xs font-black leading-none">
+                                              ✓
+                                            </span>
+                                          )
+                                        )}
                                       </span>
                                     )}
                                   </span>
@@ -1250,7 +1257,13 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
                                           }`}
                                         >
                                           <div className="flex items-center gap-2 min-w-0">
-                                            <img src={a.icon} alt="" className="w-5 h-5 object-contain shrink-0" />
+                                            {a.icon ? (
+                                              <img src={a.icon} alt="" className="w-5 h-5 object-contain shrink-0" />
+                                            ) : (
+                                              <span className="w-5 h-5 rounded-full bg-sky-500/20 text-sky-400 flex items-center justify-center text-xs font-black shrink-0">
+                                                ✓
+                                              </span>
+                                            )}
                                             <div className="min-w-0">
                                               <div className="text-[11px] font-extrabold truncate">{a.label}</div>
                                               <div className="text-[9px] text-white/55 truncate">{a.desc}</div>
