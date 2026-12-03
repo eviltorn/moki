@@ -191,10 +191,17 @@ export const api = {
 
   // Group Chats
   getGroups: () => request<{ groups: GroupChat[] }>('/groups'),
-  adminCreateGroup: (title: string, description: string, is_nsfw = false, avatar_url = '', challenge_id?: number | null) =>
+  adminCreateGroup: (
+    title: string,
+    description: string,
+    is_nsfw = false,
+    avatar_url = '',
+    is_admin_only = false,
+    challenge_id?: number | null
+  ) =>
     request<{ id: number }>('/admin/groups', {
       method: 'POST',
-      body: JSON.stringify({ title, description, is_nsfw, avatar_url, challenge_id: challenge_id ?? null }),
+      body: JSON.stringify({ title, description, is_nsfw, avatar_url, is_admin_only, challenge_id: challenge_id ?? null }),
     }),
   requestGroup: (title: string, description: string, is_nsfw = false, avatar_url = '') =>
     request<{ id: number; status: string }>('/groups/request', {

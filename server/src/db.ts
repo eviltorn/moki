@@ -323,6 +323,7 @@ ensureColumn('group_chats', 'status', "TEXT NOT NULL DEFAULT 'active'");
 ensureColumn('group_chats', 'is_nsfw', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('group_chats', 'avatar_url', "TEXT NOT NULL DEFAULT ''");
 ensureColumn('group_chats', 'is_pinned', 'INTEGER NOT NULL DEFAULT 0');
+ensureColumn('group_chats', 'is_admin_only', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('group_chat_members', 'is_muted', 'INTEGER NOT NULL DEFAULT 0');
 db.exec(`
   CREATE TABLE IF NOT EXISTS user_group_favorites (

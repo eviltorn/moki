@@ -570,9 +570,15 @@ export function App() {
     }
   };
 
-  const handleCreateGroup = async (title: string, description: string, isNsfw: boolean, avatarUrl: string) => {
+  const handleCreateGroup = async (
+    title: string,
+    description: string,
+    isNsfw: boolean,
+    avatarUrl: string,
+    isAdminOnly = false
+  ) => {
     try {
-      await api.adminCreateGroup(title, description, isNsfw, avatarUrl);
+      await api.adminCreateGroup(title, description, isNsfw, avatarUrl, isAdminOnly);
       hapticSuccess();
       showToast('👥 Груповий чат створено!');
       const data = await api.getGroups();

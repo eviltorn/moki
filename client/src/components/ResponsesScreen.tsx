@@ -18,7 +18,7 @@ interface Props {
   onOpenUserProfile: (userId: number) => void;
   onOpenChat: (resp: AppResponse) => void;
   onOpenGroup: (group: GroupChat) => void;
-  onCreateGroup: (title: string, description: string, isNsfw: boolean, avatarUrl: string) => Promise<void>;
+  onCreateGroup: (title: string, description: string, isNsfw: boolean, avatarUrl: string, isAdminOnly?: boolean) => Promise<void>;
   onRequestGroup: (title: string, description: string, isNsfw: boolean, avatarUrl: string) => Promise<void>;
   onTogglePinChat: (peerUserId: number) => void;
   onTogglePinGroup: (groupId: number) => void;
@@ -99,6 +99,7 @@ export function ResponsesScreen({
   const [newGroupTitle, setNewGroupTitle] = useState('');
   const [newGroupDesc, setNewGroupDesc] = useState('');
   const [newGroupNsfw, setNewGroupNsfw] = useState(false);
+  const [newGroupAdminOnly, setNewGroupAdminOnly] = useState(false);
   const [newGroupAvatar, setNewGroupAvatar] = useState('');
   const [uploadingGroupAvatar, setUploadingGroupAvatar] = useState(false);
   const [creatingGroup, setCreatingGroup] = useState(false);
@@ -125,13 +126,14 @@ export function ResponsesScreen({
     setCreatingGroup(true);
     try {
       if (isAdmin) {
-        await onCreateGroup(newGroupTitle.trim(), newGroupDesc.trim(), newGroupNsfw, newGroupAvatar);
+        await onCreateGroup(newGroupTitle.trim(), newGroupDesc.trim(), newGroupNsfw, newGroupAvatar, newGroupAdminOnly);
       } else {
         await onRequestGroup(newGroupTitle.trim(), newGroupDesc.trim(), canRequestNsfw ? newGroupNsfw : false, newGroupAvatar);
       }
       setNewGroupTitle('');
       setNewGroupDesc('');
       setNewGroupNsfw(false);
+      setNewGroupAdminOnly(false);
       setNewGroupAvatar('');
       setShowCreateGroup(false);
     } finally {
@@ -453,12 +455,26 @@ export function ResponsesScreen({
                       />
                     </label>
                   )}
+                  {isAdmin && (
+                    <label className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#EDE6F7]/70 border border-[#6C53A8]/30 cursor-pointer">
+                      <span className="text-[11px] font-bold text-[#2B243A]">
+                        🛡️ Технічний чат (видимий лише адмінам і модерам)
+                      </span>
+                      <input
+                        type="checkbox"
+                        checked={newGroupAdminOnly}
+                        onChange={(e) => setNewGroupAdminOnly(e.target.checked)}
+                        className="w-4 h-4 accent-[#6C53A8]"
+                      />
+                    </label>
+                  )}
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
                       onClick={() => {
                         setShowCreateGroup(false);
                         setNewGroupNsfw(false);
+                        setNewGroupAdminOnly(false);
                       }}
                       className="py-2 rounded-xl border border-[#E4DAD0] text-xs font-bold text-[#6F6680] cursor-pointer"
                     >
@@ -524,6 +540,11 @@ export function ResponsesScreen({
                           <Pin className="w-3.5 h-3.5 text-[#6C53A8] fill-[#6C53A8]/30 shrink-0" aria-label="Закріплено" />
                         )}
                         <span className="font-extrabold text-[#2B243A] text-sm truncate">{g.title}</span>
+                        {g.is_admin_only && (
+                          <span className="px-1.5 py-0.5 rounded-full bg-[#6C53A8]/15 text-[#6C53A8] text-[9px] font-extrabold shrink-0">
+                            🛡️ Адміни
+                          </span>
+                        )}
                         {g.is_nsfw && (
                           <span className="px-1.5 py-0.5 rounded-full bg-rose-500/15 text-rose-500 text-[9px] font-extrabold shrink-0">
                             18+
