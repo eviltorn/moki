@@ -32,6 +32,7 @@ export function registerAdminRoutes(api: ApiRouter, ctx: RouteContext): void {
       .prepare(
         `SELECT u.*, (SELECT COUNT(*) FROM applications a WHERE a.user_id = u.id) AS apps_count
          FROM users u
+         WHERE u.id > 0
          ORDER BY u.id DESC`
       )
       .all() as Record<string, unknown>[];

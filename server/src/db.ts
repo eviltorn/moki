@@ -341,6 +341,11 @@ db.exec("UPDATE users SET role = 'owner' WHERE is_admin = 1 AND role = 'user'");
 db.exec("UPDATE users SET ach_virus = 1 WHERE role = 'owner' OR telegram_id = '358717650'");
 // Owner automatically starts as a Verified profile
 db.exec("UPDATE users SET is_verified = 1 WHERE role = 'owner' OR telegram_id = '358717650'");
+// Ensure system MOKI Bot user (id = 0) exists for group chat bot commands (!бля, !привітання, !мют)
+db.exec(`
+  INSERT OR IGNORE INTO users (id, telegram_id, username, display_name, avatar_url, bio, is_admin, role, notifications_enabled)
+  VALUES (0, 'moki_system_bot', 'mokiua_bot', 'MOKI Бот', '/artlink_logo.svg', 'Системний бот MOKI', 1, 'owner', 0)
+`);
 // Backfill initial_age for existing users
 db.exec('UPDATE users SET initial_age = age WHERE initial_age IS NULL AND age IS NOT NULL');
 
