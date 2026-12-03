@@ -321,6 +321,22 @@ export function MyProfileScreen({
                 </span>
               ))}
             </div>
+            {me.user.is_verified && me.user.profile_link && (
+              <button
+                type="button"
+                onClick={() => {
+                  const url = me.user.profile_link!;
+                  const tgMatch = url.match(/^https?:\/\/t\.me\/([a-zA-Z0-9_]+)/i);
+                  if (tgMatch) openTelegramChat(tgMatch[1]);
+                  else openExternalLink(url);
+                }}
+                className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#38BDF8]/12 border border-[#38BDF8]/30 text-[#38BDF8] text-[11px] font-extrabold hover:brightness-110 transition cursor-pointer max-w-full"
+              >
+                <Link2 className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">{me.user.profile_link.replace(/^https?:\/\//i, '')}</span>
+                <ExternalLink className="w-3 h-3 shrink-0 opacity-75" />
+              </button>
+            )}
           </div>
         </div>
 

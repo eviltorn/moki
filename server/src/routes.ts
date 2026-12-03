@@ -416,7 +416,7 @@ export function createApiRoutes(): Hono<Env> {
     const displayName = typeof body.display_name === 'string' ? body.display_name.trim().slice(0, 60) : user.display_name;
     const username = typeof body.username === 'string' ? body.username.replace(/^@/, '').trim().slice(0, 40) : user.username;
     const ageRaw = body.age === undefined || body.age === null || body.age === '' ? null : Number(body.age);
-    if (ageRaw !== null && (!Number.isFinite(ageRaw) || ageRaw < 13 || ageRaw > 70)) {
+    if (ageRaw !== null && ageRaw !== user.age && !user.is_admin && (!Number.isFinite(ageRaw) || ageRaw < 13 || ageRaw > 70)) {
       return c.json({ error: 'Вкажіть реальний вік від 13 до 70 років.' }, 400);
     }
     const age = ageRaw !== null ? Math.floor(ageRaw) : user.age;
