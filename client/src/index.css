@@ -96,17 +96,21 @@ html, body, #root {
   color: #F6F1EB !important;
 }
 
-/* Bionic Reading typography (works in both light & dark themes and colored bubbles) */
+/* Bionic Reading typography: crisp Inter 300/600 + opacity contrast (no heavy blobbing) */
+.bionic-text {
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  letter-spacing: 0.012em;
+}
 .bionic-lead {
-  font-weight: 800;
+  font-weight: 600;
   opacity: 1;
 }
 .bionic-tail {
-  font-weight: 400;
-  opacity: 0.72;
+  font-weight: 300;
+  opacity: 0.64;
 }
 .theme-dark .bionic-tail {
-  opacity: 0.74;
+  opacity: 0.66;
 }
 
 /* Achievement SVG icon color tinting (MOKI brand purple when unlocked) */

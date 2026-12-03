@@ -85,5 +85,6 @@ export function BionicText({ text, force = false }: Props) {
     });
   }, [active, text]);
 
-  return <>{rendered}</>;
+  if (!active || !text) return <>{text}</>;
+  return <span className="bionic-text">{rendered}</span>;
 }
