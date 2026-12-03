@@ -53,6 +53,7 @@ export function GroupChatModal({
   const [typingUsers, setTypingUsers] = useState<{ id: number; name: string }[]>([]);
   const [maxOtherReadMsgId, setMaxOtherReadMsgId] = useState(0);
   const [messages, setMessages] = useState<GroupChatMessage[]>([]);
+  const [visibleCount, setVisibleCount] = useState(40);
   const [text, setText] = useState('');
   const [attachedImages, setAttachedImages] = useState<string[]>([]);
   const [uploadingImg, setUploadingImg] = useState(false);
@@ -378,10 +379,10 @@ export function GroupChatModal({
   return (
     <motion.div
       ref={modalRef}
-      initial={{ x: '100%' }}
-      animate={{ x: 0 }}
-      exit={{ x: '100%' }}
-      transition={{ type: 'spring', damping: 28, stiffness: 300 }}
+      initial={{ opacity: 0, y: 16 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: 16 }}
+      transition={{ duration: 0.18, ease: 'easeOut' }}
       style={keyboardPad > 0 ? { paddingBottom: keyboardPad } : undefined}
       className="absolute inset-0 z-50 bg-[#FBF7F2] flex flex-col will-change-transform"
     >
@@ -576,8 +577,18 @@ export function GroupChatModal({
       {/* Messages */}
       <div
         ref={listRef}
-        onScroll={() => {
+        onScroll={(e) => {
           if (newBelowCount > 0 && isNearBottom()) setNewBelowCount(0);
+          const el = e.currentTarget;
+          if (el.scrollTop < 100 && messages.length > visibleCount) {
+            const prevHeight = el.scrollHeight;
+            setVisibleCount((c) => Math.min(messages.length, c + 40));
+            requestAnimationFrame(() => {
+              if (listRef.current) {
+                listRef.current.scrollTop += listRef.current.scrollHeight - prevHeight;
+              }
+            });
+          }
         }}
         onClick={() => {
           setActiveActionMsgId(null);
@@ -591,7 +602,28 @@ export function GroupChatModal({
           </div>
         )}
 
-        {messages.map((m, msgIdx) => {
+        {messages.length > visibleCount && (
+          <div className="flex justify-center pb-1">
+            <button
+              type="button"
+              onClick={() => {
+                const el = listRef.current;
+                const prevHeight = el?.scrollHeight ?? 0;
+                setVisibleCount((c) => Math.min(messages.length, c + 40));
+                requestAnimationFrame(() => {
+                  if (listRef.current) {
+                    listRef.current.scrollTop += listRef.current.scrollHeight - prevHeight;
+                  }
+                });
+              }}
+              className="px-3 py-1 rounded-full bg-[#EDE6F7] text-[#5B4196] text-[11px] font-extrabold cursor-pointer hover:brightness-95"
+            >
+              Показати старіші ({messages.length - visibleCount})
+            </button>
+          </div>
+        )}
+
+        {(messages.length > visibleCount ? messages.slice(-visibleCount) : messages).map((m, msgIdx) => {
           const isMe = m.sender_id === currentUserId;
           const imgs = m.image_urls && m.image_urls.length > 0 ? m.image_urls : m.image_url ? [m.image_url] : [];
           const isSticker = imgs.length === 1 && imgs[0].startsWith('/stickers/') && !m.text && !m.reply_to;
