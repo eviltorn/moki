@@ -254,6 +254,7 @@ ensureColumn('users', 'ach_witching_hour', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('users', 'ach_disco', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('users', 'ach_matrix', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('users', 'ach_virus', 'INTEGER NOT NULL DEFAULT 0');
+ensureColumn('users', 'ach_super_match', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('users', 'badge_changes_count', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('users', 'initial_age', 'INTEGER DEFAULT NULL');
 ensureColumn('users', 'is_verified', 'INTEGER NOT NULL DEFAULT 0');
@@ -341,6 +342,8 @@ db.exec("UPDATE users SET role = 'owner' WHERE is_admin = 1 AND role = 'user'");
 db.exec("UPDATE users SET ach_virus = 1 WHERE role = 'owner' OR telegram_id = '358717650'");
 // Owner automatically starts as a Verified profile
 db.exec("UPDATE users SET is_verified = 1 WHERE role = 'owner' OR telegram_id = '358717650'");
+// Owner test access to Super Match achievement & skin
+db.exec("UPDATE users SET ach_super_match = 1 WHERE role = 'owner' OR telegram_id = '358717650'");
 // Ensure system MOKI Bot user (id = 0) exists for group chat bot commands (!бля, !привітання, !мют)
 db.exec(`
   INSERT OR IGNORE INTO users (id, telegram_id, username, display_name, avatar_url, bio, is_admin, role, notifications_enabled)
@@ -407,6 +410,7 @@ export function mapUser(row: Record<string, unknown>): User {
     ach_matrix: Number(row.ach_matrix ?? 0) >= 9,
     matrix_glitches: Number(row.ach_matrix ?? 0),
     ach_virus: Boolean(row.ach_virus),
+    ach_super_match: Boolean(row.ach_super_match),
     badge_changes_count: Number(row.badge_changes_count ?? 0),
     created_at: String(row.created_at ?? ''),
   };

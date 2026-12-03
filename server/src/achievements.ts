@@ -231,6 +231,16 @@ export function computeUserAchievements(user: User): AchievementItem[] {
       target: 3,
     },
     {
+      id: 'super_match',
+      title: 'Суперметч',
+      description: 'Зловити суперметч',
+      category: 'social',
+      icon: '/achieves/super_match.svg',
+      badge_icon: '/badges/badge_super_match.svg',
+      current: user.ach_super_match ? 1 : 0,
+      target: 1,
+    },
+    {
       id: 'soul_of_company',
       title: 'Душа компанії',
       description: 'Напиши 25 змістовних повідомлень у різних приватних чатах (до 10 з одного чату)',

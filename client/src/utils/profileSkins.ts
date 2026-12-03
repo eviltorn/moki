@@ -17,6 +17,14 @@ export const PROFILE_SKINS: Record<string, ProfileSkin> = {
     coverRight: '/skins/cover_right_virus.svg?v=2',
     shadow: 'drop-shadow(0 4px 8px rgba(0, 0, 0, 0.36))',
   },
+  super_match: {
+    badgeId: 'super_match',
+    avatarFrame: '/skins/avatar_super_match.svg?v=1',
+    avatarLayer: 'under',
+    coverLeft: '/skins/cover_left_super_match.svg?v=1',
+    coverRight: '/skins/cover_right_super_match.svg?v=1',
+    shadow: 'drop-shadow(0 4px 8px rgba(0, 0, 0, 0.36))',
+  },
   matrix: {
     badgeId: 'matrix',
     coverClassName: 'matrix-cover-glitch',

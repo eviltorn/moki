@@ -64,6 +64,7 @@ export interface User {
   ach_matrix?: boolean;
   matrix_glitches?: number;
   ach_virus?: boolean;
+  ach_super_match?: boolean;
   badge_changes_count?: number;
   created_at: string;
 }

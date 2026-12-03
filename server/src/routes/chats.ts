@@ -132,6 +132,9 @@ export function registerChatRoutes(api: ApiRouter, ctx: RouteContext): void {
          VALUES (?, ?, ?, 'like', '', 'accepted')`
       ).run(appId, user.id, toUserId);
 
+      // Grant Super Match achievement & profile skin to BOTH participants
+      db.prepare('UPDATE users SET ach_super_match = 1 WHERE id IN (?, ?)').run(user.id, toUserId);
+
       const targetUser = getUserById(toUserId);
       if (targetUser && targetUser.notifications_enabled) {
         await notifyUser(
