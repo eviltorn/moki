@@ -1,5 +1,5 @@
 ﻿import { useState } from 'react';
-import { BellOff, Briefcase, Check, ImagePlus, Lock, MessageCircle, Plus, Shield, Star, User as UserIcon, Users, X } from 'lucide-react';
+import { BellOff, Briefcase, Check, ImagePlus, Lock, MessageCircle, Pin, Plus, Shield, Star, User as UserIcon, Users, X } from 'lucide-react';
 import { api } from '../api';
 import type { AppResponse, GroupChat } from '../types';
 import { BionicText } from './BionicText';
@@ -21,6 +21,8 @@ interface Props {
   onCreateGroup: (title: string, description: string, isNsfw: boolean, avatarUrl: string) => Promise<void>;
   onRequestGroup: (title: string, description: string, isNsfw: boolean, avatarUrl: string) => Promise<void>;
   onTogglePinChat: (peerUserId: number) => void;
+  onTogglePinGroup: (groupId: number) => void;
+  onToggleFavoriteGroup: (groupId: number) => void;
 }
 
 function formatChatTime(raw?: string): string {
@@ -56,6 +58,8 @@ export function ResponsesScreen({
   onCreateGroup,
   onRequestGroup,
   onTogglePinChat,
+  onTogglePinGroup,
+  onToggleFavoriteGroup,
 }: Props) {
   // Deduplicate active chats by peer user ID so the same person never appears twice
   const rawChats = [
@@ -488,6 +492,8 @@ export function ResponsesScreen({
                   className={`rounded-2xl p-3.5 border shadow-[0_2px_10px_rgba(43,36,58,0.04)] flex items-center gap-3 cursor-pointer transition ${
                     g.unread_count > 0
                       ? 'bg-[#F3ECFC] border-[#8B6FC9] hover:border-[#6C53A8]'
+                      : g.is_pinned
+                      ? 'bg-white border-[#8B6FC9]/60 hover:border-[#6C53A8]'
                       : 'bg-white border-[#EAE1D7] hover:border-[#6C53A8]/50'
                   }`}
                 >
@@ -514,6 +520,9 @@ export function ResponsesScreen({
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5 min-w-0">
+                        {g.is_pinned && (
+                          <Pin className="w-3.5 h-3.5 text-[#6C53A8] fill-[#6C53A8]/30 shrink-0" aria-label="Закріплено" />
+                        )}
                         <span className="font-extrabold text-[#2B243A] text-sm truncate">{g.title}</span>
                         {g.is_nsfw && (
                           <span className="px-1.5 py-0.5 rounded-full bg-rose-500/15 text-rose-500 text-[9px] font-extrabold shrink-0">
@@ -541,8 +550,44 @@ export function ResponsesScreen({
                         <p className="text-xs text-[#6F6680] truncate mt-0.5"><BionicText text={g.description} /></p>
                       )
                     )}
-                    <div className="text-[10px] font-bold text-[#8C829E] mt-1">
-                      👥 {g.member_count} учасн. · 💬 {g.message_count ?? 0} пов. {!g.is_member && '· Натисни, щоб приєднатися'}
+                    <div className="flex items-center justify-between gap-2 mt-1">
+                      <div className="text-[10px] font-bold text-[#8C829E] truncate">
+                        👥 {g.member_count} учасн. · 💬 {g.message_count ?? 0} пов. {!g.is_member && '· Натисни, щоб приєднатися'}
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        {isAdmin && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onTogglePinGroup(g.id);
+                            }}
+                            title={g.is_pinned ? 'Відкріпити групу для всіх' : 'Закріпити групу зверху для всіх'}
+                            className={`p-1 rounded-lg transition cursor-pointer ${
+                              g.is_pinned
+                                ? 'bg-[#6C53A8]/15 text-[#6C53A8]'
+                                : 'text-[#8C829E] hover:text-[#6C53A8] hover:bg-[#EDE6F7]'
+                            }`}
+                          >
+                            <Pin className={`w-3.5 h-3.5 ${g.is_pinned ? 'fill-current' : ''}`} />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onToggleFavoriteGroup(g.id);
+                          }}
+                          title={g.is_favorite ? 'Прибрати з обраних' : 'Закріпити в обраних для себе'}
+                          className={`p-1 rounded-lg transition cursor-pointer ${
+                            g.is_favorite
+                              ? 'text-amber-500'
+                              : 'text-[#8C829E] hover:text-amber-500'
+                          }`}
+                        >
+                          <Star className={`w-3.5 h-3.5 ${g.is_favorite ? 'fill-amber-400' : ''}`} />
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>

@@ -215,6 +215,10 @@ export const api = {
     request<{ ok: boolean }>(`/groups/${groupId}/leave`, { method: 'POST' }),
   toggleGroupMute: (groupId: number) =>
     request<{ is_muted: boolean }>(`/groups/${groupId}/mute`, { method: 'POST' }),
+  togglePinGroup: (groupId: number) =>
+    request<{ is_pinned: boolean }>(`/groups/${groupId}/pin`, { method: 'POST' }),
+  toggleFavoriteGroup: (groupId: number) =>
+    request<{ is_favorite: boolean }>(`/groups/${groupId}/favorite`, { method: 'POST' }),
   getGroupMessages: (groupId: number) =>
     request<{
       group: { id: number; title: string; description: string; member_count: number; message_count?: number };

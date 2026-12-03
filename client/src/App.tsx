@@ -825,6 +825,28 @@ export function App() {
                   onCreateGroup={handleCreateGroup}
                   onRequestGroup={handleRequestGroup}
                   onTogglePinChat={handleTogglePinChat}
+                  onTogglePinGroup={async (groupId) => {
+                    try {
+                      const res = await api.togglePinGroup(groupId);
+                      haptic('light');
+                      showToast(res.is_pinned ? 'Групу закріплено зверху для всіх 📌' : 'Групу відкріплено');
+                      const gRes = await api.getGroups();
+                      setGroups(gRes.groups);
+                    } catch (err) {
+                      showToast(err instanceof Error ? err.message : 'Не вдалося змінити закріплення');
+                    }
+                  }}
+                  onToggleFavoriteGroup={async (groupId) => {
+                    try {
+                      const res = await api.toggleFavoriteGroup(groupId);
+                      haptic('light');
+                      showToast(res.is_favorite ? 'Групу додано в обрані ⭐' : 'Групу прибрано з обраних');
+                      const gRes = await api.getGroups();
+                      setGroups(gRes.groups);
+                    } catch (err) {
+                      showToast(err instanceof Error ? err.message : 'Не вдалося оновити обрані');
+                    }
+                  }}
                 />
               )}
 

@@ -177,6 +177,8 @@ export interface GroupChat {
   message_count?: number;
   is_member: boolean;
   is_muted?: boolean;
+  is_pinned?: boolean;
+  is_favorite?: boolean;
   unread_count: number;
   last_message: string;
   last_message_at: string;

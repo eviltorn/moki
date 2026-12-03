@@ -1882,6 +1882,10 @@ export function createApiRoutes(): Hono<Env> {
       .all() as Record<string, unknown>[];
 
     const visibleRows = allowNsfw ? rows : rows.filter((g) => !g.is_nsfw);
+    const favGroupRows = db
+      .prepare('SELECT group_id FROM user_group_favorites WHERE user_id = ?')
+      .all(me.id) as { group_id: number }[];
+    const favGroupSet = new Set(favGroupRows.map((r) => Number(r.group_id)));
 
     const groups = visibleRows.map((g) => {
       const gid = Number(g.id);
@@ -1941,6 +1945,8 @@ export function createApiRoutes(): Hono<Env> {
         message_count: messageCount,
         is_member: Boolean(myMember),
         is_muted: Boolean(myMember?.is_muted),
+        is_pinned: Boolean(g.is_pinned),
+        is_favorite: favGroupSet.has(gid),
         unread_count: unreadCount,
         last_message: lastMessage,
         last_message_at: lastMessageAt,
@@ -1949,6 +1955,8 @@ export function createApiRoutes(): Hono<Env> {
     });
 
     groups.sort((a, b) => {
+      if (a.is_pinned !== b.is_pinned) return a.is_pinned ? -1 : 1;
+      if (a.is_favorite !== b.is_favorite) return a.is_favorite ? -1 : 1;
       if (a.is_member !== b.is_member) return a.is_member ? -1 : 1;
       const uDiff = b.unread_count - a.unread_count;
       if (uDiff !== 0) return uDiff;
@@ -1956,6 +1964,39 @@ export function createApiRoutes(): Hono<Env> {
     });
 
     return c.json({ groups });
+  });
+
+  api.post('/groups/:id/pin', (c) => {
+    const me = c.get('user');
+    if (!me.is_admin) return c.json({ error: 'Тільки адміни та модери можуть закріплювати групові чати' }, 403);
+    const gid = Number(c.req.param('id'));
+    const g = db.prepare('SELECT id, title, is_pinned FROM group_chats WHERE id = ?').get(gid) as
+      | { id: number; title: string; is_pinned: number }
+      | undefined;
+    if (!g) return c.json({ error: 'Групу не знайдено' }, 404);
+    const nextPinned = g.is_pinned ? 0 : 1;
+    db.prepare('UPDATE group_chats SET is_pinned = ? WHERE id = ?').run(nextPinned, gid);
+    addModerationLog(
+      me.id,
+      me.display_name,
+      nextPinned ? 'Закріплено груповий чат' : 'Відкріплено груповий чат',
+      g.title
+    );
+    return c.json({ is_pinned: Boolean(nextPinned) });
+  });
+
+  api.post('/groups/:id/favorite', (c) => {
+    const me = c.get('user');
+    const gid = Number(c.req.param('id'));
+    const existing = db
+      .prepare('SELECT 1 FROM user_group_favorites WHERE user_id = ? AND group_id = ?')
+      .get(me.id, gid);
+    if (existing) {
+      db.prepare('DELETE FROM user_group_favorites WHERE user_id = ? AND group_id = ?').run(me.id, gid);
+      return c.json({ is_favorite: false });
+    }
+    db.prepare('INSERT OR IGNORE INTO user_group_favorites (user_id, group_id) VALUES (?, ?)').run(me.id, gid);
+    return c.json({ is_favorite: true });
   });
 
   api.post('/admin/groups', async (c) => {
