@@ -3,7 +3,7 @@ import { AnimatePresence } from 'framer-motion';
 import { Home, MessageSquareHeart, PlusSquare, Search, User as UserIcon } from 'lucide-react';
 import { api } from './api';
 import { haptic, hapticSuccess, initTelegramApp, shareAppInvite } from './telegram';
-import type { AppCategory, Application, AppResponse, CommunityPoll, ContactItem, FilterState, GroupChat, MePayload, User } from './types';
+import type { AppCategory, Application, AppResponse, BirthdayPerson, CommunityPoll, ContactItem, FilterState, GroupChat, MePayload, User } from './types';
 import { OnboardingScreen } from './components/OnboardingScreen';
 import { FeedScreen } from './components/FeedScreen';
 import { SearchScreen } from './components/SearchScreen';
@@ -25,6 +25,8 @@ import { QuickAppWizardModal } from './components/QuickAppWizardModal';
 import { GhostPonyOverlay } from './components/GhostPonyOverlay';
 import { SnowOverlay } from './components/SnowOverlay';
 import { SuperMatchOverlay } from './components/SuperMatchOverlay';
+import { BirthdayBanner } from './components/BirthdayBanner';
+import { BirthdayCelebrationOverlay } from './components/BirthdayCelebrationOverlay';
 import { invalidateResumesCache } from './components/ResumePanel';
 import { preloadProfileSkins } from './utils/profileSkins';
 
@@ -93,6 +95,10 @@ export function App() {
     peer: { display_name: string; avatar_url: string };
     response: AppResponse;
   } | null>(null);
+  const [birthdaysToday, setBirthdaysToday] = useState<BirthdayPerson[]>([]);
+  const [birthdayTodayIso, setBirthdayTodayIso] = useState('');
+  const [birthdayDismissed, setBirthdayDismissed] = useState(false);
+  const [showBirthdayOverlay, setShowBirthdayOverlay] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [blockedError, setBlockedError] = useState<string | null>(null);
 
@@ -104,7 +110,7 @@ export function App() {
   const refreshAll = useCallback(
     async (activeFilters: FilterState = filters) => {
       try {
-        const [meData, feedData, myAppsData, contactsData, respData, pollData, groupsData] = await Promise.all([
+        const [meData, feedData, myAppsData, contactsData, respData, pollData, groupsData, bdayData] = await Promise.all([
           api.getMe(),
           api.getFeed(activeFilters),
           api.getMyApps(),
@@ -112,6 +118,7 @@ export function App() {
           api.getResponses(),
           api.getActivePoll().catch(() => ({ poll: null })),
           api.getGroups().catch(() => ({ groups: [] })),
+          api.getBirthdaysToday().catch(() => ({ birthdays: [], today: '' })),
         ]);
         setBlockedError(null);
         setMe(meData);
@@ -121,6 +128,14 @@ export function App() {
         setResponses(respData);
         setActivePoll(pollData.poll);
         setGroups(groupsData.groups);
+        setBirthdaysToday(bdayData.birthdays);
+        if (bdayData.today) {
+          setBirthdayTodayIso(bdayData.today);
+          setBirthdayDismissed(localStorage.getItem(`moki_bday_dismissed_${bdayData.today}`) === '1');
+          if (meData.user.is_birthday_today && localStorage.getItem(`moki_bday_seen_${bdayData.today}`) !== '1') {
+            setShowBirthdayOverlay(true);
+          }
+        }
         if (!wizardInitDone) {
           setWizardInitDone(true);
           if (myAppsData.applications.length === 0 && !meData.user.is_admin) {
@@ -688,6 +703,30 @@ export function App() {
           </div>
         ) : (
           <>
+            {(tab === 'feed' || tab === 'responses') && !birthdayDismissed && birthdaysToday.length > 0 && (
+              <BirthdayBanner
+                birthdays={birthdaysToday}
+                currentUserId={me.user.id}
+                onWish={async (userId) => {
+                  const res = await api.wishBirthday(userId);
+                  hapticSuccess();
+                  setBirthdaysToday((prev) =>
+                    prev.map((b) =>
+                      b.id === userId ? { ...b, wished_by_me: true, wishes_count: res.wishes_count } : b
+                    )
+                  );
+                  showToast('🎉 Привітання надіслано!');
+                }}
+                onOpenUserProfile={handleOpenUserProfile}
+                onDismiss={() => {
+                  setBirthdayDismissed(true);
+                  if (birthdayTodayIso) {
+                    localStorage.setItem(`moki_bday_dismissed_${birthdayTodayIso}`, '1');
+                  }
+                }}
+              />
+            )}
+
             {/* Active Tab Screen */}
             <div className="flex-1 min-h-0 overflow-hidden">
               {tab === 'feed' && (
@@ -1168,6 +1207,23 @@ export function App() {
                 }
               }}
               onClose={() => setSuperMatchData(null)}
+            />
+          )}
+        </AnimatePresence>
+
+        {/* Birthday celebration overlay (shown once on the user's birthday) */}
+        <AnimatePresence>
+          {me && showBirthdayOverlay && me.user.is_birthday_today && (
+            <BirthdayCelebrationOverlay
+              key="birthday-overlay"
+              displayName={me.user.display_name}
+              avatarUrl={me.user.avatar_url}
+              onClose={() => {
+                setShowBirthdayOverlay(false);
+                if (birthdayTodayIso) {
+                  localStorage.setItem(`moki_bday_seen_${birthdayTodayIso}`, '1');
+                }
+              }}
             />
           )}
         </AnimatePresence>

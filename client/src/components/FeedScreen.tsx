@@ -623,6 +623,11 @@ function SwipeableLeafCard({
                   {application.author?.display_name ?? 'Митець'}
                   {application.author?.age ? `, ${application.author.age}` : ''}
                 </span>
+                {application.author?.is_birthday_today && (
+                  <span title="Сьогодні день народження!" className="text-base leading-none">
+                    🎂
+                  </span>
+                )}
                 {application.author?.is_verified && (
                   <BadgeCheck className="w-4.5 h-4.5 text-[#38BDF8] shrink-0" aria-label="Перевірений профіль" />
                 )}

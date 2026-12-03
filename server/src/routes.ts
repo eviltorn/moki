@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import type { Context, Next } from 'hono';
 import {
   db,
+  getKyivTodayParts,
   getSetting,
   getUserById,
   getUserByTelegramId,
@@ -328,13 +329,24 @@ export function createApiRoutes(): Hono<Env> {
         return c.json({ error: 'Вкажіть коректне посилання (наприклад https://... або @username)' }, 400);
       }
     }
+    let birthday = user.birthday ?? '';
+    if (typeof body.birthday === 'string') {
+      const b = body.birthday.trim();
+      if (!b) {
+        birthday = '';
+      } else if (/^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/.test(b)) {
+        birthday = b;
+      } else {
+        return c.json({ error: 'Некоректна дата народження' }, 400);
+      }
+    }
     const avatarUrl = typeof body.avatar_url === 'string' && body.avatar_url ? body.avatar_url : user.avatar_url;
     const coverUrl = typeof body.cover_url === 'string' && body.cover_url ? body.cover_url : user.cover_url;
     const isOnline = typeof body.is_online === 'boolean' ? (body.is_online ? 1 : 0) : user.is_online ? 1 : 0;
 
     db.prepare(
       `UPDATE users
-       SET display_name = ?, username = ?, age = ?, initial_age = ?, gender = ?, show_nsfw = ?, notifications_enabled = ?, group_notifications_enabled = ?, bio = ?, tags = ?, experience = ?, timezone = ?, portfolio_url = ?, profile_link = ?, avatar_url = ?, cover_url = ?, is_online = ?
+       SET display_name = ?, username = ?, age = ?, initial_age = ?, gender = ?, show_nsfw = ?, notifications_enabled = ?, group_notifications_enabled = ?, bio = ?, tags = ?, experience = ?, timezone = ?, portfolio_url = ?, profile_link = ?, birthday = ?, avatar_url = ?, cover_url = ?, is_online = ?
        WHERE id = ?`
     ).run(
       displayName || user.display_name,
@@ -351,6 +363,7 @@ export function createApiRoutes(): Hono<Env> {
       timezone,
       portfolioUrl,
       profileLink,
+      birthday,
       avatarUrl,
       coverUrl,
       isOnline,
@@ -358,6 +371,66 @@ export function createApiRoutes(): Hono<Env> {
     );
 
     return c.json({ user: getUserById(user.id) });
+  });
+
+  // --- Birthdays (Community Celebration) ---
+  api.get('/birthdays/today', (c) => {
+    const me = c.get('user');
+    const { iso, mmdd } = getKyivTodayParts();
+    const rows = db
+      .prepare(
+        `SELECT u.id, u.display_name, u.avatar_url,
+                (SELECT COUNT(*) FROM birthday_wishes w WHERE w.birthday_user_id = u.id AND w.wish_date = ?) AS wishes_count,
+                EXISTS(SELECT 1 FROM birthday_wishes w WHERE w.birthday_user_id = u.id AND w.from_user_id = ? AND w.wish_date = ?) AS wished_by_me
+         FROM users u
+         WHERE u.is_banned = 0 AND u.birthday = ?
+         ORDER BY wishes_count DESC, u.id ASC`
+      )
+      .all(iso, me.id, iso, mmdd) as Record<string, unknown>[];
+
+    const birthdays = rows.map((r) => ({
+      id: Number(r.id),
+      display_name: String(r.display_name ?? 'Митець'),
+      avatar_url: String(r.avatar_url ?? ''),
+      wishes_count: Number(r.wishes_count ?? 0),
+      wished_by_me: Boolean(r.wished_by_me),
+    }));
+    return c.json({ birthdays, today: iso });
+  });
+
+  api.post('/birthdays/:userId/wish', async (c) => {
+    const me = c.get('user');
+    const targetId = Number(c.req.param('userId'));
+    if (targetId === me.id) return c.json({ error: 'Себе вітати не можна' }, 400);
+    const target = getUserById(targetId);
+    if (!target || target.is_banned) return c.json({ error: 'Користувача не знайдено' }, 404);
+    const { iso, mmdd } = getKyivTodayParts();
+    if (target.birthday !== mmdd) return c.json({ error: 'Сьогодні не день народження цього користувача' }, 400);
+
+    const ins = db
+      .prepare('INSERT OR IGNORE INTO birthday_wishes (birthday_user_id, from_user_id, wish_date) VALUES (?, ?, ?)')
+      .run(targetId, me.id, iso);
+
+    const wishesCount = (
+      db
+        .prepare('SELECT COUNT(*) as c FROM birthday_wishes WHERE birthday_user_id = ? AND wish_date = ?')
+        .get(targetId, iso) as { c: number }
+    ).c;
+
+    // Notify birthday user on milestones (1, 3, 5, 10, 20, 30...) to avoid spamming TG DMs
+    if (
+      Number(ins.changes) > 0 &&
+      target.notifications_enabled &&
+      (wishesCount === 1 || wishesCount === 3 || wishesCount === 5 || wishesCount % 10 === 0)
+    ) {
+      await notifyUser(
+        target.telegram_id,
+        `🎂 <b>${me.display_name}</b> привітав(ла) тебе з Днем народження у MOKI! У тебе вже <b>${wishesCount}</b> привітань від спільноти 🎉`,
+        process.env.WEBAPP_URL
+      );
+    }
+
+    return c.json({ wished: true, wishes_count: wishesCount });
   });
 
   // --- Feed (Swipe Deck) ---

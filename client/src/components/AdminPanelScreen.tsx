@@ -1197,6 +1197,22 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
                               </button>
                             )}
 
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await api.setAdminUserBirthday(u.id, 'today');
+                                load();
+                              }}
+                              title="Позначити або зняти ДН сьогодні"
+                              className={`px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold cursor-pointer ${
+                                u.is_birthday_today
+                                  ? 'bg-amber-400/25 border border-amber-300/50 text-amber-200'
+                                  : 'bg-white/10 text-white/75 hover:bg-white/15'
+                              }`}
+                            >
+                              🎂 {u.is_birthday_today ? 'ДН ✓' : 'ДН'}
+                            </button>
+
                             {(currentUser.role === 'owner' || u.role === 'user') && (
                               <button
                                 onClick={() => handleToggleBan(u.id)}

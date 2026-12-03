@@ -1,6 +1,7 @@
 import {
   addModerationLog,
   db,
+  getKyivTodayParts,
   getModerationLogs,
   getOpenReports,
   getSetting,
@@ -490,6 +491,33 @@ export function registerAdminRoutes(api: ApiRouter, ctx: RouteContext): void {
       await notifyUser(target.telegram_id, msg, process.env.WEBAPP_URL);
     }
     return c.json({ awarded: Boolean(nextVal) });
+  });
+
+  api.post('/admin/users/:id/birthday', async (c) => {
+    const admin = c.get('user');
+    const id = Number(c.req.param('id'));
+    const body = await c.req.json();
+    const target = getUserById(id);
+    if (!target) return c.json({ error: 'Користувача не знайдено' }, 404);
+    const { mmdd } = getKyivTodayParts();
+    let nextBirthday = '';
+    if (body.birthday === 'today') {
+      nextBirthday = target.birthday === mmdd ? '' : mmdd;
+    } else if (typeof body.birthday === 'string') {
+      const b = body.birthday.trim();
+      if (b && !/^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/.test(b)) {
+        return c.json({ error: 'Формат дати: MM-DD' }, 400);
+      }
+      nextBirthday = b;
+    }
+    db.prepare('UPDATE users SET birthday = ? WHERE id = ?').run(nextBirthday, id);
+    addModerationLog(
+      admin.id,
+      admin.display_name,
+      nextBirthday ? `Встановлено ДН (${nextBirthday})` : 'Знято дату ДН',
+      target.display_name
+    );
+    return c.json({ birthday: nextBirthday, is_birthday_today: nextBirthday === mmdd });
   });
 
 

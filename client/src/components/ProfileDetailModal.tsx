@@ -255,6 +255,7 @@ export function ProfileDetailModal({
                 <h2 className="text-lg font-extrabold text-[#2B243A] leading-tight truncate">
                   {author?.display_name}
                   {author?.age ? `, ${author.age}` : ''}
+                  {author?.is_birthday_today && <span className="ml-1" title="Сьогодні день народження!">🎂</span>}
                 </h2>
                 {author?.initial_age && author.age && author.initial_age !== author.age && (
                   <span

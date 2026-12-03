@@ -258,6 +258,30 @@ ensureColumn('users', 'badge_changes_count', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('users', 'initial_age', 'INTEGER DEFAULT NULL');
 ensureColumn('users', 'is_verified', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('users', 'profile_link', "TEXT NOT NULL DEFAULT ''");
+ensureColumn('users', 'birthday', "TEXT NOT NULL DEFAULT ''");
+db.exec(`
+  CREATE TABLE IF NOT EXISTS birthday_wishes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    birthday_user_id INTEGER NOT NULL,
+    from_user_id INTEGER NOT NULL,
+    wish_date TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE(birthday_user_id, from_user_id, wish_date)
+  );
+`);
+
+export function getKyivTodayParts(): { iso: string; mmdd: string } {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Kyiv',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date());
+  const y = parts.find((p) => p.type === 'year')?.value ?? '2026';
+  const m = parts.find((p) => p.type === 'month')?.value ?? '01';
+  const d = parts.find((p) => p.type === 'day')?.value ?? '01';
+  return { iso: `${y}-${m}-${d}`, mmdd: `${m}-${d}` };
+}
 ensureColumn('applications', 'is_ai', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('applications', 'ai_detected_reason', "TEXT NOT NULL DEFAULT ''");
 ensureColumn('applications', 'age_rating', "TEXT NOT NULL DEFAULT 'all'");
@@ -350,6 +374,8 @@ export function mapUser(row: Record<string, unknown>): User {
     is_idea_maker: Boolean(row.is_idea_maker),
     is_verified: Boolean(row.is_verified),
     profile_link: String(row.profile_link ?? ''),
+    birthday: String(row.birthday ?? ''),
+    is_birthday_today: Boolean(row.birthday && String(row.birthday) === getKyivTodayParts().mmdd),
     was_reincarnated: Boolean(row.was_reincarnated),
     read_news: Boolean(row.read_news),
     read_rules: Boolean(row.read_rules),

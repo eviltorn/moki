@@ -54,6 +54,8 @@ export function MyProfileScreen({
   const [showNsfw, setShowNsfw] = useState(me.user.show_nsfw);
   const [bio, setBio] = useState(me.user.bio);
   const [profileLink, setProfileLink] = useState(me.user.profile_link ?? '');
+  const [bdayMonth, setBdayMonth] = useState(() => (me.user.birthday ? me.user.birthday.split('-')[0] || '' : ''));
+  const [bdayDay, setBdayDay] = useState(() => (me.user.birthday ? me.user.birthday.split('-')[1] || '' : ''));
   const [experience, setExperience] = useState(me.user.experience);
   const [tags, setTags] = useState<string[]>(me.user.tags);
   const [saving, setSaving] = useState(false);
@@ -84,6 +86,7 @@ export function MyProfileScreen({
         show_nsfw: age && Number(age) < 16 ? false : showNsfw,
         bio,
         ...(me.user.is_verified ? { profile_link: profileLink } : {}),
+        birthday: bdayMonth && bdayDay ? `${bdayMonth}-${bdayDay}` : '',
         experience,
         tags,
       });
@@ -256,7 +259,10 @@ export function MyProfileScreen({
                 </div>
                 <div className="flex-1 min-w-0 pt-9">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-lg font-extrabold text-[#2B243A] truncate">{me.user.display_name}</h2>
+              <h2 className="text-lg font-extrabold text-[#2B243A] truncate">
+                {me.user.display_name}
+                {me.user.is_birthday_today && <span className="ml-1" title="Сьогодні день народження!">🎂</span>}
+              </h2>
               <button
                 onClick={() => setEditing(true)}
                 className="p-1.5 rounded-lg text-[#6C53A8] hover:bg-[#EDE6F7] cursor-pointer"
@@ -735,6 +741,52 @@ export function MyProfileScreen({
                   {EXPERIENCE_LEVELS.filter((l) => l !== 'Будь-який').map((l) => (
                     <option key={l} value={l}>
                       {l}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label className="text-xs font-extrabold text-[#6F6680]">День народження (необов'язково, лише день і місяць)</label>
+              <div className="grid grid-cols-2 gap-2 mt-1">
+                <select
+                  value={bdayDay}
+                  onChange={(e) => setBdayDay(e.target.value)}
+                  className="w-full px-3 py-2.5 rounded-xl bg-white border border-[#E4DAD0] text-xs font-semibold"
+                >
+                  <option value="">День</option>
+                  {Array.from({ length: 31 }, (_, i) => {
+                    const val = String(i + 1).padStart(2, '0');
+                    return (
+                      <option key={val} value={val}>
+                        {i + 1}
+                      </option>
+                    );
+                  })}
+                </select>
+                <select
+                  value={bdayMonth}
+                  onChange={(e) => setBdayMonth(e.target.value)}
+                  className="w-full px-3 py-2.5 rounded-xl bg-white border border-[#E4DAD0] text-xs font-semibold"
+                >
+                  <option value="">Місяць</option>
+                  {[
+                    'Січень',
+                    'Лютий',
+                    'Березень',
+                    'Квітень',
+                    'Травень',
+                    'Червень',
+                    'Липень',
+                    'Серпень',
+                    'Вересень',
+                    'Жовтень',
+                    'Листопад',
+                    'Грудень',
+                  ].map((label, idx) => (
+                    <option key={label} value={String(idx + 1).padStart(2, '0')}>
+                      {label}
                     </option>
                   ))}
                 </select>

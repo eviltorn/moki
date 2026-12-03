@@ -442,6 +442,15 @@ export const api = {
     }),
 
   // Community Polls
+  getBirthdaysToday: () =>
+    request<{ birthdays: import('./types').BirthdayPerson[]; today: string }>('/birthdays/today'),
+  wishBirthday: (userId: number) =>
+    request<{ wished: boolean; wishes_count: number }>(`/birthdays/${userId}/wish`, { method: 'POST' }),
+  setAdminUserBirthday: (id: number, birthday: string) =>
+    request<{ birthday: string; is_birthday_today: boolean }>(`/admin/users/${id}/birthday`, {
+      method: 'POST',
+      body: JSON.stringify({ birthday }),
+    }),
   getActivePoll: () => request<{ poll: import('./types').CommunityPoll | null }>('/polls/active'),
   votePoll: (id: number, option_index: number) =>
     request<{ poll: import('./types').CommunityPoll }>(`/polls/${id}/vote`, {

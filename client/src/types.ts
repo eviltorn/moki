@@ -49,6 +49,8 @@ export interface User {
   is_idea_maker?: boolean;
   is_verified?: boolean;
   profile_link?: string;
+  birthday?: string;
+  is_birthday_today?: boolean;
   visited_new_year?: boolean;
   ponies_caught?: number;
   last_pony_caught_at?: string;
@@ -348,6 +350,14 @@ export interface ChallengeEntry {
   is_voted: boolean;
   created_at: string;
   author?: User;
+}
+
+export interface BirthdayPerson {
+  id: number;
+  display_name: string;
+  avatar_url: string;
+  wishes_count: number;
+  wished_by_me: boolean;
 }
 
 export interface CommunityPoll {
