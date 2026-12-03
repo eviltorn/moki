@@ -563,7 +563,10 @@ export function computeUserAchievements(user: User): AchievementItem[] {
 
 export function getUserDisplayBadges(user: User, max = 5): BadgePreview[] {
   const all = computeUserAchievements(user).filter((a) => a.unlocked && a.pinnable !== false);
-  const pinned = all.filter((a) => a.pinned);
+  const pinnedOrder = user.pinned_badges ?? [];
+  const pinned = all
+    .filter((a) => a.pinned)
+    .sort((a, b) => pinnedOrder.indexOf(a.id) - pinnedOrder.indexOf(b.id));
   // If user intentionally edited badges and left slots empty, respect empty slots
   const intentionallyEmpty = pinned.length === 0 && (user.badge_changes_count ?? 0) > 0;
   const chosen = intentionallyEmpty

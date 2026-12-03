@@ -4,6 +4,7 @@ import { CheckCircle2, Flame, Pin, Trophy, X } from 'lucide-react';
 import { api } from '../api';
 import { haptic } from '../telegram';
 import type { AchievementItem } from '../types';
+import { PROFILE_SKINS } from '../utils/profileSkins';
 
 interface Props {
   onClose: () => void;
@@ -53,10 +54,11 @@ export function AchievementsModal({ onClose }: Props) {
     let nextPinned: string[];
     if (item.pinned) {
       nextPinned = currentPinned.filter((id) => id !== item.id);
-    } else if (currentPinned.length >= 5) {
-      nextPinned = [...currentPinned.slice(1), item.id];
     } else {
-      nextPinned = [...currentPinned, item.id];
+      // Only one profile skin badge can be active at a time: pinning a new skin replaces any previous skin badge
+      const base =
+        item.id in PROFILE_SKINS ? currentPinned.filter((id) => !(id in PROFILE_SKINS)) : currentPinned;
+      nextPinned = base.length >= 5 ? [...base.slice(1), item.id] : [...base, item.id];
     }
 
     setSaving(true);
