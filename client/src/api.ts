@@ -512,6 +512,8 @@ export const api = {
     request<{
       chats: {
         id: number;
+        from_user_id: number;
+        to_user_id: number;
         from_name: string;
         to_name: string;
         msg_count: number;
@@ -563,4 +565,29 @@ export const api = {
         total_bytes: number;
       };
     }>('/admin/storage/optimize', { method: 'POST' }),
+  toggleAdminLinksBan: (userId: number) =>
+    request<{ links_blocked: boolean }>(`/admin/users/${userId}/toggle-links-ban`, { method: 'POST' }),
+  getPatchNotes: () =>
+    request<{
+      notes: { version: string; date: string; title: string; items: string[] }[] | null;
+    }>('/patch-notes'),
+  saveAdminPatchNotes: (notes: { version: string; date: string; title?: string; items: string[] }[]) =>
+    request<{
+      notes: { version: string; date: string; title: string; items: string[] }[];
+    }>('/admin/patch-notes', { method: 'PUT', body: JSON.stringify({ notes }) }),
+  getCustomStickers: () =>
+    request<{ stickers: { id: string; url: string; label: string }[] }>('/stickers'),
+  uploadAdminSticker: async (file: File, label: string) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    fd.append('label', label);
+    return request<{
+      sticker: { id: string; url: string; label: string };
+      stickers: { id: string; url: string; label: string }[];
+    }>('/admin/stickers', { method: 'POST', body: fd });
+  },
+  deleteAdminSticker: (id: string) =>
+    request<{ stickers: { id: string; url: string; label: string }[] }>(`/admin/stickers/${id}`, {
+      method: 'DELETE',
+    }),
 };

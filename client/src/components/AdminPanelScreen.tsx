@@ -6,21 +6,28 @@ import {
   Bell,
   Bot,
   Check,
+  ChevronDown,
+  ChevronUp,
   ClipboardCheck,
   ExternalLink,
   Eye,
   FileText,
+  GripVertical,
   HardDrive,
+  Link2,
   MessageCircle,
   MessageSquareHeart,
   Search,
   Settings,
   Shield,
+  Smile,
+  Sparkles,
+  Trash2,
   Users,
   X,
 } from 'lucide-react';
 import { api } from '../api';
-import { CATEGORY_META } from '../constants';
+import { CATEGORY_META, PATCH_NOTES } from '../constants';
 import { openTelegramChat } from '../telegram';
 import type { AdminOverview, Application, GroupChat, User } from '../types';
 import { ProfileDetailModal } from './ProfileDetailModal';
@@ -46,7 +53,7 @@ const OWNER_AWARDS: {
   { key: 'idea_maker', field: 'is_idea_maker', label: 'Ідейник', desc: 'За гарні ідеї', icon: '/badges/badge_bot.svg' },
 ];
 
-type Section = 'menu' | 'stats' | 'storage' | 'polls' | 'chat_audit' | 'premod' | 'group_requests' | 'reports' | 'feedback' | 'users' | 'logs' | 'rules';
+type Section = 'menu' | 'stats' | 'storage' | 'patch_notes' | 'stickers' | 'polls' | 'chat_audit' | 'premod' | 'group_requests' | 'reports' | 'feedback' | 'users' | 'logs' | 'rules';
 
 export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat, onToggleFavorite, onClose }: Props) {
   const [data, setData] = useState<AdminOverview | null>(null);
@@ -66,6 +73,8 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
   const [auditChats, setAuditChats] = useState<
     {
       id: number;
+      from_user_id: number;
+      to_user_id: number;
       from_name: string;
       to_name: string;
       msg_count: number;
@@ -99,6 +108,110 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
   const [loadingStorage, setLoadingStorage] = useState(false);
   const [optimizingStorage, setOptimizingStorage] = useState(false);
   const [optimizeResult, setOptimizeResult] = useState<string>('');
+
+  // Menu reorder state (persisted in localStorage)
+  const DEFAULT_MENU_ORDER = [
+    'stats',
+    'polls',
+    'chat_audit',
+    'premod',
+    'group_requests',
+    'reports',
+    'feedback',
+    'users',
+    'logs',
+    'rules',
+    'patch_notes',
+    'stickers',
+    'storage',
+  ];
+  const [reorderMode, setReorderMode] = useState(false);
+  const [dragMenuId, setDragMenuId] = useState<string | null>(null);
+  const [menuOrder, setMenuOrder] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem('moki_admin_menu_order');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          const merged = parsed.filter((id) => DEFAULT_MENU_ORDER.includes(id));
+          for (const id of DEFAULT_MENU_ORDER) {
+            if (!merged.includes(id)) merged.push(id);
+          }
+          return merged;
+        }
+      }
+    } catch {
+      // Ignore
+    }
+    return DEFAULT_MENU_ORDER;
+  });
+
+  const saveMenuOrder = (next: string[]) => {
+    setMenuOrder(next);
+    try {
+      localStorage.setItem('moki_admin_menu_order', JSON.stringify(next));
+    } catch {
+      // Ignore
+    }
+  };
+
+  const moveMenuItem = (id: string, dir: -1 | 1) => {
+    const idx = menuOrder.indexOf(id);
+    if (idx < 0) return;
+    const target = idx + dir;
+    if (target < 0 || target >= menuOrder.length) return;
+    const next = [...menuOrder];
+    const [item] = next.splice(idx, 1);
+    next.splice(target, 0, item);
+    saveMenuOrder(next);
+  };
+
+  // Patch notes editor state
+  const [patchNotesDraft, setPatchNotesDraft] = useState<
+    { version: string; date: string; title?: string; items: string[] }[]
+  >([]);
+  const [savingPatchNotes, setSavingPatchNotes] = useState(false);
+  const [patchNotesSavedMsg, setPatchNotesSavedMsg] = useState('');
+
+  const loadPatchNotes = async () => {
+    setPatchNotesSavedMsg('');
+    try {
+      const res = await api.getPatchNotes();
+      setPatchNotesDraft(res.notes && res.notes.length > 0 ? res.notes : PATCH_NOTES.map((p) => ({ ...p, items: [...p.items] })));
+    } catch {
+      setPatchNotesDraft(PATCH_NOTES.map((p) => ({ ...p, items: [...p.items] })));
+    }
+  };
+
+  // Custom stickers state
+  const [customStickers, setCustomStickers] = useState<{ id: string; url: string; label: string }[]>([]);
+  const [stickerLabel, setStickerLabel] = useState('');
+  const [uploadingSticker, setUploadingSticker] = useState(false);
+
+  const loadStickers = async () => {
+    try {
+      const res = await api.getCustomStickers();
+      setCustomStickers(res.stickers);
+    } catch {
+      // Ignore
+    }
+  };
+
+  const handleToggleLinksBan = async (userId: number) => {
+    try {
+      const res = await api.toggleAdminLinksBan(userId);
+      setData((prev) =>
+        prev
+          ? {
+              ...prev,
+              users: prev.users.map((u) => (u.id === userId ? { ...u, links_blocked: res.links_blocked } : u)),
+            }
+          : prev
+      );
+    } catch {
+      // Ignore
+    }
+  };
 
   const formatMb = (bytes: number) => `${(bytes / (1024 * 1024)).toFixed(1)} МБ`;
 
@@ -349,84 +462,337 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
               </div>
             )}
 
-            <AdminMenuButton
-              icon={<BarChart3 className="w-5 h-5 text-emerald-300" />}
-              label="Повна статистика"
-              onClick={() => setSection('stats')}
-            />
-            <AdminMenuButton
-              icon={<BarChart3 className="w-5 h-5 text-[#D7BFE8]" />}
-              label={`Опитування спільноти (${data.polls?.length ?? 0})`}
-              badge={data.polls?.filter((p) => p.is_active).length ?? 0}
-              onClick={() => setSection('polls')}
-            />
-            {currentUser.role === 'owner' && (
-              <AdminMenuButton
-                icon={<MessageCircle className="w-5 h-5 text-[#F3B76B]" />}
-                label="Аудит чатів (тільки Власник)"
-                onClick={async () => {
-                  setSection('chat_audit');
-                  setLoadingAudit(true);
-                  try {
-                    const res = await api.getAdminChatAudit();
-                    setAuditChats(res.chats);
-                  } catch {
-                    // Ignore
-                  } finally {
-                    setLoadingAudit(false);
-                  }
-                }}
-              />
-            )}
-            <AdminMenuButton
-              icon={<ClipboardCheck className="w-5 h-5 text-[#D7BFE8]" />}
-              label="Премодерація анкет"
-              badge={data.pending_applications.length}
-              onClick={() => setSection('premod')}
-            />
-            <AdminMenuButton
-              icon={<Users className="w-5 h-5 text-[#9EE7B8]" />}
-              label="Запити на групові чати"
-              badge={groupRequests.length}
-              onClick={() => setSection('group_requests')}
-            />
-            <AdminMenuButton
-              icon={<AlertTriangle className="w-5 h-5 text-[#E47982]" />}
-              label="Скарги"
-              badge={data.reports.filter((r) => r.status === 'open').length}
-              onClick={() => setSection('reports')}
-            />
-            <AdminMenuButton
-              icon={<MessageSquareHeart className="w-5 h-5 text-[#FF859D]" />}
-              label="Зворотній зв'язок"
-              badge={data.feedback?.filter((f) => !f.is_read).length ?? 0}
-              onClick={handleOpenFeedbackSection}
-            />
-            <AdminMenuButton
-              icon={<Users className="w-5 h-5 text-[#D7BFE8]" />}
-              label={`Користувачі (${data.users.length})`}
-              onClick={() => setSection('users')}
-            />
-            <AdminMenuButton
-              icon={<FileText className="w-5 h-5 text-[#D7BFE8]" />}
-              label="Логи модерації"
-              onClick={() => setSection('logs')}
-            />
-            <AdminMenuButton
-              icon={<Settings className="w-5 h-5 text-[#D7BFE8]" />}
-              label="Налаштування правил"
-              onClick={() => setSection('rules')}
-            />
-            <AdminMenuButton
-              icon={<HardDrive className="w-5 h-5 text-[#F3B76B]" />}
-              label="Сховище та оптимізація"
-              onClick={() => {
-                setSection('storage');
-                setOptimizeResult('');
-                loadStorage();
-              }}
-            />
+            <div className="flex items-center justify-between px-1 pt-1">
+              <span className="text-[11px] font-bold text-white/55">Розділи адмінки</span>
+              <button
+                type="button"
+                onClick={() => setReorderMode((v) => !v)}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold cursor-pointer transition ${
+                  reorderMode ? 'bg-emerald-500/25 text-emerald-300' : 'bg-white/10 text-white/75 hover:bg-white/15'
+                }`}
+              >
+                {reorderMode ? '✓ Готово' : '↕️ Порядок плашок'}
+              </button>
+            </div>
+
+            {(() => {
+              const menuDefs: Record<
+                string,
+                { icon: React.ReactNode; label: string; badge?: number; hidden?: boolean; onClick: () => void }
+              > = {
+                stats: {
+                  icon: <BarChart3 className="w-5 h-5 text-emerald-300" />,
+                  label: 'Повна статистика',
+                  onClick: () => setSection('stats'),
+                },
+                polls: {
+                  icon: <BarChart3 className="w-5 h-5 text-[#D7BFE8]" />,
+                  label: `Опитування спільноти (${data.polls?.length ?? 0})`,
+                  badge: data.polls?.filter((p) => p.is_active).length ?? 0,
+                  onClick: () => setSection('polls'),
+                },
+                chat_audit: {
+                  icon: <MessageCircle className="w-5 h-5 text-[#F3B76B]" />,
+                  label: 'Аудит чатів (тільки Власник)',
+                  hidden: currentUser.role !== 'owner',
+                  onClick: async () => {
+                    setSection('chat_audit');
+                    setLoadingAudit(true);
+                    try {
+                      const res = await api.getAdminChatAudit();
+                      setAuditChats(res.chats);
+                    } catch {
+                      // Ignore
+                    } finally {
+                      setLoadingAudit(false);
+                    }
+                  },
+                },
+                premod: {
+                  icon: <ClipboardCheck className="w-5 h-5 text-[#D7BFE8]" />,
+                  label: 'Премодерація анкет',
+                  badge: data.pending_applications.length,
+                  onClick: () => setSection('premod'),
+                },
+                group_requests: {
+                  icon: <Users className="w-5 h-5 text-[#9EE7B8]" />,
+                  label: 'Запити на групові чати',
+                  badge: groupRequests.length,
+                  onClick: () => setSection('group_requests'),
+                },
+                reports: {
+                  icon: <AlertTriangle className="w-5 h-5 text-[#E47982]" />,
+                  label: 'Скарги',
+                  badge: data.reports.filter((r) => r.status === 'open').length,
+                  onClick: () => setSection('reports'),
+                },
+                feedback: {
+                  icon: <MessageSquareHeart className="w-5 h-5 text-[#FF859D]" />,
+                  label: "Зворотній зв'язок",
+                  badge: data.feedback?.filter((f) => !f.is_read).length ?? 0,
+                  onClick: handleOpenFeedbackSection,
+                },
+                users: {
+                  icon: <Users className="w-5 h-5 text-[#D7BFE8]" />,
+                  label: `Користувачі (${data.users.length})`,
+                  onClick: () => setSection('users'),
+                },
+                logs: {
+                  icon: <FileText className="w-5 h-5 text-[#D7BFE8]" />,
+                  label: 'Логи модерації',
+                  onClick: () => setSection('logs'),
+                },
+                rules: {
+                  icon: <Settings className="w-5 h-5 text-[#D7BFE8]" />,
+                  label: 'Налаштування правил',
+                  onClick: () => setSection('rules'),
+                },
+                patch_notes: {
+                  icon: <Sparkles className="w-5 h-5 text-[#D7BFE8]" />,
+                  label: 'Патчноути (опис версій)',
+                  onClick: () => {
+                    setSection('patch_notes');
+                    loadPatchNotes();
+                  },
+                },
+                stickers: {
+                  icon: <Smile className="w-5 h-5 text-[#F3B76B]" />,
+                  label: 'Пул стікерів MOKI',
+                  onClick: () => {
+                    setSection('stickers');
+                    loadStickers();
+                  },
+                },
+                storage: {
+                  icon: <HardDrive className="w-5 h-5 text-[#F3B76B]" />,
+                  label: 'Сховище та оптимізація',
+                  onClick: () => {
+                    setSection('storage');
+                    setOptimizeResult('');
+                    loadStorage();
+                  },
+                },
+              };
+
+              return menuOrder.map((id) => {
+                const item = menuDefs[id];
+                if (!item || item.hidden) return null;
+                if (!reorderMode) {
+                  return (
+                    <AdminMenuButton
+                      key={id}
+                      icon={item.icon}
+                      label={item.label}
+                      badge={item.badge}
+                      onClick={item.onClick}
+                    />
+                  );
+                }
+                return (
+                  <div
+                    key={id}
+                    draggable
+                    onDragStart={() => setDragMenuId(id)}
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={() => {
+                      if (!dragMenuId || dragMenuId === id) return;
+                      const from = menuOrder.indexOf(dragMenuId);
+                      const to = menuOrder.indexOf(id);
+                      if (from < 0 || to < 0) return;
+                      const next = [...menuOrder];
+                      const [moved] = next.splice(from, 1);
+                      next.splice(to, 0, moved);
+                      saveMenuOrder(next);
+                      setDragMenuId(null);
+                    }}
+                    className="w-full px-3 py-3 rounded-2xl bg-[#342C47] border border-dashed border-white/25 flex items-center justify-between gap-2"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <GripVertical className="w-4 h-4 text-white/45 shrink-0 cursor-grab" />
+                      {item.icon}
+                      <span className="font-bold text-sm truncate">{item.label}</span>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => moveMenuItem(id, -1)}
+                        className="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer"
+                      >
+                        <ChevronUp className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => moveMenuItem(id, 1)}
+                        className="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer"
+                      >
+                        <ChevronDown className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              });
+            })()}
           </>
+        ) : section === 'patch_notes' ? (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="text-sm font-extrabold">✨ Редактор патчноутів</div>
+              <button
+                type="button"
+                onClick={() =>
+                  setPatchNotesDraft((prev) => [
+                    { version: 'v0.6.1', date: 'Сьогодні', title: 'Нове оновлення', items: [''] },
+                    ...prev,
+                  ])
+                }
+                className="px-3 py-1.5 rounded-xl bg-[#6C53A8] text-white text-xs font-extrabold cursor-pointer"
+              >
+                + Додати версію
+              </button>
+            </div>
+            {patchNotesDraft.map((patch, idx) => (
+              <div key={idx} className="rounded-2xl bg-[#342C47] p-3.5 border border-white/10 space-y-2 text-xs">
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    value={patch.version}
+                    onChange={(e) =>
+                      setPatchNotesDraft((prev) =>
+                        prev.map((p, i) => (i === idx ? { ...p, version: e.target.value } : p))
+                      )
+                    }
+                    placeholder="Версія (напр. v0.6.1)"
+                    className="px-2.5 py-1.5 rounded-xl bg-[#262034] border border-white/15 font-bold"
+                  />
+                  <input
+                    value={patch.date}
+                    onChange={(e) =>
+                      setPatchNotesDraft((prev) =>
+                        prev.map((p, i) => (i === idx ? { ...p, date: e.target.value } : p))
+                      )
+                    }
+                    placeholder="Дата"
+                    className="px-2.5 py-1.5 rounded-xl bg-[#262034] border border-white/15"
+                  />
+                </div>
+                <input
+                  value={patch.title ?? ''}
+                  onChange={(e) =>
+                    setPatchNotesDraft((prev) =>
+                      prev.map((p, i) => (i === idx ? { ...p, title: e.target.value } : p))
+                    )
+                  }
+                  placeholder="Заголовок версії"
+                  className="w-full px-2.5 py-1.5 rounded-xl bg-[#262034] border border-white/15 font-extrabold"
+                />
+                <textarea
+                  rows={4}
+                  value={patch.items.join('\n')}
+                  onChange={(e) =>
+                    setPatchNotesDraft((prev) =>
+                      prev.map((p, i) => (i === idx ? { ...p, items: e.target.value.split('\n') } : p))
+                    )
+                  }
+                  placeholder="Кожен пункт з нового рядка"
+                  className="w-full px-2.5 py-1.5 rounded-xl bg-[#262034] border border-white/15 leading-relaxed"
+                />
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setPatchNotesDraft((prev) => prev.filter((_, i) => i !== idx))}
+                    className="px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-300 text-[11px] font-bold cursor-pointer"
+                  >
+                    Видалити версію
+                  </button>
+                </div>
+              </div>
+            ))}
+            <button
+              type="button"
+              disabled={savingPatchNotes}
+              onClick={async () => {
+                setSavingPatchNotes(true);
+                setPatchNotesSavedMsg('');
+                try {
+                  const res = await api.saveAdminPatchNotes(patchNotesDraft);
+                  setPatchNotesDraft(res.notes);
+                  setPatchNotesSavedMsg('Збережено! Користувачі вже бачать оновлений патчноут.');
+                } catch (err) {
+                  setPatchNotesSavedMsg(err instanceof Error ? err.message : 'Помилка збереження');
+                } finally {
+                  setSavingPatchNotes(false);
+                }
+              }}
+              className="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-600 disabled:opacity-50 text-white font-extrabold text-xs cursor-pointer"
+            >
+              {savingPatchNotes ? 'Збереження...' : '💾 Зберегти патчноути'}
+            </button>
+            {patchNotesSavedMsg && (
+              <div className="rounded-xl bg-emerald-500/15 border border-emerald-400/30 p-2.5 text-xs font-bold text-emerald-200">
+                {patchNotesSavedMsg}
+              </div>
+            )}
+          </div>
+        ) : section === 'stickers' ? (
+          <div className="space-y-3">
+            <div className="rounded-2xl bg-[#342C47] p-4 border border-white/10 space-y-2.5 text-xs">
+              <div className="text-sm font-extrabold">🎨 Завантажити новий стікер у пул</div>
+              <input
+                value={stickerLabel}
+                onChange={(e) => setStickerLabel(e.target.value)}
+                placeholder="Назва стікера (напр. Лапка MOKI)"
+                className="w-full px-3 py-2 rounded-xl bg-[#262034] border border-white/15"
+              />
+              <label className="relative overflow-hidden w-full py-2.5 rounded-xl bg-[#6C53A8] hover:bg-[#5D4696] text-white font-extrabold text-xs flex items-center justify-center cursor-pointer">
+                <span>{uploadingSticker ? 'Завантаження...' : 'Обрати файл (SVG, PNG, WebP, GIF)'}</span>
+                <input
+                  type="file"
+                  accept="image/*,.svg"
+                  disabled={uploadingSticker}
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    setUploadingSticker(true);
+                    try {
+                      const res = await api.uploadAdminSticker(file, stickerLabel.trim() || file.name.replace(/\.[^.]+$/, ''));
+                      setCustomStickers(res.stickers);
+                      setStickerLabel('');
+                    } finally {
+                      setUploadingSticker(false);
+                      e.target.value = '';
+                    }
+                  }}
+                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                />
+              </label>
+            </div>
+
+            <div className="rounded-2xl bg-[#342C47] p-4 border border-white/10 space-y-2 text-xs">
+              <div className="text-sm font-extrabold">Додані стікери ({customStickers.length})</div>
+              {customStickers.length === 0 ? (
+                <div className="text-white/55">Поки що кастомних стікерів немає (працюють стандартні 4).</div>
+              ) : (
+                <div className="grid grid-cols-3 gap-2">
+                  {customStickers.map((st) => (
+                    <div key={st.id} className="rounded-xl bg-[#262034] p-2 flex flex-col items-center gap-1.5 border border-white/10">
+                      <img src={st.url} alt={st.label} className="w-14 h-14 object-contain" />
+                      <div className="text-[10px] font-bold truncate w-full text-center">{st.label}</div>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const res = await api.deleteAdminSticker(st.id);
+                          setCustomStickers(res.stickers);
+                        }}
+                        className="w-full py-1 rounded-lg bg-rose-500/20 text-rose-300 text-[10px] font-bold flex items-center justify-center gap-1 cursor-pointer"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                        Видалити
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
         ) : section === 'storage' ? (
           <div className="space-y-3">
             <div className="rounded-2xl bg-[#342C47] p-4 border border-white/10 space-y-2.5 text-xs">
@@ -743,13 +1109,44 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
                       className="w-full p-3 text-left flex items-center justify-between gap-2 cursor-pointer hover:bg-white/5"
                     >
                       <div className="min-w-0">
-                        <div className="text-xs font-extrabold text-[#FBF7F2] truncate">
-                          {ch.from_name} ↔ {ch.to_name}
+                        <div className="text-xs font-extrabold text-[#FBF7F2] flex items-center gap-1 flex-wrap">
+                          <span
+                            role="button"
+                            tabIndex={0}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setUserSearch(ch.from_name);
+                              setSection('users');
+                            }}
+                            className="underline decoration-dotted hover:text-[#D7BFE8] cursor-pointer"
+                            title="Перейти до профілю"
+                          >
+                            {ch.from_name}
+                          </span>
+                          <span className="text-white/50">↔</span>
+                          <span
+                            role="button"
+                            tabIndex={0}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setUserSearch(ch.to_name);
+                              setSection('users');
+                            }}
+                            className="underline decoration-dotted hover:text-[#D7BFE8] cursor-pointer"
+                            title="Перейти до профілю"
+                          >
+                            {ch.to_name}
+                          </span>
                         </div>
                         <div className="text-[10px] text-white/65 flex flex-wrap gap-2 mt-0.5">
                           <span>Пов.: {ch.msg_count}</span>
                           <span>· Сер. довжина: {ch.avg_len} симв.</span>
                           <span>· Учасників писали: {ch.senders_count}/2</span>
+                          {ch.last_msg_at && (
+                            <span className="text-[#D7BFE8]">
+                              · 🕒 {ch.last_msg_at.slice(0, 16).replace('T', ' ')}
+                            </span>
+                          )}
                         </div>
                       </div>
                       <div className="flex items-center gap-1 shrink-0">
@@ -1340,14 +1737,29 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
                             </button>
 
                             {(currentUser.role === 'owner' || u.role === 'user') && (
-                              <button
-                                onClick={() => handleToggleBan(u.id)}
-                                className={`px-3 py-1.5 rounded-xl text-[11px] font-extrabold cursor-pointer ${
-                                  u.is_banned ? 'bg-emerald-600 text-white' : 'bg-[#E47982]/25 text-[#F6A5AC]'
-                                }`}
-                              >
-                                {u.is_banned ? 'Розбан' : 'Бан'}
-                              </button>
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleLinksBan(u.id)}
+                                  title="Заборонити/дозволити надсилання посилань у чатах"
+                                  className={`px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold cursor-pointer flex items-center gap-1 ${
+                                    u.links_blocked
+                                      ? 'bg-amber-500/30 border border-amber-400/50 text-amber-200'
+                                      : 'bg-white/10 text-white/75 hover:bg-white/15'
+                                  }`}
+                                >
+                                  <Link2 className="w-3 h-3" />
+                                  {u.links_blocked ? 'Без лінків' : 'Лінки ОК'}
+                                </button>
+                                <button
+                                  onClick={() => handleToggleBan(u.id)}
+                                  className={`px-3 py-1.5 rounded-xl text-[11px] font-extrabold cursor-pointer ${
+                                    u.is_banned ? 'bg-emerald-600 text-white' : 'bg-[#E47982]/25 text-[#F6A5AC]'
+                                  }`}
+                                >
+                                  {u.is_banned ? 'Розбан' : 'Бан'}
+                                </button>
+                              </>
                             )}
                           </div>
 

@@ -1,4 +1,4 @@
-﻿import { useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { BookOpen, Coffee, ExternalLink, ImagePlus, MessageSquareHeart, Moon, Share2, Snowflake, Sparkles, Sun, X } from 'lucide-react';
 import { api } from '../api';
@@ -49,7 +49,19 @@ export function SettingsModal({
     user.group_notifications_enabled ?? true
   );
   const [showChangelog, setShowChangelog] = useState(false);
+  const [patchNotes, setPatchNotes] = useState<{ version: string; date: string; title?: string; items: string[] }[]>(
+    () => PATCH_NOTES.map((p) => ({ ...p, items: [...p.items] }))
+  );
   const bionicEnabled = useBionicReading();
+
+  useEffect(() => {
+    api
+      .getPatchNotes()
+      .then((res) => {
+        if (res.notes && res.notes.length > 0) setPatchNotes(res.notes);
+      })
+      .catch(() => {});
+  }, []);
 
   const handleUploadCover = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -356,7 +368,7 @@ export function SettingsModal({
               Що нового в MOKI (Патчноути)
             </span>
             <span className="px-2 py-0.5 rounded-full bg-[#EDE6F7] text-[#5B4196] text-[10px]">
-              {PATCH_NOTES[0].version}
+              {patchNotes[0]?.version ?? PATCH_NOTES[0].version}
             </span>
           </button>
 
@@ -423,7 +435,7 @@ export function SettingsModal({
               </button>
             </div>
             <div className="flex-1 overflow-y-auto p-4 space-y-4">
-              {PATCH_NOTES.map((patch) => (
+              {patchNotes.map((patch) => (
                 <div key={patch.version} className="space-y-1.5">
                   <div className="flex items-center justify-between">
                     <span className="px-2.5 py-0.5 rounded-full bg-[#6C53A8] text-white text-xs font-extrabold">

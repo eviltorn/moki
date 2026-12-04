@@ -395,6 +395,9 @@ export function registerChatRoutes(api: ApiRouter, ctx: RouteContext): void {
     const { stored: imageUrl, urls: imageUrls } = serializeChatImages(body);
     const rawReplyId = body.reply_to_id ? Number(body.reply_to_id) : null;
     if (!text && imageUrls.length === 0) return c.json({ error: 'Повідомлення порожнє' }, 400);
+    if (me.links_blocked && text && containsLinksOrMentions(text)) {
+      return c.json({ error: 'Вам обмежено надсилання посилань та контактів у чатах.' }, 403);
+    }
     if (!me.is_admin && text && containsLinksOrMentions(text)) {
       return c.json(
         {
@@ -540,6 +543,9 @@ export function registerChatRoutes(api: ApiRouter, ctx: RouteContext): void {
     const body = await c.req.json();
     const text = String(body.text ?? '').trim().slice(0, 600);
     if (!text) return c.json({ error: 'Текст повідомлення не може бути порожнім' }, 400);
+    if (me.links_blocked && containsLinksOrMentions(text)) {
+      return c.json({ error: 'Вам обмежено надсилання посилань та контактів у чатах.' }, 403);
+    }
     if (containsLinksOrMentions(text)) {
       return c.json(
         {

@@ -674,6 +674,8 @@ export function registerAdminRoutes(api: ApiRouter, ctx: RouteContext): void {
       const tgShared = Boolean(r.from_shared_tg) || Boolean(r.to_shared_tg);
       return {
         id: Number(r.id),
+        from_user_id: Number(r.from_user_id),
+        to_user_id: Number(r.to_user_id),
         from_name: String(r.from_name ?? ''),
         to_name: String(r.to_name ?? ''),
         msg_count: msgCount,
@@ -902,6 +904,104 @@ export function registerAdminRoutes(api: ApiRouter, ctx: RouteContext): void {
     } finally {
       storageOptimizeRunning = false;
     }
+  });
+
+  // --- Toggle Links Ban for Individual User ---
+  api.post('/admin/users/:id/toggle-links-ban', (c) => {
+    const admin = c.get('user');
+    const targetId = Number(c.req.param('id'));
+    const target = getUserById(targetId);
+    if (!target) return c.json({ error: 'Користувача не знайдено' }, 404);
+    const nextVal = target.links_blocked ? 0 : 1;
+    db.prepare('UPDATE users SET links_blocked = ? WHERE id = ?').run(nextVal, targetId);
+    addModerationLog(
+      admin.id,
+      admin.display_name,
+      nextVal ? 'Заборонив посилання' : 'Дозволив посилання',
+      `${target.display_name} (#${targetId})`
+    );
+    return c.json({ links_blocked: Boolean(nextVal) });
+  });
+
+  // --- Custom Patch Notes (editable from Admin) ---
+  api.put('/admin/patch-notes', async (c) => {
+    const admin = c.get('user');
+    const body = await c.req.json();
+    const notes = Array.isArray(body.notes) ? body.notes : null;
+    if (!notes) return c.json({ error: 'Некоректний формат патчноутів' }, 400);
+    const cleaned = notes
+      .slice(0, 30)
+      .map((n: Record<string, unknown>) => ({
+        version: String(n.version ?? '').trim().slice(0, 32),
+        date: String(n.date ?? '').trim().slice(0, 32),
+        title: String(n.title ?? '').trim().slice(0, 100),
+        items: Array.isArray(n.items)
+          ? n.items.map((it) => String(it ?? '').trim().slice(0, 260)).filter(Boolean).slice(0, 25)
+          : [],
+      }))
+      .filter((n: { version: string; title: string }) => n.version && n.title);
+    setSetting('custom_patch_notes', JSON.stringify(cleaned));
+    addModerationLog(admin.id, admin.display_name, 'Оновив патчноути', `Версій: ${cleaned.length}`);
+    return c.json({ notes: cleaned });
+  });
+
+  // --- Custom Stickers Pool (upload/delete by Admin) ---
+  api.post('/admin/stickers', async (c) => {
+    const admin = c.get('user');
+    const formData = await c.req.formData();
+    const file = formData.get('file');
+    const label = String(formData.get('label') ?? '').trim().slice(0, 40) || 'Стікер';
+    if (!(file instanceof File)) {
+      return c.json({ error: 'Файл стікера не передано' }, 400);
+    }
+    const buf = Buffer.from(await file.arrayBuffer());
+    if (buf.length > 4 * 1024 * 1024) {
+      return c.json({ error: 'Стікер завеликий (максимум 4 МБ)' }, 400);
+    }
+    const isSvg = file.name.toLowerCase().endsWith('.svg') || file.type === 'image/svg+xml';
+    const ext = isSvg ? '.svg' : detectRealImageExt(buf);
+    if (!ext) {
+      return c.json({ error: 'Підтримуються лише SVG, PNG, WebP або GIF' }, 400);
+    }
+    const stickersDir = path.join(UPLOADS_DIR, 'stickers');
+    fs.mkdirSync(stickersDir, { recursive: true });
+    const id = `custom_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const filename = `${id}${ext}`;
+    await fs.promises.writeFile(path.join(stickersDir, filename), buf);
+    const url = `/uploads/stickers/${filename}`;
+
+    let list: { id: string; url: string; label: string }[] = [];
+    try {
+      const raw = getSetting('custom_stickers', '');
+      if (raw) list = JSON.parse(raw);
+    } catch {
+      list = [];
+    }
+    list.push({ id, url, label });
+    setSetting('custom_stickers', JSON.stringify(list));
+    addModerationLog(admin.id, admin.display_name, 'Додав стікер', label);
+    return c.json({ sticker: { id, url, label }, stickers: list }, 201);
+  });
+
+  api.delete('/admin/stickers/:id', (c) => {
+    const admin = c.get('user');
+    const sid = c.req.param('id');
+    let list: { id: string; url: string; label: string }[] = [];
+    try {
+      const raw = getSetting('custom_stickers', '');
+      if (raw) list = JSON.parse(raw);
+    } catch {
+      list = [];
+    }
+    const target = list.find((s) => s.id === sid);
+    const next = list.filter((s) => s.id !== sid);
+    setSetting('custom_stickers', JSON.stringify(next));
+    if (target?.url.startsWith('/uploads/stickers/')) {
+      const filePath = path.join(UPLOADS_DIR, 'stickers', path.basename(target.url));
+      fs.promises.unlink(filePath).catch(() => {});
+    }
+    addModerationLog(admin.id, admin.display_name, 'Видалив стікер', target?.label ?? sid);
+    return c.json({ stickers: next });
   });
 
 }

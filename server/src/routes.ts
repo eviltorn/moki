@@ -1293,6 +1293,34 @@ export function createApiRoutes(): Hono<Env> {
     return c.json({ url: `/uploads/voices/${filename}` }, 201);
   });
 
+  // --- Dynamic Patch Notes & Custom Stickers ---
+  api.get('/patch-notes', (c) => {
+    let notes = null;
+    try {
+      const raw = getSetting('custom_patch_notes', '');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) notes = parsed;
+      }
+    } catch {
+      // Ignore
+    }
+    return c.json({ notes });
+  });
+
+  api.get('/stickers', (c) => {
+    let stickers: { id: string; url: string; label: string }[] = [];
+    try {
+      const raw = getSetting('custom_stickers', '');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) stickers = parsed;
+      }
+    } catch {
+      stickers = [];
+    }
+    return c.json({ stickers });
+  });
 
   registerAdminRoutes(api, ctx);
   registerChallengeRoutes(api);

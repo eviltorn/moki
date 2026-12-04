@@ -42,6 +42,18 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
   const [attachedImages, setAttachedImages] = useState<string[]>([]);
   const [uploadingImg, setUploadingImg] = useState(false);
   const [showStickers, setShowStickers] = useState(false);
+  const [stickers, setStickers] = useState(MOKI_STICKERS);
+
+  useEffect(() => {
+    api
+      .getCustomStickers()
+      .then((res) => {
+        if (res.stickers && res.stickers.length > 0) {
+          setStickers([...MOKI_STICKERS, ...res.stickers]);
+        }
+      })
+      .catch(() => {});
+  }, []);
   const [editingMsg, setEditingMsg] = useState<ChatMessage | null>(null);
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const [highlightedMsgId, setHighlightedMsgId] = useState<number | null>(null);
@@ -816,7 +828,7 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
             </button>
           </div>
           <div className="grid grid-cols-4 gap-2">
-            {MOKI_STICKERS.map((st) => (
+            {stickers.map((st) => (
               <button
                 key={st.id}
                 type="button"

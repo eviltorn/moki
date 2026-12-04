@@ -266,6 +266,7 @@ db.exec(`
 ensureColumn('users', 'badge_changes_count', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('users', 'initial_age', 'INTEGER DEFAULT NULL');
 ensureColumn('users', 'is_verified', 'INTEGER NOT NULL DEFAULT 0');
+ensureColumn('users', 'links_blocked', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('users', 'profile_link', "TEXT NOT NULL DEFAULT ''");
 ensureColumn('users', 'birthday', "TEXT NOT NULL DEFAULT ''");
 ensureColumn('users', 'group_muted_until', "TEXT NOT NULL DEFAULT ''");
@@ -401,6 +402,7 @@ export function mapUser(row: Record<string, unknown>): User {
     is_bug_hunter: Boolean(row.is_bug_hunter),
     is_idea_maker: Boolean(row.is_idea_maker),
     is_verified: Boolean(row.is_verified),
+    links_blocked: Boolean(row.links_blocked),
     profile_link: String(row.profile_link ?? ''),
     birthday: String(row.birthday ?? ''),
     is_birthday_today: Boolean(row.birthday && String(row.birthday) === getKyivTodayParts().mmdd),

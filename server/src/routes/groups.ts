@@ -551,6 +551,9 @@ export function registerGroupRoutes(api: ApiRouter, ctx: RouteContext): void {
     const voiceDuration = Math.max(0, Math.min(180, Math.round(Number(body.voice_duration ?? 0) || 0)));
     const replyToId = body.reply_to_id ? Number(body.reply_to_id) : null;
     if (!text && imageUrls.length === 0 && !rawVoiceUrl) return c.json({ error: 'Повідомлення порожнє' }, 400);
+    if (me.links_blocked && text && containsLinksOrMentions(text)) {
+      return c.json({ error: 'Вам обмежено надсилання посилань у чатах.' }, 403);
+    }
 
     // Check global group mute (admins/moderators are exempt)
     if (!me.is_admin && me.group_muted_until) {
@@ -1012,6 +1015,9 @@ export function registerGroupRoutes(api: ApiRouter, ctx: RouteContext): void {
     const body = await c.req.json();
     const text = String(body.text ?? '').trim().slice(0, 600);
     if (!text) return c.json({ error: 'Текст не може бути порожнім' }, 400);
+    if (me.links_blocked && containsLinksOrMentions(text)) {
+      return c.json({ error: 'Вам обмежено надсилання посилань у чатах.' }, 403);
+    }
     if (!me.is_admin && containsLinksOrMentions(text)) {
       return c.json({ error: 'Посилання та @згадки заборонені у груповому чаті.' }, 400);
     }
