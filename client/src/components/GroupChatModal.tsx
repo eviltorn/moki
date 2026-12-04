@@ -53,7 +53,25 @@ export function GroupChatModal({
   const [members, setMembers] = useState<GroupChatMember[]>([]);
   const [typingUsers, setTypingUsers] = useState<{ id: number; name: string }[]>([]);
   const [maxOtherReadMsgId, setMaxOtherReadMsgId] = useState(0);
-  const [messages, setMessages] = useState<GroupChatMessage[]>([]);
+  const [messages, setMessages] = useState<GroupChatMessage[]>(() => {
+    try {
+      const raw = sessionStorage.getItem(`moki_group_msgs_${initialGroup.id}`);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {
+      // Ignore
+    }
+    return [];
+  });
+  const [loadingMessages, setLoadingMessages] = useState(() => {
+    try {
+      return !sessionStorage.getItem(`moki_group_msgs_${initialGroup.id}`);
+    } catch {
+      return true;
+    }
+  });
   const [visibleCount, setVisibleCount] = useState(40);
   const [text, setText] = useState('');
   const [attachedImages, setAttachedImages] = useState<string[]>([]);
@@ -139,6 +157,12 @@ export function GroupChatModal({
     try {
       const wasNearBottom = isNearBottom();
       const data = await api.getGroupMessages(initialGroup.id);
+      setLoadingMessages(false);
+      try {
+        sessionStorage.setItem(`moki_group_msgs_${initialGroup.id}`, JSON.stringify(data.messages.slice(-40)));
+      } catch {
+        // Ignore quota errors
+      }
       setGroupTitle(data.group.title);
       setGroupDesc(data.group.description);
       setMemberCount(data.group.member_count);
@@ -762,7 +786,7 @@ export function GroupChatModal({
       >
         {messages.length === 0 && (
           <div className="text-center text-xs text-[#8C829E] py-8">
-            Поки що повідомлень немає. Почніть спілкування першими!
+            {loadingMessages ? 'Завантаження повідомлень...' : 'Поки що повідомлень немає. Почніть спілкування першими!'}
           </div>
         )}
 

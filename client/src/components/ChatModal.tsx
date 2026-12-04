@@ -37,7 +37,18 @@ const MOKI_STICKERS = [
 
 export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-50', onClose, onOpenUserProfile }: Props) {
   const [resp, setResp] = useState<AppResponse>(initialResponse);
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [messages, setMessages] = useState<ChatMessage[]>(() => {
+    try {
+      const raw = sessionStorage.getItem(`moki_dm_msgs_${initialResponse.id}`);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {
+      // Ignore
+    }
+    return [];
+  });
   const [text, setText] = useState('');
   const [attachedImages, setAttachedImages] = useState<string[]>([]);
   const [uploadingImg, setUploadingImg] = useState(false);
@@ -133,6 +144,11 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
     try {
       const wasNearBottom = isNearBottom();
       const data = await api.getChatMessages(resp.id);
+      try {
+        sessionStorage.setItem(`moki_dm_msgs_${resp.id}`, JSON.stringify(data.messages.slice(-40)));
+      } catch {
+        // Ignore quota errors
+      }
       setResp(data.response);
       setMessages(data.messages);
       setPeerTyping(Boolean(data.peer_typing));
