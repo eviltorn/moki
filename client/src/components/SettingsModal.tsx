@@ -1,4 +1,5 @@
 ﻿import { useEffect, useState } from 'react';
+import { ImageCropModal } from './ImageCropModal';
 import { motion } from 'framer-motion';
 import { BookOpen, Coffee, ExternalLink, ImagePlus, MessageSquareHeart, Moon, Share2, Snowflake, Sparkles, Sun, X } from 'lucide-react';
 import { api } from '../api';
@@ -63,35 +64,43 @@ export function SettingsModal({
       .catch(() => {});
   }, []);
 
-  const handleUploadCover = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const [cropTask, setCropTask] = useState<{ file: File; kind: 'cover' | 'avatar' } | null>(null);
+
+  const handleUploadCover = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
-    setUploadingCover(true);
-    setUploadError('');
-    try {
-      const res = await api.uploadImage(file);
-      await onUpdateUser({ cover_url: res.url });
-    } catch (err) {
-      setUploadError(err instanceof Error ? err.message : 'Не вдалося оновити шапку');
-    } finally {
-      setUploadingCover(false);
-      e.target.value = '';
+    if (file.type === 'image/gif') {
+      uploadCroppedFile(file, 'cover');
+      return;
     }
+    setCropTask({ file, kind: 'cover' });
   };
 
-  const handleUploadAvatar = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleUploadAvatar = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
-    setUploadingAvatar(true);
+    if (file.type === 'image/gif') {
+      uploadCroppedFile(file, 'avatar');
+      return;
+    }
+    setCropTask({ file, kind: 'avatar' });
+  };
+
+  const uploadCroppedFile = async (file: File, kind: 'cover' | 'avatar') => {
+    setCropTask(null);
     setUploadError('');
+    if (kind === 'cover') setUploadingCover(true);
+    else setUploadingAvatar(true);
     try {
       const res = await api.uploadImage(file);
-      await onUpdateUser({ avatar_url: res.url });
+      await onUpdateUser(kind === 'cover' ? { cover_url: res.url } : { avatar_url: res.url });
     } catch (err) {
-      setUploadError(err instanceof Error ? err.message : 'Не вдалося оновити аватар');
+      setUploadError(err instanceof Error ? err.message : 'Не вдалося оновити зображення');
     } finally {
-      setUploadingAvatar(false);
-      e.target.value = '';
+      if (kind === 'cover') setUploadingCover(false);
+      else setUploadingAvatar(false);
     }
   };
 
@@ -464,6 +473,18 @@ export function SettingsModal({
             </div>
           </div>
         </div>
+      )}
+      {cropTask && (
+        <ImageCropModal
+          file={cropTask.file}
+          aspect={cropTask.kind === 'cover' ? 3 : 1}
+          outputWidth={cropTask.kind === 'cover' ? 1200 : 512}
+          outputHeight={cropTask.kind === 'cover' ? 400 : 512}
+          circle={cropTask.kind === 'avatar'}
+          title={cropTask.kind === 'cover' ? 'Налаштувати шапку (3:1)' : 'Налаштувати аватар'}
+          onCancel={() => setCropTask(null)}
+          onConfirm={(cropped) => uploadCroppedFile(cropped, cropTask.kind)}
+        />
       )}
     </motion.div>
   );
