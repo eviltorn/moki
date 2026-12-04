@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ArrowLeft, AtSign, Bell, BellOff, Check, CheckCheck, ImagePlus, LogOut, Mic, Pencil, Reply, Send, Shield, Smile, Trash2, User as UserIcon, Users, X } from 'lucide-react';
 import { api } from '../api';
@@ -148,8 +148,21 @@ export function GroupChatModal({
     return el.scrollHeight - el.scrollTop - el.clientHeight < 150;
   };
 
+  const initialScrolledRef = useRef(false);
+
+  useLayoutEffect(() => {
+    if (!initialScrolledRef.current && messages.length > 0 && listRef.current) {
+      listRef.current.scrollTop = listRef.current.scrollHeight;
+      initialScrolledRef.current = true;
+    }
+  }, [messages.length]);
+
   const scrollToBottom = (smooth = false) => {
     setNewBelowCount(0);
+    if (!smooth && listRef.current) {
+      listRef.current.scrollTop = listRef.current.scrollHeight;
+      return;
+    }
     setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto' }), 40);
   };
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ArrowLeft, Check, CheckCheck, ExternalLink, ImagePlus, Lock, Pencil, Reply, Send, Share2, Smile, Trash2, X } from 'lucide-react';
 import { api } from '../api';
@@ -133,8 +133,21 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
     return el.scrollHeight - el.scrollTop - el.clientHeight < 150;
   };
 
+  const initialScrolledRef = useRef(false);
+
+  useLayoutEffect(() => {
+    if (!initialScrolledRef.current && messages.length > 0 && listRef.current) {
+      listRef.current.scrollTop = listRef.current.scrollHeight;
+      initialScrolledRef.current = true;
+    }
+  }, [messages.length]);
+
   const scrollToBottom = (smooth = true) => {
     setNewBelowCount(0);
+    if (!smooth && listRef.current) {
+      listRef.current.scrollTop = listRef.current.scrollHeight;
+      return;
+    }
     setTimeout(() => {
       bottomRef.current?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto' });
     }, 60);
