@@ -382,8 +382,6 @@ export function GroupChatModal({
       handleReact(msgId, '❤️');
     } else {
       lastTapRef.current = { msgId, time: now };
-      haptic('light');
-      setActiveActionMsgId((cur) => (cur === msgId ? null : msgId));
     }
   };
 
