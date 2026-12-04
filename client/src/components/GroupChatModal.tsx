@@ -830,7 +830,8 @@ export function GroupChatModal({
         {(messages.length > visibleCount ? messages.slice(-visibleCount) : messages).map((m, msgIdx) => {
           const isMe = m.sender_id === currentUserId;
           const imgs = m.image_urls && m.image_urls.length > 0 ? m.image_urls : m.image_url ? [m.image_url] : [];
-          const isSticker = imgs.length === 1 && imgs[0].startsWith('/stickers/') && !m.text && !m.reply_to;
+          const isStickerUrl = (u?: string) => Boolean(u && (u.startsWith('/stickers/') || u.startsWith('/uploads/stickers/')));
+          const isSticker = imgs.length === 1 && isStickerUrl(imgs[0]) && !m.text && !m.reply_to;
           const isHighlighted = highlightedMsgId === m.id;
           const reactions = m.reactions ?? {};
           const groupedReactions = Object.values(reactions).reduce<Record<string, number>>((acc, em) => {
@@ -927,7 +928,7 @@ export function GroupChatModal({
                     </button>
                   )}
                   {imgs.length === 1 &&
-                    (imgs[0].startsWith('/stickers/') ? (
+                    (isStickerUrl(imgs[0]) ? (
                       <img
                         src={imgs[0]}
                         alt="Стікер"
@@ -1179,7 +1180,7 @@ export function GroupChatModal({
             <div className="min-w-0">
               <div className="text-[11px] font-extrabold truncate">Відповідь для {replyTo.sender_name}</div>
               <div className="text-[10px] opacity-75 truncate">
-                {replyTo.text || (replyTo.image_url?.startsWith('/stickers/') ? '✨ Стікер' : '🖼️ Зображення')}
+                {replyTo.text || (replyTo.image_url?.startsWith('/stickers/') || replyTo.image_url?.startsWith('/uploads/stickers/') ? '✨ Стікер' : '🖼️ Зображення')}
               </div>
             </div>
           </div>

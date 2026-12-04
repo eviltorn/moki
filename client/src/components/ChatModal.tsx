@@ -555,7 +555,8 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
             const showPicker = activeReactionMsgId === m.id;
 
             const imgs = m.image_urls && m.image_urls.length > 0 ? m.image_urls : m.image_url ? [m.image_url] : [];
-            const isStickerOnly = imgs.length === 1 && imgs[0].startsWith('/stickers/') && !m.text && !m.reply_to;
+            const isStickerUrl = (u?: string) => Boolean(u && (u.startsWith('/stickers/') || u.startsWith('/uploads/stickers/')));
+            const isStickerOnly = imgs.length === 1 && isStickerUrl(imgs[0]) && !m.text && !m.reply_to;
             const isHighlighted = highlightedMsgId === m.id;
 
             return (
@@ -629,7 +630,7 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
                           <div className="truncate opacity-80">
                             {m.reply_to.text
                               ? m.reply_to.text
-                              : m.reply_to.image_url?.startsWith('/stickers/')
+                              : isStickerUrl(m.reply_to.image_url)
                               ? '✨ Стікер'
                               : '🖼️ Зображення'}
                           </div>
@@ -641,12 +642,12 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
                           alt="Chat attachment"
                           onClick={(e) => {
                             e.stopPropagation();
-                            if (!imgs[0].startsWith('/stickers/')) {
+                            if (!isStickerUrl(imgs[0])) {
                               setLightboxState({ images: imgs, index: 0 });
                             }
                           }}
                           className={
-                            imgs[0].startsWith('/stickers/')
+                            isStickerUrl(imgs[0])
                               ? 'w-24 h-24 object-contain mx-auto my-1'
                               : 'rounded-xl max-h-60 w-full object-cover cursor-zoom-in'
                           }
@@ -749,7 +750,7 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
               <div className="text-[11px] text-[#4A415D] truncate">
                 {replyTo.text
                   ? replyTo.text
-                  : replyTo.image_url?.startsWith('/stickers/')
+                  : replyTo.image_url?.startsWith('/stickers/') || replyTo.image_url?.startsWith('/uploads/stickers/')
                   ? '✨ Стікер'
                   : '🖼️ Зображення'}
               </div>
