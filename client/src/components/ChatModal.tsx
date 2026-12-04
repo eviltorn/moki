@@ -446,6 +446,14 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
                 <Lock className="w-3 h-3" />
                 TG {messages.length}/10
               </button>
+            ) : currentUser.links_blocked ? (
+              <span
+                title="Обмежено адміністратором"
+                className="px-2.5 py-1.5 rounded-xl bg-white/10 text-white/45 text-[11px] font-extrabold flex items-center gap-1 shrink-0 cursor-not-allowed"
+              >
+                <Lock className="w-3 h-3" />
+                TG обмежено
+              </span>
             ) : (
               <button
                 onClick={handleShareTelegram}

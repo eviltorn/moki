@@ -640,6 +640,10 @@ export function registerChatRoutes(api: ApiRouter, ctx: RouteContext): void {
       );
     }
 
+    if (me.links_blocked) {
+      return c.json({ error: 'Вам обмежено надсилання Telegram-контакту та посилань у чатах.' }, 403);
+    }
+
     if (fromId === me.id) {
       db.prepare('UPDATE responses SET from_shared_tg = 1 WHERE id = ?').run(responseId);
     } else {
