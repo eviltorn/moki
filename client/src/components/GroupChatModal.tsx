@@ -104,6 +104,7 @@ export function GroupChatModal({
   const longPressTimer = useRef<number | null>(null);
   const lastTapRef = useRef<{ msgId: number; time: number }>({ msgId: 0, time: 0 });
   const didLongPress = useRef(false);
+  const menuOpenedAtRef = useRef(0);
 
   const clearLongPress = () => {
     if (longPressTimer.current !== null) {
@@ -117,6 +118,7 @@ export function GroupChatModal({
     clearLongPress();
     longPressTimer.current = window.setTimeout(() => {
       didLongPress.current = true;
+      menuOpenedAtRef.current = Date.now();
       haptic('medium');
       setActiveActionMsgId(msgId);
     }, 380);
@@ -1346,8 +1348,12 @@ export function GroupChatModal({
         const activeMyReaction = (activeMsg.reactions ?? {})[String(currentUserId)];
         return (
           <div
-            onClick={() => setActiveActionMsgId(null)}
-            className="absolute inset-0 z-40 bg-[#1B1626]/55 backdrop-blur-[2px] flex items-center justify-center p-4"
+            onClick={() => {
+              if (Date.now() - menuOpenedAtRef.current < 450) return;
+              setActiveActionMsgId(null);
+            }}
+            className="absolute inset-0 z-40 bg-[#1B1626]/55 backdrop-blur-[2px] flex items-center justify-center p-4 select-none"
+            style={{ WebkitUserSelect: 'none', WebkitTouchCallout: 'none' }}
           >
             <div onClick={(e) => e.stopPropagation()} className="w-full max-w-[260px] space-y-2">
               <div className="flex items-center justify-between px-2.5 py-1.5 rounded-full bg-[#2B243A] border border-white/15 shadow-2xl">
