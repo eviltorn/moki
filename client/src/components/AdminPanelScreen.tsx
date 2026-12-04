@@ -183,15 +183,19 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
     }
   };
 
-  // Custom stickers state
-  const [customStickers, setCustomStickers] = useState<{ id: string; url: string; label: string }[]>([]);
+  // Custom stickers & packs state
+  const [stickerPacks, setStickerPacks] = useState<{ id: string; name: string }[]>([]);
+  const [newPackName, setNewPackName] = useState('');
+  const [selectedPackId, setSelectedPackId] = useState('moki_classic');
+  const [customStickers, setCustomStickers] = useState<{ id: string; url: string; label: string; pack_id?: string }[]>([]);
   const [stickerLabel, setStickerLabel] = useState('');
   const [uploadingSticker, setUploadingSticker] = useState(false);
 
   const loadStickers = async () => {
     try {
       const res = await api.getCustomStickers();
-      setCustomStickers(res.stickers);
+      setStickerPacks(res.packs ?? []);
+      setCustomStickers(res.stickers ?? []);
     } catch {
       // Ignore
     }
@@ -735,7 +739,69 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
         ) : section === 'stickers' ? (
           <div className="space-y-3">
             <div className="rounded-2xl bg-[#342C47] p-4 border border-white/10 space-y-2.5 text-xs">
-              <div className="text-sm font-extrabold">🎨 Завантажити новий стікер у пул</div>
+              <div className="text-sm font-extrabold">📦 Колекції стікерпаків</div>
+              <div className="flex gap-2">
+                <input
+                  value={newPackName}
+                  onChange={(e) => setNewPackName(e.target.value)}
+                  placeholder="Назва нового паку (напр. Котики)"
+                  className="flex-1 px-3 py-2 rounded-xl bg-[#262034] border border-white/15"
+                />
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const clean = newPackName.trim();
+                    if (!clean) return;
+                    const res = await api.createAdminStickerPack(clean);
+                    setStickerPacks(res.packs);
+                    setSelectedPackId(res.pack.id);
+                    setNewPackName('');
+                  }}
+                  className="px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold cursor-pointer shrink-0"
+                >
+                  + Пак
+                </button>
+              </div>
+              {stickerPacks.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {stickerPacks.map((p) => (
+                    <span
+                      key={p.id}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#262034] border border-white/10 text-[11px] font-bold"
+                    >
+                      <span>{p.name}</span>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const res = await api.deleteAdminStickerPack(p.id);
+                          setStickerPacks(res.packs);
+                          if (selectedPackId === p.id) setSelectedPackId('moki_classic');
+                        }}
+                        className="text-rose-300 hover:text-rose-200 cursor-pointer"
+                        title="Видалити пак"
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="rounded-2xl bg-[#342C47] p-4 border border-white/10 space-y-2.5 text-xs">
+              <div className="text-sm font-extrabold">🎨 Завантажити новий стікер</div>
+              <select
+                value={selectedPackId}
+                onChange={(e) => setSelectedPackId(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl bg-[#262034] border border-white/15 font-bold"
+              >
+                <option value="moki_classic">Пак: MOKI Класика</option>
+                {stickerPacks.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    Пак: {p.name}
+                  </option>
+                ))}
+              </select>
               <input
                 value={stickerLabel}
                 onChange={(e) => setStickerLabel(e.target.value)}
@@ -753,7 +819,11 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
                     if (!file) return;
                     setUploadingSticker(true);
                     try {
-                      const res = await api.uploadAdminSticker(file, stickerLabel.trim() || file.name.replace(/\.[^.]+$/, ''));
+                      const res = await api.uploadAdminSticker(
+                        file,
+                        stickerLabel.trim() || file.name.replace(/\.[^.]+$/, ''),
+                        selectedPackId
+                      );
                       setCustomStickers(res.stickers);
                       setStickerLabel('');
                     } finally {

@@ -576,14 +576,27 @@ export const api = {
       notes: { version: string; date: string; title: string; items: string[] }[];
     }>('/admin/patch-notes', { method: 'PUT', body: JSON.stringify({ notes }) }),
   getCustomStickers: () =>
-    request<{ stickers: { id: string; url: string; label: string }[] }>('/stickers'),
-  uploadAdminSticker: async (file: File, label: string) => {
+    request<{
+      packs: { id: string; name: string }[];
+      stickers: { id: string; url: string; label: string; pack_id?: string }[];
+    }>('/stickers'),
+  createAdminStickerPack: (name: string) =>
+    request<{ pack: { id: string; name: string }; packs: { id: string; name: string }[] }>('/admin/sticker-packs', {
+      method: 'POST',
+      body: JSON.stringify({ name }),
+    }),
+  deleteAdminStickerPack: (id: string) =>
+    request<{ packs: { id: string; name: string }[] }>(`/admin/sticker-packs/${id}`, {
+      method: 'DELETE',
+    }),
+  uploadAdminSticker: async (file: File, label: string, packId = 'moki_classic') => {
     const fd = new FormData();
     fd.append('file', file);
     fd.append('label', label);
+    fd.append('pack_id', packId);
     return request<{
-      sticker: { id: string; url: string; label: string };
-      stickers: { id: string; url: string; label: string }[];
+      sticker: { id: string; url: string; label: string; pack_id?: string };
+      stickers: { id: string; url: string; label: string; pack_id?: string }[];
     }>('/admin/stickers', { method: 'POST', body: fd });
   },
   deleteAdminSticker: (id: string) =>

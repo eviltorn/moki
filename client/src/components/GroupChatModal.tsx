@@ -77,12 +77,15 @@ export function GroupChatModal({
   const [attachedImages, setAttachedImages] = useState<string[]>([]);
   const [uploadingImg, setUploadingImg] = useState(false);
   const [showStickers, setShowStickers] = useState(false);
-  const [stickers, setStickers] = useState(MOKI_STICKERS);
+  const [stickerPacks, setStickerPacks] = useState<{ id: string; name: string }[]>([]);
+  const [activeStickerPackId, setActiveStickerPackId] = useState<string | null>(null);
+  const [stickers, setStickers] = useState<{ id: string; url: string; label: string; pack_id?: string }[]>(MOKI_STICKERS);
 
   useEffect(() => {
     api
       .getCustomStickers()
       .then((res) => {
+        setStickerPacks(res.packs ?? []);
         if (res.stickers && res.stickers.length > 0) {
           setStickers([...MOKI_STICKERS, ...res.stickers]);
         }
@@ -1084,26 +1087,84 @@ export function GroupChatModal({
         </div>
       )}
 
-      {/* Sticker Picker */}
-      {showStickers && (
-        <div className="px-3 py-2.5 bg-white border-t border-[#EAE1D7] grid grid-cols-4 gap-2 shrink-0">
-          {stickers.map((st) => (
-            <button
-              key={st.id}
-              type="button"
-              onClick={() => handleSendSticker(st.url)}
-              className="p-1.5 rounded-xl hover:bg-[#EFE8F6] flex flex-col items-center gap-0.5 cursor-pointer transition active:scale-95"
-            >
-              <img
-                src={st.url}
-                alt={st.label}
-                className="w-14 h-14 object-contain"
-                style={{ filter: 'drop-shadow(0 3px 6px rgba(43, 36, 58, 0.25))' }}
-              />
-            </button>
-          ))}
-        </div>
-      )}
+      {/* Sticker Picker (Catalog of Packs -> Stickers inside Pack) */}
+      {showStickers && (() => {
+        const allPacks = [{ id: 'moki_classic', name: 'MOKI Класика' }, ...stickerPacks];
+        const activePack = allPacks.find((p) => p.id === activeStickerPackId) ?? null;
+        const packStickers = activePack
+          ? stickers.filter((s) => (s.pack_id || 'moki_classic') === activePack.id)
+          : [];
+
+        return (
+          <div className="px-3 py-2.5 bg-white border-t border-[#EAE1D7] shrink-0 max-h-60 overflow-y-auto">
+            <div className="flex items-center justify-between mb-2">
+              {activePack ? (
+                <button
+                  type="button"
+                  onClick={() => setActiveStickerPackId(null)}
+                  className="inline-flex items-center gap-1 text-[11px] font-extrabold text-[#5B4196] cursor-pointer"
+                >
+                  <span>← Всі паки</span>
+                  <span className="text-[#8C829E]">· {activePack.name}</span>
+                </button>
+              ) : (
+                <span className="text-[11px] font-extrabold text-[#6F6680]">Стікерпаки MOKI</span>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setShowStickers(false);
+                  setActiveStickerPackId(null);
+                }}
+                className="p-0.5 rounded-full text-[#8C829E] hover:text-[#2B243A] cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            {!activePack ? (
+              <div className="grid grid-cols-4 gap-2">
+                {allPacks.map((pack) => {
+                  const items = stickers.filter((s) => (s.pack_id || 'moki_classic') === pack.id);
+                  const cover = items[0]?.url || '/stickers/hi.svg';
+                  return (
+                    <button
+                      key={pack.id}
+                      type="button"
+                      onClick={() => setActiveStickerPackId(pack.id)}
+                      title={pack.name}
+                      className="relative aspect-square rounded-2xl bg-[#FBF7F2] border border-[#EAE1D7] hover:border-[#6C53A8] p-2 flex flex-col items-center justify-center active:scale-95 transition cursor-pointer"
+                    >
+                      <img src={cover} alt={pack.name} className="w-11 h-11 object-contain" />
+                      <span className="absolute bottom-1 right-1.5 text-[10px] font-extrabold text-[#6F6680]">
+                        {items.length}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="grid grid-cols-4 gap-2">
+                {packStickers.map((st) => (
+                  <button
+                    key={st.id}
+                    type="button"
+                    onClick={() => handleSendSticker(st.url)}
+                    className="p-1.5 rounded-xl hover:bg-[#EFE8F6] flex flex-col items-center gap-0.5 cursor-pointer transition active:scale-95"
+                  >
+                    <img
+                      src={st.url}
+                      alt={st.label}
+                      className="w-14 h-14 object-contain"
+                      style={{ filter: 'drop-shadow(0 3px 6px rgba(43, 36, 58, 0.25))' }}
+                    />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {/* Reply banner */}
       {replyTo && !editingMsg && (

@@ -1309,7 +1309,8 @@ export function createApiRoutes(): Hono<Env> {
   });
 
   api.get('/stickers', (c) => {
-    let stickers: { id: string; url: string; label: string }[] = [];
+    let stickers: { id: string; url: string; label: string; pack_id?: string }[] = [];
+    let packs: { id: string; name: string }[] = [];
     try {
       const raw = getSetting('custom_stickers', '');
       if (raw) {
@@ -1319,7 +1320,16 @@ export function createApiRoutes(): Hono<Env> {
     } catch {
       stickers = [];
     }
-    return c.json({ stickers });
+    try {
+      const rawPacks = getSetting('custom_sticker_packs', '');
+      if (rawPacks) {
+        const parsed = JSON.parse(rawPacks);
+        if (Array.isArray(parsed)) packs = parsed;
+      }
+    } catch {
+      packs = [];
+    }
+    return c.json({ packs, stickers });
   });
 
   registerAdminRoutes(api, ctx);

@@ -946,12 +946,49 @@ export function registerAdminRoutes(api: ApiRouter, ctx: RouteContext): void {
     return c.json({ notes: cleaned });
   });
 
-  // --- Custom Stickers Pool (upload/delete by Admin) ---
+  // --- Custom Stickers Pool & Packs (upload/delete by Admin) ---
+  api.post('/admin/sticker-packs', async (c) => {
+    const admin = c.get('user');
+    const body = await c.req.json();
+    const name = String(body.name ?? '').trim().slice(0, 40);
+    if (!name) return c.json({ error: 'Вкажіть назву стікерпаку' }, 400);
+    let packs: { id: string; name: string }[] = [];
+    try {
+      const raw = getSetting('custom_sticker_packs', '');
+      if (raw) packs = JSON.parse(raw);
+    } catch {
+      packs = [];
+    }
+    const id = `pack_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    packs.push({ id, name });
+    setSetting('custom_sticker_packs', JSON.stringify(packs));
+    addModerationLog(admin.id, admin.display_name, 'Створив стікерпак', name);
+    return c.json({ pack: { id, name }, packs }, 201);
+  });
+
+  api.delete('/admin/sticker-packs/:id', (c) => {
+    const admin = c.get('user');
+    const pid = c.req.param('id');
+    let packs: { id: string; name: string }[] = [];
+    try {
+      const raw = getSetting('custom_sticker_packs', '');
+      if (raw) packs = JSON.parse(raw);
+    } catch {
+      packs = [];
+    }
+    const target = packs.find((p) => p.id === pid);
+    const next = packs.filter((p) => p.id !== pid);
+    setSetting('custom_sticker_packs', JSON.stringify(next));
+    addModerationLog(admin.id, admin.display_name, 'Видалив стікерпак', target?.name ?? pid);
+    return c.json({ packs: next });
+  });
+
   api.post('/admin/stickers', async (c) => {
     const admin = c.get('user');
     const formData = await c.req.formData();
     const file = formData.get('file');
     const label = String(formData.get('label') ?? '').trim().slice(0, 40) || 'Стікер';
+    const packId = String(formData.get('pack_id') ?? '').trim() || 'moki_classic';
     if (!(file instanceof File)) {
       return c.json({ error: 'Файл стікера не передано' }, 400);
     }
@@ -964,6 +1001,19 @@ export function registerAdminRoutes(api: ApiRouter, ctx: RouteContext): void {
     if (!ext) {
       return c.json({ error: 'Підтримуються лише SVG, PNG, WebP або GIF' }, 400);
     }
+
+    let list: { id: string; url: string; label: string; pack_id?: string }[] = [];
+    try {
+      const raw = getSetting('custom_stickers', '');
+      if (raw) list = JSON.parse(raw);
+    } catch {
+      list = [];
+    }
+    const inPackCount = list.filter((s) => (s.pack_id || 'moki_classic') === packId).length;
+    if (inPackCount >= 48) {
+      return c.json({ error: 'У цьому стікерпаку вже максимум (48 стікерів)' }, 400);
+    }
+
     const stickersDir = path.join(UPLOADS_DIR, 'stickers');
     fs.mkdirSync(stickersDir, { recursive: true });
     const id = `custom_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
@@ -971,17 +1021,10 @@ export function registerAdminRoutes(api: ApiRouter, ctx: RouteContext): void {
     await fs.promises.writeFile(path.join(stickersDir, filename), buf);
     const url = `/uploads/stickers/${filename}`;
 
-    let list: { id: string; url: string; label: string }[] = [];
-    try {
-      const raw = getSetting('custom_stickers', '');
-      if (raw) list = JSON.parse(raw);
-    } catch {
-      list = [];
-    }
-    list.push({ id, url, label });
+    list.push({ id, url, label, pack_id: packId });
     setSetting('custom_stickers', JSON.stringify(list));
-    addModerationLog(admin.id, admin.display_name, 'Додав стікер', label);
-    return c.json({ sticker: { id, url, label }, stickers: list }, 201);
+    addModerationLog(admin.id, admin.display_name, 'Додав стікер', `${label} (${packId})`);
+    return c.json({ sticker: { id, url, label, pack_id: packId }, stickers: list }, 201);
   });
 
   api.delete('/admin/stickers/:id', (c) => {
