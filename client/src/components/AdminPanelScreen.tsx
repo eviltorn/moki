@@ -87,7 +87,7 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
   >([]);
   const [expandedChatId, setExpandedChatId] = useState<number | null>(null);
   const [expandedMessages, setExpandedMessages] = useState<
-    { id: number; sender_id: number; sender_name: string; text: string; created_at: string }[]
+    { id: number; sender_id: number; sender_name: string; text: string; image_urls?: string[]; created_at: string }[]
   >([]);
   const [loadingAudit, setLoadingAudit] = useState(false);
 
@@ -1169,10 +1169,31 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
                           <div className="text-[11px] text-white/50 py-2">Завантаження...</div>
                         ) : (
                           expandedMessages.map((m) => (
-                            <div key={m.id} className="text-[11px] leading-snug">
-                              <span className="font-extrabold text-[#D7BFE8]">{m.sender_name}: </span>
-                              <span className="text-white/85">{m.text}</span>
-                              <span className="text-[9px] text-white/40 ml-1.5">{m.created_at.slice(11, 16)}</span>
+                            <div key={m.id} className="text-[11px] leading-snug space-y-1">
+                              <div>
+                                <span className="font-extrabold text-[#D7BFE8]">{m.sender_name}: </span>
+                                <span className="text-white/85">{m.text}</span>
+                                <span className="text-[9px] text-white/40 ml-1.5">{m.created_at.slice(11, 16)}</span>
+                              </div>
+                              {m.image_urls && m.image_urls.length > 0 && (
+                                <div className="flex flex-wrap gap-1.5 pt-0.5">
+                                  {m.image_urls.map((url, idx) => (
+                                    <a
+                                      key={idx}
+                                      href={url}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="block rounded-lg overflow-hidden border border-white/15 bg-black/20"
+                                    >
+                                      <img
+                                        src={url}
+                                        alt="Вкладення"
+                                        className="max-h-28 max-w-[160px] object-contain"
+                                      />
+                                    </a>
+                                  ))}
+                                </div>
+                              )}
                             </div>
                           ))
                         )}

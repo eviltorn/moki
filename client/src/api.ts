@@ -526,7 +526,7 @@ export const api = {
     }>('/admin/chat-audit'),
   getAdminChatMessages: (responseId: number) =>
     request<{
-      messages: { id: number; sender_id: number; sender_name: string; text: string; created_at: string }[];
+      messages: { id: number; sender_id: number; sender_name: string; text: string; image_urls?: string[]; created_at: string }[];
     }>(`/admin/chat-audit/${responseId}`),
   getAdminStorage: () =>
     request<{

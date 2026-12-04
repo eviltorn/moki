@@ -698,7 +698,7 @@ export function registerAdminRoutes(api: ApiRouter, ctx: RouteContext): void {
     const responseId = Number(c.req.param('responseId'));
     const rows = db
       .prepare(
-        `SELECT m.id, m.sender_id, u.display_name AS sender_name, m.text, m.created_at
+        `SELECT m.id, m.sender_id, u.display_name AS sender_name, m.text, m.image_url, m.created_at
          FROM chat_messages m
          JOIN users u ON u.id = m.sender_id
          WHERE m.response_id = ?
@@ -713,6 +713,7 @@ export function registerAdminRoutes(api: ApiRouter, ctx: RouteContext): void {
         sender_id: Number(r.sender_id),
         sender_name: String(r.sender_name ?? ''),
         text: String(r.text ?? ''),
+        image_urls: ctx.parseChatImages(r.image_url),
         created_at: String(r.created_at ?? ''),
       })),
     });
