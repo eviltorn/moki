@@ -103,12 +103,12 @@ export function createApiRoutes(): Hono<Env> {
     await next();
   });
 
-  // Global API rate limit: 90 req / min per user
+  // Global API rate limit: 300 req / min per user
   api.use(
     '*',
     rateLimit({
       windowMs: 60_000,
-      max: 90,
+      max: 300,
       keyPrefix: 'api',
     })
   );
