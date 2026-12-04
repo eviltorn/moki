@@ -839,65 +839,6 @@ export function GroupChatModal({
               )}
 
               <div className="relative max-w-[82%]">
-                {showMenu && (
-                  <div
-                    onClick={(e) => e.stopPropagation()}
-                    className={`absolute ${msgIdx === 0 ? 'top-full mt-1.5' : '-top-11'} z-20 flex items-center gap-1 px-2 py-1 rounded-full bg-white border border-[#E4DAD0] shadow-lg ${
-                      isMe ? 'right-0' : 'left-0'
-                    }`}
-                  >
-                    {REACTION_EMOJIS.map((em) => (
-                      <button
-                        key={em}
-                        type="button"
-                        onClick={() => handleReact(m.id, em)}
-                        className={`w-7 h-7 rounded-full flex items-center justify-center text-base hover:scale-125 transition cursor-pointer ${
-                          myReaction === em ? 'bg-[#EDE6F7]' : ''
-                        }`}
-                      >
-                        {em}
-                      </button>
-                    ))}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setReplyTo(m);
-                        setEditingMsg(null);
-                        setActiveActionMsgId(null);
-                        setTimeout(() => textareaRef.current?.focus(), 40);
-                      }}
-                      title="Відповісти"
-                      className="w-7 h-7 rounded-full flex items-center justify-center text-[#5B4196] hover:bg-[#EDE6F7] cursor-pointer"
-                    >
-                      <Reply className="w-3.5 h-3.5" />
-                    </button>
-                    {isMe && !isSticker && m.text && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditingMsg(m);
-                          setText(m.text);
-                          setActiveActionMsgId(null);
-                          setTimeout(() => textareaRef.current?.focus(), 40);
-                        }}
-                        title="Редагувати"
-                        className="w-7 h-7 rounded-full flex items-center justify-center text-[#5B4196] hover:bg-[#EDE6F7] cursor-pointer"
-                      >
-                        <Pencil className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                    {(isMe || isAdmin) && (
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteMsg(m.id)}
-                        title="Видалити"
-                        className="w-7 h-7 rounded-full flex items-center justify-center text-rose-500 hover:bg-rose-50 cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </div>
-                )}
 
                 <div
                   onClick={(e) => {
@@ -1398,6 +1339,91 @@ export function GroupChatModal({
           onClose={() => setLightboxState(null)}
         />
       )}
+
+      {/* Telegram-style Reaction & Action Menu Overlay */}
+      {activeActionMsgId !== null && (() => {
+        const activeMsg = messages.find((msg) => msg.id === activeActionMsgId);
+        if (!activeMsg) return null;
+        const activeIsMe = activeMsg.sender_id === currentUserId;
+        const activeMyReaction = (activeMsg.reactions ?? {})[String(currentUserId)];
+        return (
+          <div
+            onClick={() => setActiveActionMsgId(null)}
+            className="absolute inset-0 z-40 bg-[#1B1626]/55 backdrop-blur-[2px] flex items-center justify-center p-4"
+          >
+            <div onClick={(e) => e.stopPropagation()} className="w-full max-w-[260px] space-y-2">
+              <div className="flex items-center justify-between px-2.5 py-1.5 rounded-full bg-[#2B243A] border border-white/15 shadow-2xl">
+                {REACTION_EMOJIS.map((em) => (
+                  <button
+                    key={em}
+                    type="button"
+                    onClick={() => handleReact(activeMsg.id, em)}
+                    className={`w-8 h-8 rounded-full flex items-center justify-center text-lg hover:scale-125 active:scale-95 transition cursor-pointer ${
+                      activeMyReaction === em ? 'bg-white/20' : ''
+                    }`}
+                  >
+                    {em}
+                  </button>
+                ))}
+              </div>
+              <div className="rounded-2xl bg-[#2B243A] border border-white/15 shadow-2xl overflow-hidden divide-y divide-white/10 text-xs font-bold text-[#FBF7F2]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReplyTo(activeMsg);
+                    setEditingMsg(null);
+                    setActiveActionMsgId(null);
+                    setTimeout(() => textareaRef.current?.focus(), 40);
+                  }}
+                  className="w-full px-4 py-3 flex items-center gap-3 hover:bg-white/10 text-left cursor-pointer"
+                >
+                  <Reply className="w-4 h-4 text-[#D7BFE8]" />
+                  <span>Відповісти</span>
+                </button>
+                {activeMsg.text && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(activeMsg.text).catch(() => {});
+                      setActiveActionMsgId(null);
+                    }}
+                    className="w-full px-4 py-3 flex items-center gap-3 hover:bg-white/10 text-left cursor-pointer"
+                  >
+                    <span>📋</span>
+                    <span>Копіювати текст</span>
+                  </button>
+                )}
+                {activeIsMe && activeMsg.text && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingMsg(activeMsg);
+                      setReplyTo(null);
+                      setText(activeMsg.text);
+                      setActiveActionMsgId(null);
+                      setTimeout(() => textareaRef.current?.focus(), 40);
+                    }}
+                    className="w-full px-4 py-3 flex items-center gap-3 hover:bg-white/10 text-left cursor-pointer"
+                  >
+                    <Pencil className="w-4 h-4 text-[#D7BFE8]" />
+                    <span>Редагувати</span>
+                  </button>
+                )}
+                {(activeIsMe || isAdmin) && (
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteMsg(activeMsg.id)}
+                    className="w-full px-4 py-3 flex items-center gap-3 hover:bg-rose-500/20 text-rose-300 text-left cursor-pointer"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                    <span>Видалити</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </motion.div>
   );
 }

@@ -532,60 +532,6 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
                   isHighlighted ? 'ring-2 ring-[#F3B76B] bg-[#F3B76B]/15 p-1 -m-1' : ''
                 }`}
               >
-                {/* Floating Emoji Reaction Picker (below for first message so header never clips it) */}
-                {showPicker && (
-                  <div
-                    onClick={(e) => e.stopPropagation()}
-                    className={`absolute ${
-                      msgIdx === 0 ? 'top-full mt-1.5' : 'bottom-full mb-1.5'
-                    } ${
-                      mine ? 'right-0' : 'left-0'
-                    } flex items-center gap-1 px-2 py-1 rounded-full bg-[#2B243A] border border-white/15 shadow-xl z-30`}
-                  >
-                    {REACTION_EMOJIS.map((emoji) => (
-                      <button
-                        key={emoji}
-                        type="button"
-                        onClick={() => handleReact(m.id, emoji)}
-                        className="w-7 h-7 rounded-full hover:bg-white/15 flex items-center justify-center text-base active:scale-125 transition cursor-pointer"
-                      >
-                        {emoji}
-                      </button>
-                    ))}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        haptic('light');
-                        setReplyTo(m);
-                        setEditingMsg(null);
-                        setActiveReactionMsgId(null);
-                        window.setTimeout(() => textareaRef.current?.focus(), 40);
-                      }}
-                      title="Відповісти"
-                      className="ml-0.5 pl-1.5 border-l border-white/15 w-8 h-7 flex items-center justify-center text-[#D7BFE8] hover:text-white cursor-pointer"
-                    >
-                      <Reply className="w-3.5 h-3.5" />
-                    </button>
-                    {mine && m.text && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditingMsg(m);
-                          setReplyTo(null);
-                          setText(m.text);
-                          setAttachedImages([]);
-                          setActiveReactionMsgId(null);
-                          window.setTimeout(() => textareaRef.current?.focus(), 40);
-                        }}
-                        title="Редагувати повідомлення"
-                        className="pl-1 w-7 h-7 flex items-center justify-center text-[#D7BFE8] hover:text-white cursor-pointer"
-                      >
-                        <Pencil className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </div>
-                )}
-
                 <div
                   onPointerDown={() => handleMsgPointerDown(m.id)}
                   onPointerUp={() => handleMsgTap(m.id)}
@@ -937,6 +883,80 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
           onClose={() => setLightboxState(null)}
         />
       )}
+
+      {/* Telegram-style Reaction & Action Menu Overlay */}
+      {activeReactionMsgId !== null && (() => {
+        const activeMsg = messages.find((msg) => msg.id === activeReactionMsgId);
+        if (!activeMsg) return null;
+        const activeMine = activeMsg.sender_id === currentUser.id;
+        return (
+          <div
+            onClick={() => setActiveReactionMsgId(null)}
+            className="absolute inset-0 z-40 bg-[#1B1626]/55 backdrop-blur-[2px] flex items-center justify-center p-4"
+          >
+            <div onClick={(e) => e.stopPropagation()} className="w-full max-w-[260px] space-y-2">
+              <div className="flex items-center justify-between px-2.5 py-1.5 rounded-full bg-[#2B243A] border border-white/15 shadow-2xl">
+                {REACTION_EMOJIS.map((emoji) => (
+                  <button
+                    key={emoji}
+                    type="button"
+                    onClick={() => handleReact(activeMsg.id, emoji)}
+                    className="w-8 h-8 rounded-full hover:bg-white/15 flex items-center justify-center text-lg active:scale-125 transition cursor-pointer"
+                  >
+                    {emoji}
+                  </button>
+                ))}
+              </div>
+              <div className="rounded-2xl bg-[#2B243A] border border-white/15 shadow-2xl overflow-hidden divide-y divide-white/10 text-xs font-bold text-[#FBF7F2]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    haptic('light');
+                    setReplyTo(activeMsg);
+                    setEditingMsg(null);
+                    setActiveReactionMsgId(null);
+                    window.setTimeout(() => textareaRef.current?.focus(), 40);
+                  }}
+                  className="w-full px-4 py-3 flex items-center gap-3 hover:bg-white/10 text-left cursor-pointer"
+                >
+                  <Reply className="w-4 h-4 text-[#D7BFE8]" />
+                  <span>Відповісти</span>
+                </button>
+                {activeMsg.text && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(activeMsg.text).catch(() => {});
+                      setActiveReactionMsgId(null);
+                    }}
+                    className="w-full px-4 py-3 flex items-center gap-3 hover:bg-white/10 text-left cursor-pointer"
+                  >
+                    <span>📋</span>
+                    <span>Копіювати текст</span>
+                  </button>
+                )}
+                {activeMine && activeMsg.text && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingMsg(activeMsg);
+                      setReplyTo(null);
+                      setText(activeMsg.text);
+                      setAttachedImages([]);
+                      setActiveReactionMsgId(null);
+                      window.setTimeout(() => textareaRef.current?.focus(), 40);
+                    }}
+                    className="w-full px-4 py-3 flex items-center gap-3 hover:bg-white/10 text-left cursor-pointer"
+                  >
+                    <Pencil className="w-4 h-4 text-[#D7BFE8]" />
+                    <span>Редагувати</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </motion.div>
   );
 }
