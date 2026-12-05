@@ -270,19 +270,31 @@ export function ZoomableLightbox({ artworks, initialIndex, onClose }: Props) {
             transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
             className="absolute inset-0 flex items-center justify-center p-3"
           >
-            <img
-              ref={imgRef}
-              src={artworks[index]}
-              alt={`Art ${index + 1}`}
-              draggable={false}
-              style={{
-                transform: `translate3d(${offset.x + dragX}px, ${offset.y}px, 0) scale(${scale})`,
-                transition: isAnimating ? 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1)' : 'none',
-              }}
-              className={`max-w-full max-h-[82%] rounded-xl object-contain will-change-transform ${
-                scale > 1.02 ? 'cursor-grab active:cursor-grabbing' : ''
-              }`}
-            />
+            {artworks[index]?.toLowerCase().endsWith('.webm') ? (
+              <video
+                src={artworks[index]}
+                autoPlay
+                loop
+                playsInline
+                controls
+                onClick={(e) => e.stopPropagation()}
+                className="max-w-full max-h-[82%] rounded-xl bg-black/40"
+              />
+            ) : (
+              <img
+                ref={imgRef}
+                src={artworks[index]}
+                alt={`Art ${index + 1}`}
+                draggable={false}
+                style={{
+                  transform: `translate3d(${offset.x + dragX}px, ${offset.y}px, 0) scale(${scale})`,
+                  transition: isAnimating ? 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1)' : 'none',
+                }}
+                className={`max-w-full max-h-[82%] rounded-xl object-contain will-change-transform ${
+                  scale > 1.02 ? 'cursor-grab active:cursor-grabbing' : ''
+                }`}
+              />
+            )}
           </motion.div>
         </AnimatePresence>
 

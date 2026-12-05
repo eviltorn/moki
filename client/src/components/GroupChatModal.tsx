@@ -942,9 +942,11 @@ export function GroupChatModal({
                         loop
                         muted
                         playsInline
-                        controls
-                        onClick={(e) => e.stopPropagation()}
-                        className="max-w-[220px] max-h-[240px] rounded-xl object-cover mb-1.5 bg-black/20"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setLightboxState({ images: imgs, index: 0 });
+                        }}
+                        className="max-w-[220px] max-h-[240px] rounded-xl object-cover mb-1.5 bg-black/20 cursor-zoom-in"
                       />
                     ) : (
                       <img
@@ -968,8 +970,11 @@ export function GroupChatModal({
                             loop
                             muted
                             playsInline
-                            onClick={(e) => e.stopPropagation()}
-                            className="w-full aspect-square rounded-lg object-cover bg-black/20"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setLightboxState({ images: imgs, index: idx });
+                            }}
+                            className="w-full aspect-square rounded-lg object-cover bg-black/20 cursor-zoom-in"
                           />
                         ) : (
                           <img

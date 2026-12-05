@@ -644,9 +644,11 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
                             loop
                             muted
                             playsInline
-                            controls
-                            onClick={(e) => e.stopPropagation()}
-                            className="rounded-xl max-h-60 w-full object-cover bg-black/20"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setLightboxState({ images: imgs, index: 0 });
+                            }}
+                            className="rounded-xl max-h-60 w-full object-cover bg-black/20 cursor-zoom-in"
                           />
                         ) : (
                           <img
@@ -677,8 +679,11 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
                                 loop
                                 muted
                                 playsInline
-                                onClick={(e) => e.stopPropagation()}
-                                className="rounded-lg w-full aspect-square object-cover bg-black/20"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setLightboxState({ images: imgs, index: idx });
+                                }}
+                                className="rounded-lg w-full aspect-square object-cover bg-black/20 cursor-zoom-in"
                               />
                             ) : (
                               <img
