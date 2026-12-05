@@ -948,18 +948,31 @@ export function GroupChatModal({
                     ))}
                   {imgs.length > 1 && (
                     <div className="grid grid-cols-2 gap-1 mb-1.5 max-w-[230px]">
-                      {imgs.map((url, idx) => (
-                        <img
-                          key={`${url}-${idx}`}
-                          src={url}
-                          alt={`Вкладення ${idx + 1}`}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setLightboxState({ images: imgs, index: idx });
-                          }}
-                          className="w-full aspect-square rounded-lg object-cover cursor-zoom-in"
-                        />
-                      ))}
+                      {imgs.map((url, idx) =>
+                        url.toLowerCase().endsWith('.webm') ? (
+                          <video
+                            key={`${url}-${idx}`}
+                            src={url}
+                            autoPlay
+                            loop
+                            muted
+                            playsInline
+                            onClick={(e) => e.stopPropagation()}
+                            className="w-full aspect-square rounded-lg object-cover bg-black/20"
+                          />
+                        ) : (
+                          <img
+                            key={`${url}-${idx}`}
+                            src={url}
+                            alt={`Вкладення ${idx + 1}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setLightboxState({ images: imgs, index: idx });
+                            }}
+                            className="w-full aspect-square rounded-lg object-cover cursor-zoom-in"
+                          />
+                        )
+                      )}
                     </div>
                   )}
                   {m.voice_url && (
@@ -1332,7 +1345,7 @@ export function GroupChatModal({
             <ImagePlus className="w-5 h-5 pointer-events-none" />
             <input
               type="file"
-              accept="image/*"
+              accept="image/*,video/webm,.webm"
               multiple
               disabled={uploadingImg || attachedImages.length >= 4}
               onChange={handleUploadImage}

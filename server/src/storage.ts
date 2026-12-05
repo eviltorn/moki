@@ -45,6 +45,10 @@ export function detectRealImageExt(buffer: Buffer): string | null {
   if (buffer.subarray(0, 4).toString('ascii') === 'RIFF' && buffer.subarray(8, 12).toString('ascii') === 'WEBP') {
     return '.webp';
   }
+  // WebM (EBML header: 1A 45 DF A3)
+  if (buffer[0] === 0x1a && buffer[1] === 0x45 && buffer[2] === 0xdf && buffer[3] === 0xa3) {
+    return '.webm';
+  }
   return null;
 }
 
@@ -68,7 +72,7 @@ export async function compressImageBuffer(
   buffer: Buffer,
   ext: string
 ): Promise<{ data: Buffer; ext: string }> {
-  if (ext === '.gif') {
+  if (ext === '.gif' || ext === '.webm') {
     return { data: buffer, ext };
   }
   try {
@@ -129,6 +133,9 @@ class LocalStorageProvider implements StorageProvider {
     }
     if (rawExt === '.gif' && buffer.length > 8 * 1024 * 1024) {
       throw new Error('GIF-анімація завелика (максимум 8 МБ)');
+    }
+    if (rawExt === '.webm' && buffer.length > 2 * 1024 * 1024) {
+      throw new Error('WebM-відео завелике (максимум 2 МБ)');
     }
     const { data, ext } = await compressImageBuffer(buffer, rawExt);
     const filename = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}${ext}`;

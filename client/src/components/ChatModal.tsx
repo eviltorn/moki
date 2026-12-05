@@ -655,18 +655,31 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
                       )}
                       {imgs.length > 1 && (
                         <div className="grid grid-cols-2 gap-1">
-                          {imgs.map((url, idx) => (
-                            <img
-                              key={`${url}-${idx}`}
-                              src={url}
-                              alt={`Attachment ${idx + 1}`}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setLightboxState({ images: imgs, index: idx });
-                              }}
-                              className="rounded-lg w-full aspect-square object-cover cursor-zoom-in"
-                            />
-                          ))}
+                          {imgs.map((url, idx) =>
+                            url.toLowerCase().endsWith('.webm') ? (
+                              <video
+                                key={`${url}-${idx}`}
+                                src={url}
+                                autoPlay
+                                loop
+                                muted
+                                playsInline
+                                onClick={(e) => e.stopPropagation()}
+                                className="rounded-lg w-full aspect-square object-cover bg-black/20"
+                              />
+                            ) : (
+                              <img
+                                key={`${url}-${idx}`}
+                                src={url}
+                                alt={`Attachment ${idx + 1}`}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setLightboxState({ images: imgs, index: idx });
+                                }}
+                                className="rounded-lg w-full aspect-square object-cover cursor-zoom-in"
+                              />
+                            )
+                          )}
                         </div>
                       )}
                       {m.text && (
@@ -911,7 +924,7 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
               <ImagePlus className="w-5 h-5 pointer-events-none" />
               <input
                 type="file"
-                accept="image/*"
+                accept="image/*,video/webm,.webm"
                 multiple
                 disabled={uploadingImg || attachedImages.length >= 4}
                 onChange={handleUploadImage}
