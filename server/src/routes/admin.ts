@@ -351,8 +351,17 @@ export function registerAdminRoutes(api: ApiRouter, ctx: RouteContext): void {
     const nextBan = target.is_banned ? 0 : 1;
     if (nextBan === 0) {
       db.prepare('UPDATE users SET is_banned = 0, was_reincarnated = 1 WHERE id = ?').run(id);
+      db.prepare('DELETE FROM banned_identities WHERE telegram_id = ? OR (? != "" AND ip = ?)').run(
+        target.telegram_id,
+        target.last_ip ?? '',
+        target.last_ip ?? ''
+      );
     } else {
       db.prepare('UPDATE users SET is_banned = 1 WHERE id = ?').run(id);
+      db.prepare('INSERT INTO banned_identities (telegram_id, ip) VALUES (?, ?)').run(
+        target.telegram_id,
+        target.last_ip ?? ''
+      );
     }
     addModerationLog(
       admin.id,

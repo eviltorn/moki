@@ -804,11 +804,10 @@ export function registerChatRoutes(api: ApiRouter, ctx: RouteContext): void {
     const me = c.get('user');
     if (!me.is_admin) return c.json({ error: 'Тільки для адмінів та модераторів' }, 403);
     const responseId = Number(c.req.param('responseId'));
-    const row = db.prepare('SELECT id, is_tech FROM responses WHERE id = ?').get(responseId) as
-      | { id: number; is_tech: number }
+    const row = db.prepare('SELECT id FROM responses WHERE id = ?').get(responseId) as
+      | { id: number }
       | undefined;
     if (!row) return c.json({ ok: true });
-    if (!row.is_tech) return c.json({ error: 'Можна видаляти лише технічні чати' }, 400);
     db.prepare('DELETE FROM responses WHERE id = ?').run(responseId);
     return c.json({ ok: true });
   });

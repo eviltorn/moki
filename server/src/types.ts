@@ -48,6 +48,8 @@ export interface User {
   is_idea_maker?: boolean;
   is_verified?: boolean;
   links_blocked?: boolean;
+  last_active_at?: string;
+  last_ip?: string;
   profile_link?: string;
   birthday?: string;
   is_birthday_today?: boolean;

@@ -1750,26 +1750,32 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
                             alt=""
                             className="w-10 h-10 rounded-full object-cover shrink-0"
                           />
-                          <div className="min-w-0">
+                          <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className="text-sm font-extrabold truncate">
+                              <span className="text-sm font-extrabold truncate max-w-full">
                                 {u.display_name}
                                 {u.age ? `, ${u.age}` : ''}
                               </span>
                               {u.role === 'owner' && (
-                                <span className="px-1.5 py-0.5 rounded-md bg-amber-400/20 text-amber-300 text-[10px] font-extrabold">
+                                <span className="px-1.5 py-0.5 rounded-md bg-amber-400/20 text-amber-300 text-[10px] font-extrabold shrink-0">
                                   👑 Власник
                                 </span>
                               )}
                               {u.role === 'moderator' && (
-                                <span className="px-1.5 py-0.5 rounded-md bg-[#8B6FC9]/30 text-[#D7BFE8] text-[10px] font-extrabold">
+                                <span className="px-1.5 py-0.5 rounded-md bg-[#8B6FC9]/30 text-[#D7BFE8] text-[10px] font-extrabold shrink-0">
                                   🛡️ Модер
                                 </span>
                               )}
                             </div>
-                            <div className="text-xs text-white/60 flex items-center gap-2">
-                              <span>{currentUser.role === 'owner' ? `@${u.username || 'немає'}` : `ID ${u.id}`}</span>
-                              <span>· Анкет: {u.apps_count ?? 0}</span>
+                            <div className="text-xs text-white/60 truncate">
+                              {currentUser.role === 'owner' ? `@${u.username || 'немає'}` : `ID ${u.id}`}
+                            </div>
+                            <div className="text-[10px] text-white/50 flex flex-wrap gap-x-2 gap-y-0.5 mt-0.5">
+                              <span>Анкет: {u.apps_count ?? 0}</span>
+                              {u.created_at && <span>· Доєднався: {u.created_at.slice(0, 10)}</span>}
+                              {u.last_active_at && (
+                                <span>· Активність: {u.last_active_at.slice(0, 16).replace('T', ' ')}</span>
+                              )}
                             </div>
                           </div>
                         </button>

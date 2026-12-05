@@ -451,10 +451,10 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          {currentUser.is_admin && resp.is_tech && (
+          {currentUser.is_admin && (
             <button
               onClick={handleDeleteTechChat}
-              title="Видалити технічний чат"
+              title="Видалити чат (адмін)"
               className="w-8 h-8 rounded-xl bg-rose-500/30 hover:bg-rose-500/50 text-rose-100 flex items-center justify-center cursor-pointer"
             >
               <Trash2 className="w-4 h-4" />

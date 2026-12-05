@@ -267,6 +267,17 @@ ensureColumn('users', 'badge_changes_count', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('users', 'initial_age', 'INTEGER DEFAULT NULL');
 ensureColumn('users', 'is_verified', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('users', 'links_blocked', 'INTEGER NOT NULL DEFAULT 0');
+ensureColumn('users', 'last_active_at', "TEXT NOT NULL DEFAULT ''");
+ensureColumn('users', 'last_ip', "TEXT NOT NULL DEFAULT ''");
+
+db.exec(`
+  CREATE TABLE IF NOT EXISTS banned_identities (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    telegram_id TEXT NOT NULL DEFAULT '',
+    ip TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+`);
 ensureColumn('users', 'profile_link', "TEXT NOT NULL DEFAULT ''");
 ensureColumn('users', 'birthday', "TEXT NOT NULL DEFAULT ''");
 ensureColumn('users', 'group_muted_until', "TEXT NOT NULL DEFAULT ''");
@@ -403,6 +414,8 @@ export function mapUser(row: Record<string, unknown>): User {
     is_idea_maker: Boolean(row.is_idea_maker),
     is_verified: Boolean(row.is_verified),
     links_blocked: Boolean(row.links_blocked),
+    last_active_at: String(row.last_active_at ?? ''),
+    last_ip: String(row.last_ip ?? ''),
     profile_link: String(row.profile_link ?? ''),
     birthday: String(row.birthday ?? ''),
     is_birthday_today: Boolean(row.birthday && String(row.birthday) === getKyivTodayParts().mmdd),

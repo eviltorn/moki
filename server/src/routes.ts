@@ -48,12 +48,23 @@ export function createApiRoutes(): Hono<Env> {
     const initData = c.req.header('x-telegram-init-data') ?? '';
     let user: User | null = null;
 
+    const rawFwd = c.req.header('x-forwarded-for') || c.req.header('x-real-ip') || '';
+    const clientIp = rawFwd.split(',')[0].trim().slice(0, 64);
+
     if (initData && botToken) {
       const tgUser = verifyTelegramInitData(initData, botToken);
       if (tgUser) {
         const tgId = String(tgUser.id);
         user = getUserByTelegramId(tgId);
         if (!user) {
+          const bannedHit = db
+            .prepare(
+              'SELECT id FROM banned_identities WHERE telegram_id = ? OR (? != "" AND ip = ?) LIMIT 1'
+            )
+            .get(tgId, clientIp, clientIp) as { id: number } | undefined;
+          if (bannedHit && !adminIds.includes(tgId)) {
+            return c.json({ error: 'Ваш акаунт заблоковано модерацією' }, 403);
+          }
           const displayName = [tgUser.first_name, tgUser.last_name].filter(Boolean).join(' ') || 'Митець';
           const isOwner = adminIds.includes(tgId);
           const info = db
@@ -89,13 +100,24 @@ export function createApiRoutes(): Hono<Env> {
     if (user.is_banned) {
       return c.json({ error: 'Ваш акаунт заблоковано модерацією' }, 403);
     }
+    if (!user.is_admin && clientIp) {
+      const ipBanned = db.prepare('SELECT id FROM banned_identities WHERE ip = ? LIMIT 1').get(clientIp) as
+        | { id: number }
+        | undefined;
+      if (ipBanned) {
+        return c.json({ error: 'Ваш акаунт заблоковано модерацією' }, 403);
+      }
+    }
 
-    // Track real online status (throttled to 1 DB write per 60s per user)
+    // Track real online status, activity date & IP (throttled to 1 DB write per 60s per user)
     const nowMs = Date.now();
     const prevSeen = lastSeenCache.get(user.id) ?? 0;
     if (nowMs - prevSeen > 60_000) {
       lastSeenCache.set(user.id, nowMs);
-      db.prepare("UPDATE users SET last_seen_at = datetime('now') WHERE id = ?").run(user.id);
+      db.prepare("UPDATE users SET last_seen_at = datetime('now'), last_active_at = datetime('now'), last_ip = ? WHERE id = ?").run(
+        clientIp,
+        user.id
+      );
     }
     user.is_online = true;
 
