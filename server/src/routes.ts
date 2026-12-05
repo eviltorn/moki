@@ -14,7 +14,7 @@ import {
 } from './db.js';
 import { getUserDisplayBadges } from './achievements.js';
 import { verifyTelegramInitData } from './auth.js';
-import { storage, UPLOADS_DIR } from './storage.js';
+import { detectRealImageExt, storage, UPLOADS_DIR } from './storage.js';
 import { notifyUser } from './bot.js';
 import {
   containsLinksOrMentions,
@@ -1275,6 +1275,9 @@ export function createApiRoutes(): Hono<Env> {
     }
     try {
       const buf = Buffer.from(await file.arrayBuffer());
+      if (detectRealImageExt(buf) === '.webm' && c.req.query('video') !== '1') {
+        return c.json({ error: 'WebM-відео можна надсилати лише в чатах. Для аватарок, шапок та робіт оберіть зображення.' }, 400);
+      }
       const inspection = inspectImageBuffer(buf);
       const url = await storage.saveFile(buf, file.name, file.type);
       return c.json(

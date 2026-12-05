@@ -270,6 +270,10 @@ ensureColumn('users', 'links_blocked', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('users', 'last_active_at', "TEXT NOT NULL DEFAULT ''");
 ensureColumn('users', 'last_ip', "TEXT NOT NULL DEFAULT ''");
 
+// Repair avatars/covers that accidentally point to WebM videos (cannot render in <img>)
+db.exec("UPDATE users SET avatar_url = '/artlink_logo.svg' WHERE lower(avatar_url) LIKE '%.webm'");
+db.exec("UPDATE users SET cover_url = '/uploads/covers/cover_3.png' WHERE lower(cover_url) LIKE '%.webm'");
+
 db.exec(`
   CREATE TABLE IF NOT EXISTS banned_identities (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

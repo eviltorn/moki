@@ -13,6 +13,10 @@ export async function prepareImageForUpload(file: File): Promise<File> {
   if (file.type === 'image/gif' && file.size <= 8 * 1024 * 1024) {
     return file;
   }
+  // Keep small WebP intact so animated WebP is not flattened by canvas
+  if (file.type === 'image/webp' && file.size <= 2 * 1024 * 1024) {
+    return file;
+  }
   // Keep lightweight WebM videos intact (capped at 2 MB on server)
   if (file.type === 'video/webm' || file.name.toLowerCase().endsWith('.webm')) {
     return file;

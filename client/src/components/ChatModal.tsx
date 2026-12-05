@@ -250,7 +250,7 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
     try {
       const uploaded: string[] = [];
       for (const file of batch) {
-        const res = await api.uploadImage(file);
+        const res = await api.uploadImage(file, true);
         uploaded.push(res.url);
       }
       setAttachedImages((prev) => [...prev, ...uploaded].slice(0, 4));

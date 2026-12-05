@@ -76,6 +76,13 @@ export async function compressImageBuffer(
     return { data: buffer, ext };
   }
   try {
+    // Keep animated WebP intact (sharp would flatten it to a single frame)
+    if (ext === '.webp') {
+      const meta = await sharp(buffer, { animated: true }).metadata();
+      if ((meta.pages ?? 1) > 1) {
+        return { data: buffer, ext };
+      }
+    }
     const out = await sharp(buffer, { failOn: 'none' })
       .rotate()
       .resize(MAX_IMAGE_DIM, MAX_IMAGE_DIM, { fit: 'inside', withoutEnlargement: true })
@@ -97,11 +104,15 @@ export async function compressImageBuffer(
 export async function optimizeImageFileInPlace(fullPath: string): Promise<number> {
   const buf = await fs.promises.readFile(fullPath);
   const ext = detectRealImageExt(buf);
-  if (!ext || ext === '.gif') return 0;
+  if (!ext || ext === '.gif' || ext === '.webm') return 0;
   // Already compact WebP under 350 KB - no need to re-encode
   if (ext === '.webp' && buf.length < 350 * 1024) return 0;
 
   try {
+    if (ext === '.webp') {
+      const meta = await sharp(buf, { animated: true }).metadata();
+      if ((meta.pages ?? 1) > 1) return 0;
+    }
     const out = await sharp(buf, { failOn: 'none' })
       .rotate()
       .resize(MAX_IMAGE_DIM, MAX_IMAGE_DIM, { fit: 'inside', withoutEnlargement: true })

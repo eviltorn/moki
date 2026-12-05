@@ -302,11 +302,11 @@ export const api = {
   toggleBlock: (targetId: number) =>
     request<{ is_blocked: boolean }>(`/contacts/${targetId}/toggle-block`, { method: 'POST' }),
 
-  uploadImage: async (file: File): Promise<{ url: string; is_ai_suspected: boolean; ai_reason: string }> => {
+  uploadImage: async (file: File, allowVideo = false): Promise<{ url: string; is_ai_suspected: boolean; ai_reason: string }> => {
     const readyFile = await prepareImageForUpload(file);
     const fd = new FormData();
     fd.append('file', readyFile);
-    return request<{ url: string; is_ai_suspected: boolean; ai_reason: string }>('/upload', {
+    return request<{ url: string; is_ai_suspected: boolean; ai_reason: string }>(allowVideo ? '/upload?video=1' : '/upload', {
       method: 'POST',
       body: fd,
     });
