@@ -637,21 +637,34 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
                         </button>
                       )}
                       {imgs.length === 1 && (
-                        <img
-                          src={imgs[0]}
-                          alt="Chat attachment"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            if (!isStickerUrl(imgs[0])) {
-                              setLightboxState({ images: imgs, index: 0 });
+                        imgs[0].toLowerCase().endsWith('.webm') ? (
+                          <video
+                            src={imgs[0]}
+                            autoPlay
+                            loop
+                            muted
+                            playsInline
+                            controls
+                            onClick={(e) => e.stopPropagation()}
+                            className="rounded-xl max-h-60 w-full object-cover bg-black/20"
+                          />
+                        ) : (
+                          <img
+                            src={imgs[0]}
+                            alt="Chat attachment"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (!isStickerUrl(imgs[0])) {
+                                setLightboxState({ images: imgs, index: 0 });
+                              }
+                            }}
+                            className={
+                              isStickerUrl(imgs[0])
+                                ? 'w-24 h-24 object-contain mx-auto my-1'
+                                : 'rounded-xl max-h-60 w-full object-cover cursor-zoom-in'
                             }
-                          }}
-                          className={
-                            isStickerUrl(imgs[0])
-                              ? 'w-24 h-24 object-contain mx-auto my-1'
-                              : 'rounded-xl max-h-60 w-full object-cover cursor-zoom-in'
-                          }
-                        />
+                          />
+                        )
                       )}
                       {imgs.length > 1 && (
                         <div className="grid grid-cols-2 gap-1">
@@ -800,7 +813,11 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
         <div className="px-3 py-2 bg-[#FBF7F2] border-t border-[#EAE1D7] flex items-center gap-2 overflow-x-auto no-scrollbar shrink-0">
           {attachedImages.map((url, idx) => (
             <div key={`${url}-${idx}`} className="relative w-14 h-14 rounded-xl overflow-hidden border border-[#E4DAD0] shrink-0">
-              <img src={url} alt="" className="w-full h-full object-cover" />
+              {url.toLowerCase().endsWith('.webm') ? (
+                <video src={url} autoPlay loop muted playsInline className="w-full h-full object-cover" />
+              ) : (
+                <img src={url} alt="" className="w-full h-full object-cover" />
+              )}
               <button
                 type="button"
                 onClick={() => setAttachedImages((prev) => prev.filter((_, i) => i !== idx))}

@@ -935,6 +935,17 @@ export function GroupChatModal({
                         className="w-28 h-28 object-contain"
                         style={{ filter: 'drop-shadow(0 4px 8px rgba(43, 36, 58, 0.28))' }}
                       />
+                    ) : imgs[0].toLowerCase().endsWith('.webm') ? (
+                      <video
+                        src={imgs[0]}
+                        autoPlay
+                        loop
+                        muted
+                        playsInline
+                        controls
+                        onClick={(e) => e.stopPropagation()}
+                        className="max-w-[220px] max-h-[240px] rounded-xl object-cover mb-1.5 bg-black/20"
+                      />
                     ) : (
                       <img
                         src={imgs[0]}
@@ -1229,7 +1240,11 @@ export function GroupChatModal({
         <div className="px-4 py-2 bg-white border-t border-[#EAE1D7] flex items-center gap-2 overflow-x-auto no-scrollbar shrink-0">
           {attachedImages.map((url, idx) => (
             <div key={`${url}-${idx}`} className="relative w-12 h-12 rounded-xl overflow-hidden border border-[#E4DAD0] shrink-0">
-              <img src={url} alt="Прев'ю" className="w-full h-full object-cover" />
+              {url.toLowerCase().endsWith('.webm') ? (
+                <video src={url} autoPlay loop muted playsInline className="w-full h-full object-cover" />
+              ) : (
+                <img src={url} alt="Прев'ю" className="w-full h-full object-cover" />
+              )}
               <button
                 type="button"
                 onClick={() => setAttachedImages((prev) => prev.filter((_, i) => i !== idx))}

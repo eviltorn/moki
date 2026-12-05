@@ -62,7 +62,7 @@ app.get('/uploads/*', async (c) => {
     '.webp': 'image/webp',
     '.gif': 'image/gif',
     '.svg': 'image/svg+xml',
-    '.webm': 'audio/webm',
+    '.webm': safePath.startsWith('voices') ? 'audio/webm' : 'video/webm',
     '.m4a': 'audio/mp4',
     '.mp4': 'audio/mp4',
     '.ogg': 'audio/ogg',
