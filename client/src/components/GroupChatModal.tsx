@@ -752,7 +752,7 @@ export function GroupChatModal({
                     <img
                       src={mem.avatar_url || '/artlink_logo.svg'}
                       alt={mem.display_name}
-                      className={`w-9 h-9 rounded-full object-cover border-2 transition group-hover:scale-105 ${
+                      className={`relative z-10 w-9 h-9 rounded-full object-cover border-2 transition group-hover:scale-105 ${
                         isSelected
                           ? 'border-[#6C53A8] ring-2 ring-[#6C53A8]/50 scale-105'
                           : isTypingNow
@@ -763,7 +763,7 @@ export function GroupChatModal({
                       }`}
                     />
                     {mem.is_online && !isTypingNow && (
-                      <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-white" />
+                      <span className="absolute bottom-0 right-0 z-20 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-white" />
                     )}
                   </motion.div>
                   <span className="text-[9px] font-bold text-[#4A415D] truncate w-full text-center leading-tight">

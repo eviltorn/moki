@@ -202,34 +202,6 @@ export function FeedbackModal({ onClose, onSubmitted }: Props) {
               );
             })}
           </div>
-
-          {/* Quick reasons */}
-          <div className="space-y-2 pt-1">
-            <div className="text-[11px] font-bold text-[#E83A65]">
-              {hasLowRating
-                ? 'Оцінка 1-3 ★ потребує короткого пояснення:'
-                : 'Що можна покращити? (за бажанням):'}
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {QUICK_REASONS.map((reason) => {
-                const active = reasons.includes(reason);
-                return (
-                  <button
-                    key={reason}
-                    type="button"
-                    onClick={() => toggleReason(reason)}
-                    className={`px-3 py-1 rounded-full text-[11px] font-bold border transition cursor-pointer ${
-                      active
-                        ? 'bg-[#FF4F79] border-[#FF4F79] text-white'
-                        : 'bg-white border-[#E6DDD2] text-[#3B3250] hover:border-[#FF5E7E]/60'
-                    }`}
-                  >
-                    {reason}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
           </>
           )}
 

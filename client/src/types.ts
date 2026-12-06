@@ -244,6 +244,7 @@ export interface MePayload {
     collaborations: number;
   };
   rules: string;
+  faq?: string;
 }
 
 export interface FilterState {
@@ -337,6 +338,7 @@ export interface AdminOverview {
     gender_male?: number;
   };
   rules: string;
+  faq?: string;
   premoderation: boolean;
 }
 

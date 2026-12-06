@@ -44,6 +44,7 @@ export function MyProfileScreen({
   const [contactFilter, setContactFilter] = useState<'all' | 'favorites' | 'friends' | 'liked' | 'skipped' | 'blocked'>('all');
   const [editing, setEditing] = useState(false);
   const [showRules, setShowRules] = useState(false);
+  const [rulesTab, setRulesTab] = useState<'rules' | 'faq'>('rules');
   const [showAchieves, setShowAchieves] = useState(false);
   const [activeBadgeId, setActiveBadgeId] = useState<string | null>(null);
 
@@ -873,13 +874,37 @@ export function MyProfileScreen({
             className="w-full max-w-sm max-h-[82%] bg-[#FBF7F2] rounded-3xl p-5 shadow-xl flex flex-col gap-3"
           >
             <div className="flex items-center justify-between shrink-0">
-              <h3 className="text-base font-extrabold text-[#2B243A]">Правила MOKI</h3>
+              <h3 className="text-base font-extrabold text-[#2B243A]">Правила та ЧаПи MOKI</h3>
               <button onClick={() => setShowRules(false)} className="p-1 rounded-full hover:bg-[#EDE6F7] cursor-pointer">
                 <X className="w-5 h-5" />
               </button>
             </div>
+            <div className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-[#EFE8F6] shrink-0">
+              <button
+                type="button"
+                onClick={() => setRulesTab('rules')}
+                className={`py-1.5 rounded-xl text-xs font-extrabold cursor-pointer transition ${
+                  rulesTab === 'rules' ? 'bg-[#6C53A8] text-white' : 'text-[#5B4196]'
+                }`}
+              >
+                📜 Правила
+              </button>
+              <button
+                type="button"
+                onClick={() => setRulesTab('faq')}
+                className={`py-1.5 rounded-xl text-xs font-extrabold cursor-pointer transition ${
+                  rulesTab === 'faq' ? 'bg-[#6C53A8] text-white' : 'text-[#5B4196]'
+                }`}
+              >
+                ❓ ЧаПи
+              </button>
+            </div>
             <div className="flex-1 min-h-0 overflow-y-auto pr-1">
-              <p className="text-xs text-[#4A415D] whitespace-pre-line leading-relaxed">{me.rules}</p>
+              <p className="text-xs text-[#4A415D] whitespace-pre-line leading-relaxed">
+                {rulesTab === 'rules'
+                  ? me.rules
+                  : me.faq?.trim() || 'Поки що ЧаПи не заповнені.'}
+              </p>
             </div>
             <button
               onClick={() => setShowRules(false)}

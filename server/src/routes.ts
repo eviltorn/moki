@@ -225,6 +225,7 @@ export function createApiRoutes(): Hono<Env> {
         collaborations: matchesCount,
       },
       rules: getSetting('rules', ''),
+      faq: getSetting('faq', ''),
     });
   });
 

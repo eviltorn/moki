@@ -59,6 +59,7 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
   const [data, setData] = useState<AdminOverview | null>(null);
   const [section, setSection] = useState<Section>('menu');
   const [rulesDraft, setRulesDraft] = useState('');
+  const [faqDraft, setFaqDraft] = useState('');
   const [premodEnabled, setPremodEnabled] = useState(false);
   const [previewApp, setPreviewApp] = useState<Application | null>(null);
   const [newPollQuestion, setNewPollQuestion] = useState('');
@@ -262,6 +263,7 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
     setData(res);
     setGroupRequests(grRes.requests);
     setRulesDraft(res.rules);
+    setFaqDraft(res.faq ?? '');
     setPremodEnabled(res.premoderation);
   };
 
@@ -354,7 +356,7 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
   };
 
   const handleSaveSettings = async () => {
-    await api.updateAdminSettings({ rules: rulesDraft, premoderation: premodEnabled });
+    await api.updateAdminSettings({ rules: rulesDraft, faq: faqDraft, premoderation: premodEnabled });
     setSection('menu');
     load();
   };
@@ -1979,7 +1981,18 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
               <textarea
                 value={rulesDraft}
                 onChange={(e) => setRulesDraft(e.target.value)}
+                rows={6}
+                className="w-full mt-1.5 rounded-2xl bg-[#342C47] border border-white/15 p-3 text-xs text-white leading-relaxed focus:outline-none focus:border-[#D7BFE8]"
+              />
+            </div>
+
+            <div>
+              <label className="text-xs font-extrabold text-white/70">ЧаПи (Питання - Відповідь)</label>
+              <textarea
+                value={faqDraft}
+                onChange={(e) => setFaqDraft(e.target.value)}
                 rows={7}
+                placeholder="Напр.:&#10;П: Як отримати бейдж?&#10;В: Відкривайте ачівки та закріплюйте їх у профілі."
                 className="w-full mt-1.5 rounded-2xl bg-[#342C47] border border-white/15 p-3 text-xs text-white leading-relaxed focus:outline-none focus:border-[#D7BFE8]"
               />
             </div>

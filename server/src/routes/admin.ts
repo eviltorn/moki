@@ -218,6 +218,7 @@ export function registerAdminRoutes(api: ApiRouter, ctx: RouteContext): void {
         gender_male: genderMale,
       },
       rules: getSetting('rules', ''),
+      faq: getSetting('faq', ''),
       premoderation: getSetting('premoderation', 'false') === 'true',
     });
   });
@@ -407,6 +408,9 @@ export function registerAdminRoutes(api: ApiRouter, ctx: RouteContext): void {
     const body = await c.req.json();
     if (typeof body.rules === 'string') {
       setSetting('rules', body.rules);
+    }
+    if (typeof body.faq === 'string') {
+      setSetting('faq', body.faq);
     }
     if (typeof body.premoderation === 'boolean') {
       setSetting('premoderation', String(body.premoderation));

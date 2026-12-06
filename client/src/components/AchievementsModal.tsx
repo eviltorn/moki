@@ -143,17 +143,23 @@ export function AchievementsModal({ activeSkin = '', onSkinUpdated, onClose }: P
             <span className="text-[#6C53A8]">MOKI</span> - твоя творча спільнота
           </h2>
           <p className="text-[11px] text-[#6F6680]">
-            Знайомся, малюй та виконуй завдання!
+            {tab === 'achieves'
+              ? 'Галерея Досягнень'
+              : tab === 'skins'
+              ? 'Галерея Скінів'
+              : 'Галерея Наліпок'}
           </p>
-          <div className="flex items-center justify-center gap-3 pt-1 text-xs font-extrabold">
-            <span className="text-[#5B4196]">
-              Здобуто {unlockedCount} / {items.length}
-            </span>
-            <span className="text-[#D9822B] inline-flex items-center gap-1">
-              <Flame className="w-3.5 h-3.5" />
-              {streak} дн. (макс {maxStreak})
-            </span>
-          </div>
+          {tab === 'achieves' && (
+            <div className="flex items-center justify-center gap-3 pt-1 text-xs font-extrabold">
+              <span className="text-[#5B4196]">
+                Здобуто {unlockedCount} / {items.length}
+              </span>
+              <span className="text-[#D9822B] inline-flex items-center gap-1">
+                <Flame className="w-3.5 h-3.5" />
+                {streak} дн. (макс {maxStreak})
+              </span>
+            </div>
+          )}
         </div>
 
         {/* Scrollable 4-column tiles grid with generous top/side padding so ring never clips */}

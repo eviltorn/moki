@@ -734,24 +734,6 @@ export function ProfileDetailModal({
                       🔞 18+
                     </span>
                   )}
-                  {!isBlurred && (appState.artwork_marks?.[img] ?? []).length > 0 && (
-                    <div className="absolute bottom-1 left-1 flex flex-wrap gap-0.5 pointer-events-none">
-                      {(appState.artwork_marks?.[img] ?? []).map((mk) => (
-                        <span
-                          key={mk}
-                          className={`px-1.5 py-0.5 rounded-md text-[8px] font-extrabold leading-none shadow ${
-                            mk === 'ai'
-                              ? 'bg-amber-400/95 text-[#2B243A]'
-                              : mk === 'reart'
-                              ? 'bg-[#6C53A8]/95 text-white'
-                              : 'bg-emerald-500/95 text-white'
-                          }`}
-                        >
-                          {mk === 'ai' ? 'ШІ' : mk === 'reart' ? 'Реарт' : 'Стадік'}
-                        </span>
-                      ))}
-                    </div>
-                  )}
                 </button>
                 {canModerate && appState.id > 0 && (
                   <button
@@ -777,6 +759,7 @@ export function ProfileDetailModal({
       {lightboxIndex !== null && (
         <ZoomableLightbox
           artworks={appState.artworks}
+          artworkMarks={appState.artwork_marks}
           initialIndex={lightboxIndex}
           onClose={() => setLightboxIndex(null)}
         />

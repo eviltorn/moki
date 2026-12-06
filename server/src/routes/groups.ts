@@ -395,10 +395,31 @@ export function registerGroupRoutes(api: ApiRouter, ctx: RouteContext): void {
     db.prepare('INSERT OR IGNORE INTO group_chat_members (group_id, user_id) VALUES (?, ?)').run(gid, me.id);
     markGroupViewing(gid, me.id);
 
+    const resolveChatSkin = (activeRaw: unknown, pinnedRaw: unknown, astroTierRaw: unknown): string => {
+      const explicit = String(activeRaw ?? '').trim();
+      if (explicit === 'none') return '';
+      if (explicit) return explicit;
+      try {
+        const arr = JSON.parse(String(pinnedRaw || '[]'));
+        if (!Array.isArray(arr)) return '';
+        const astroTier = Number(astroTierRaw ?? 0);
+        const skinIds = new Set(['virus', 'matrix', 'super_match', 'astroart']);
+        for (let i = arr.length - 1; i >= 0; i -= 1) {
+          const id = String(arr[i] ?? '');
+          if (!skinIds.has(id)) continue;
+          if (id === 'astroart' && astroTier < 3) continue;
+          return id;
+        }
+      } catch {
+        // Ignore
+      }
+      return '';
+    };
+
     const rows = db
       .prepare(
         `SELECT * FROM (
-           SELECT m.*, u.display_name as sender_name, u.avatar_url as sender_avatar, u.role as sender_role, u.is_admin as sender_is_admin, u.active_skin as sender_active_skin
+           SELECT m.*, u.display_name as sender_name, u.avatar_url as sender_avatar, u.role as sender_role, u.is_admin as sender_is_admin, u.active_skin as sender_active_skin, u.pinned_badges as sender_pinned_badges, u.ach_astroart as sender_ach_astroart
            FROM group_chat_messages m
            LEFT JOIN users u ON u.id = m.sender_id
            WHERE m.group_id = ?
@@ -439,7 +460,9 @@ export function registerGroupRoutes(api: ApiRouter, ctx: RouteContext): void {
         sender_avatar: isBot ? '/artlink_logo.svg' : String(m.sender_avatar ?? '/artlink_logo.svg'),
         sender_is_admin:
           isBot || Boolean(m.sender_is_admin) || String(m.sender_role) === 'owner' || String(m.sender_role) === 'moderator',
-        sender_active_skin: isBot ? '' : String(m.sender_active_skin ?? ''),
+        sender_active_skin: isBot
+          ? ''
+          : resolveChatSkin(m.sender_active_skin, m.sender_pinned_badges, m.sender_ach_astroart),
         text: String(m.text ?? ''),
         image_url: parseChatImages(m.image_url)[0] ?? '',
         image_urls: parseChatImages(m.image_url),
@@ -462,7 +485,7 @@ export function registerGroupRoutes(api: ApiRouter, ctx: RouteContext): void {
 
     const memberRows = db
       .prepare(
-        `SELECT u.id, u.display_name, u.avatar_url, u.last_seen_at, u.role, u.is_admin, u.active_skin
+        `SELECT u.id, u.display_name, u.avatar_url, u.last_seen_at, u.role, u.is_admin, u.active_skin, u.pinned_badges, u.ach_astroart
          FROM group_chat_members gm
          JOIN users u ON u.id = gm.user_id
          WHERE gm.group_id = ? AND u.is_banned = 0`
@@ -499,7 +522,7 @@ export function registerGroupRoutes(api: ApiRouter, ctx: RouteContext): void {
           is_online: isOnline,
           is_typing: typingSet.has(uid),
           is_admin: Boolean(u.is_admin) || String(u.role) === 'owner' || String(u.role) === 'moderator',
-          active_skin: String(u.active_skin ?? ''),
+          active_skin: resolveChatSkin(u.active_skin, u.pinned_badges, u.ach_astroart),
         };
       })
       .sort(

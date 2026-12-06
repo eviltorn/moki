@@ -399,7 +399,7 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ role }),
     }),
-  updateAdminSettings: (payload: { rules?: string; premoderation?: boolean }) =>
+  updateAdminSettings: (payload: { rules?: string; faq?: string; premoderation?: boolean }) =>
     request<{ ok: boolean }>('/admin/settings', { method: 'PUT', body: JSON.stringify(payload) }),
   markFeedbackRead: () => request<{ ok: boolean }>('/admin/feedback/mark-read', { method: 'POST' }),
 
