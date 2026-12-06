@@ -155,7 +155,8 @@ export function ProfileDetailModal({
   const isBlurred = appState.age_rating === '18+' && !revealedNsfw;
   const activeSkin = getActiveProfileSkin(
     authorBadges.length > 0 ? authorBadges : author?.display_badges,
-    author?.astroart_tier ?? 0
+    author?.astroart_tier ?? 0,
+    author?.active_skin
   );
 
   return (
@@ -732,6 +733,24 @@ export function ProfileDetailModal({
                     <span className="absolute inset-0 flex items-center justify-center text-white text-xs font-extrabold">
                       🔞 18+
                     </span>
+                  )}
+                  {!isBlurred && (appState.artwork_marks?.[img] ?? []).length > 0 && (
+                    <div className="absolute bottom-1 left-1 flex flex-wrap gap-0.5 pointer-events-none">
+                      {(appState.artwork_marks?.[img] ?? []).map((mk) => (
+                        <span
+                          key={mk}
+                          className={`px-1.5 py-0.5 rounded-md text-[8px] font-extrabold leading-none shadow ${
+                            mk === 'ai'
+                              ? 'bg-amber-400/95 text-[#2B243A]'
+                              : mk === 'reart'
+                              ? 'bg-[#6C53A8]/95 text-white'
+                              : 'bg-emerald-500/95 text-white'
+                          }`}
+                        >
+                          {mk === 'ai' ? 'ШІ' : mk === 'reart' ? 'Реарт' : 'Стадік'}
+                        </span>
+                      ))}
+                    </div>
                   )}
                 </button>
                 {canModerate && appState.id > 0 && (

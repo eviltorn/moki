@@ -61,7 +61,20 @@ export function CreateAppScreen({
       : [{ name: '', duration: '2д', price: '', is_addon: false }]
   );
   const [artworks, setArtworks] = useState<string[]>(editingApp?.artworks ?? []);
+  const [artworkMarks, setArtworkMarks] = useState<Record<string, ('ai' | 'reart' | 'study')[]>>(
+    editingApp?.artwork_marks ?? {}
+  );
   const [isAi, setIsAi] = useState(editingApp?.is_ai ?? false);
+
+  const toggleArtworkMark = (url: string, mark: 'ai' | 'reart' | 'study') => {
+    setArtworkMarks((prev) => {
+      const cur = prev[url] ?? [];
+      const has = cur.includes(mark);
+      const next = has ? cur.filter((m) => m !== mark) : [...cur, mark];
+      if (!has && mark === 'ai') setIsAi(true);
+      return { ...prev, [url]: next };
+    });
+  };
   const [aiDetectedReason, setAiDetectedReason] = useState(editingApp?.ai_detected_reason ?? '');
   const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -160,6 +173,7 @@ export function CreateAppScreen({
           details,
           tags,
           artworks,
+          artwork_marks: artworkMarks,
           is_ai: isAi,
           rate_amount: baseRate,
           rate_currency: rateCurrency,
@@ -176,6 +190,7 @@ export function CreateAppScreen({
           details,
           tags,
           artworks,
+          artwork_marks: artworkMarks,
           is_ai: isAi,
           ai_detected_reason: aiDetectedReason,
           rate_amount: baseRate,
@@ -545,6 +560,36 @@ export function CreateAppScreen({
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
+                {/* Small per-image markers: ШІ / Реарт / Стадік */}
+                <div className="absolute top-1 left-1 flex flex-col gap-0.5 z-10">
+                  {(
+                    [
+                      { id: 'ai', label: 'ШІ' },
+                      { id: 'reart', label: 'Реарт' },
+                      { id: 'study', label: 'Стадік' },
+                    ] as const
+                  ).map((mk) => {
+                    const active = (artworkMarks[url] ?? []).includes(mk.id);
+                    return (
+                      <button
+                        key={mk.id}
+                        type="button"
+                        onClick={() => toggleArtworkMark(url, mk.id)}
+                        className={`px-1.5 py-0.5 rounded-md text-[9px] font-extrabold leading-none cursor-pointer transition ${
+                          active
+                            ? mk.id === 'ai'
+                              ? 'bg-amber-500 text-white'
+                              : mk.id === 'reart'
+                              ? 'bg-[#6C53A8] text-white'
+                              : 'bg-emerald-600 text-white'
+                            : 'bg-black/55 text-white/80 hover:bg-black/75'
+                        }`}
+                      >
+                        {mk.label}
+                      </button>
+                    );
+                  })}
+                </div>
                 {artworks.length > 1 && (
                   <div className="absolute inset-x-1 bottom-1 flex justify-between pointer-events-none">
                     <button

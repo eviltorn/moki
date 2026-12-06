@@ -47,9 +47,25 @@ export const PROFILE_SKINS: Record<string, ProfileSkin> = {
   },
 };
 
-export function getActiveProfileSkin(badges?: { id: string }[] | string[], astroartTier = 3): ProfileSkin | null {
+export const SKIN_CATALOG: { id: string; title: string; preview: string }[] = [
+  { id: 'virus', title: 'Вірус', preview: '/skins/avatar_virus.svg?v=2' },
+  { id: 'super_match', title: 'Суперметч', preview: '/skins/avatar_super_match.svg?v=1' },
+  { id: 'matrix', title: 'Матриця', preview: '/achieves/matrix.svg' },
+  { id: 'astroart', title: 'Астроарт', preview: '/skins/avatar_astroart.svg?v=1' },
+];
+
+export function getActiveProfileSkin(
+  badges?: { id: string }[] | string[],
+  astroartTier = 3,
+  explicitSkin?: string
+): ProfileSkin | null {
+  if (explicitSkin === 'none') return null;
+  if (explicitSkin && PROFILE_SKINS[explicitSkin]) {
+    if (explicitSkin === 'astroart' && astroartTier < 3) return null;
+    return PROFILE_SKINS[explicitSkin];
+  }
   if (!badges || badges.length === 0) return null;
-  // Pick the last pinned badge that has a matching profile skin (each skin badge replaces any previous one)
+  // Fallback for legacy users who haven't explicitly chosen a skin yet
   for (let i = badges.length - 1; i >= 0; i -= 1) {
     const item = badges[i];
     const id = typeof item === 'string' ? item : item.id;

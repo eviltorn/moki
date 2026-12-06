@@ -269,6 +269,11 @@ ensureColumn('users', 'is_verified', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('users', 'links_blocked', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('users', 'last_active_at', "TEXT NOT NULL DEFAULT ''");
 ensureColumn('users', 'last_ip', "TEXT NOT NULL DEFAULT ''");
+ensureColumn('users', 'active_skin', "TEXT NOT NULL DEFAULT ''");
+ensureColumn('group_chats', 'is_news', 'INTEGER NOT NULL DEFAULT 0');
+ensureColumn('group_chats', 'pinned_msg_id', 'INTEGER DEFAULT NULL');
+ensureColumn('responses', 'pinned_msg_id', 'INTEGER DEFAULT NULL');
+ensureColumn('applications', 'artwork_marks', "TEXT NOT NULL DEFAULT '{}'");
 
 // Repair avatars/covers that accidentally point to WebM videos (cannot render in <img>)
 db.exec("UPDATE users SET avatar_url = '/artlink_logo.svg' WHERE lower(avatar_url) LIKE '%.webm'");
@@ -420,6 +425,7 @@ export function mapUser(row: Record<string, unknown>): User {
     links_blocked: Boolean(row.links_blocked),
     last_active_at: String(row.last_active_at ?? ''),
     last_ip: String(row.last_ip ?? ''),
+    active_skin: String(row.active_skin ?? ''),
     profile_link: String(row.profile_link ?? ''),
     birthday: String(row.birthday ?? ''),
     is_birthday_today: Boolean(row.birthday && String(row.birthday) === getKyivTodayParts().mmdd),
@@ -504,6 +510,14 @@ export function mapApplication(row: Record<string, unknown>): Application {
     tags: safeJsonArray(row.tags),
     details: safeJsonArray(row.details),
     artworks: safeJsonArray(row.artworks),
+    artwork_marks: (() => {
+      try {
+        const parsed = JSON.parse(String(row.artwork_marks ?? '{}'));
+        return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+      } catch {
+        return {};
+      }
+    })(),
     is_ai: Boolean(row.is_ai),
     ai_detected_reason: String(row.ai_detected_reason ?? ''),
     age_rating: (row.age_rating as Application['age_rating']) ?? 'all',

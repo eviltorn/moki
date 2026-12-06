@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowLeft, Check, CheckCheck, ExternalLink, ImagePlus, Lock, Pencil, Reply, Send, Share2, Smile, Trash2, X } from 'lucide-react';
+import { ArrowLeft, Check, CheckCheck, ExternalLink, ImagePlus, Lock, Pencil, Pin, Reply, Send, Share2, Smile, Trash2, X } from 'lucide-react';
 import { api } from '../api';
 import { haptic, hapticSuccess, openTelegramChat } from '../telegram';
 import type { AppResponse, ChatMessage, User } from '../types';
+import { getActiveProfileSkin } from '../utils/profileSkins';
 import { BionicText } from './BionicText';
 import { ZoomableLightbox } from './ZoomableLightbox';
 
@@ -87,6 +88,7 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
   const [newBelowCount, setNewBelowCount] = useState(0);
   const [peerTyping, setPeerTyping] = useState(false);
   const [peerLastReadMsgId, setPeerLastReadMsgId] = useState(0);
+  const [pinnedMsgId, setPinnedMsgId] = useState<number | null>(null);
   const longPressTimer = useRef<number | null>(null);
   const lastTapRef = useRef<{ msgId: number; time: number }>({ msgId: 0, time: 0 });
   const didLongPress = useRef(false);
@@ -168,6 +170,7 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
       setResp(data.response);
       setMessages(data.messages);
       setPeerTyping(Boolean(data.peer_typing));
+      setPinnedMsgId(data.pinned_msg_id ?? null);
       if (typeof data.peer_last_read_msg_id === 'number') {
         setPeerLastReadMsgId(data.peer_last_read_msg_id);
       }
@@ -426,11 +429,24 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
             onClick={() => peer && onOpenUserProfile(peer.id)}
             className="flex items-center gap-2 min-w-0 text-left cursor-pointer"
           >
-            <img
-              src={peer?.avatar_url || '/artlink_logo.svg'}
-              alt=""
-              className="w-9 h-9 rounded-full object-cover border border-white/20 shrink-0"
-            />
+            <div className="relative w-9 h-9 shrink-0">
+              {(() => {
+                const skin = getActiveProfileSkin(peer?.display_badges, peer?.astroart_tier ?? 0, peer?.active_skin);
+                return skin?.avatarFrame ? (
+                  <img
+                    src={skin.avatarFrame}
+                    alt=""
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -left-[6px] -top-[6px] w-[48px] h-[48px] max-w-none object-contain z-0"
+                  />
+                ) : null;
+              })()}
+              <img
+                src={peer?.avatar_url || '/artlink_logo.svg'}
+                alt=""
+                className="relative z-10 w-9 h-9 rounded-full object-cover border border-white/20"
+              />
+            </div>
             <div className="min-w-0">
               <div className="text-sm font-extrabold truncate">{peer?.display_name ?? 'Митець'}</div>
               <div className="text-[10px] text-white/75 truncate">
@@ -510,6 +526,40 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
       <div className="px-3 py-1.5 bg-[#EFE8F6] border-b border-[#EAE1D7] text-[10px] font-semibold text-[#514273] text-center shrink-0">
         Дабл-тап - ❤️ · Затисніть повідомлення - усі реакції · "Дати TG" зверху
       </div>
+
+      {/* Pinned Message Banner */}
+      {(() => {
+        const pinnedMsg = pinnedMsgId ? messages.find((m) => m.id === pinnedMsgId) : null;
+        if (!pinnedMsg) return null;
+        return (
+          <div className="px-3.5 py-2 bg-[#EDE6F7] border-b border-[#E4DAD0] flex items-center justify-between gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => jumpToMessage(pinnedMsg.id)}
+              className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer"
+            >
+              <Pin className="w-3.5 h-3.5 text-[#6C53A8] shrink-0" />
+              <div className="min-w-0">
+                <div className="text-[10px] font-extrabold text-[#5B4196] leading-tight">Закріплене повідомлення</div>
+                <div className="text-[11px] text-[#3B3250] truncate">
+                  {pinnedMsg.text || '🖼️ Медіа'}
+                </div>
+              </div>
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                const res = await api.pinChatMessage(resp.id, null);
+                setPinnedMsgId(res.pinned_msg_id);
+              }}
+              title="Відкріпити"
+              className="p-1 text-[#6F6680] hover:text-rose-500 cursor-pointer shrink-0"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        );
+      })()}
 
       {/* Messages */}
       <div
@@ -1072,6 +1122,19 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
                     <span>Редагувати</span>
                   </button>
                 )}
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const nextPin = pinnedMsgId === activeMsg.id ? null : activeMsg.id;
+                    setActiveReactionMsgId(null);
+                    const res = await api.pinChatMessage(resp.id, nextPin);
+                    setPinnedMsgId(res.pinned_msg_id);
+                  }}
+                  className="w-full px-4 py-3 flex items-center gap-3 hover:bg-white/10 text-left cursor-pointer"
+                >
+                  <Pin className="w-4 h-4 text-[#F3B76B]" />
+                  <span>{pinnedMsgId === activeMsg.id ? 'Відкріпити' : 'Закріпити'}</span>
+                </button>
               </div>
             </div>
           </div>

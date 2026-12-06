@@ -98,7 +98,7 @@ export function MyProfileScreen({
     }
   };
 
-  const activeSkin = getActiveProfileSkin(me.user.display_badges, me.user.astroart_tier ?? 0);
+  const activeSkin = getActiveProfileSkin(me.user.display_badges, me.user.astroart_tier ?? 0, me.user.active_skin);
   const [virusIntroAnim, setVirusIntroAnim] = useState(false);
 
   useEffect(() => {
@@ -864,18 +864,26 @@ export function MyProfileScreen({
 
       {/* Rules Modal */}
       {showRules && (
-        <div className="absolute inset-0 z-50 bg-[#2B243A]/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-sm bg-[#FBF7F2] rounded-3xl p-5 shadow-xl space-y-3">
-            <div className="flex items-center justify-between">
+        <div
+          onClick={() => setShowRules(false)}
+          className="absolute inset-0 z-50 bg-[#2B243A]/60 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm max-h-[82%] bg-[#FBF7F2] rounded-3xl p-5 shadow-xl flex flex-col gap-3"
+          >
+            <div className="flex items-center justify-between shrink-0">
               <h3 className="text-base font-extrabold text-[#2B243A]">Правила MOKI</h3>
               <button onClick={() => setShowRules(false)} className="p-1 rounded-full hover:bg-[#EDE6F7] cursor-pointer">
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <p className="text-xs text-[#4A415D] whitespace-pre-line leading-relaxed">{me.rules}</p>
+            <div className="flex-1 min-h-0 overflow-y-auto pr-1">
+              <p className="text-xs text-[#4A415D] whitespace-pre-line leading-relaxed">{me.rules}</p>
+            </div>
             <button
               onClick={() => setShowRules(false)}
-              className="w-full py-2.5 rounded-xl bg-[#6C53A8] text-white font-bold text-sm cursor-pointer"
+              className="w-full py-2.5 rounded-xl bg-[#6C53A8] text-white font-bold text-sm cursor-pointer shrink-0"
             >
               Зрозуміло
             </button>
@@ -883,7 +891,15 @@ export function MyProfileScreen({
         </div>
       )}
       {/* Achievements Modal (Artotron-style) */}
-      {showAchieves && <AchievementsModal onClose={() => setShowAchieves(false)} />}
+      {showAchieves && (
+        <AchievementsModal
+          activeSkin={me.user.active_skin}
+          onSkinUpdated={(skinId) => {
+            onUpdateProfile({ active_skin: skinId }).catch(() => {});
+          }}
+          onClose={() => setShowAchieves(false)}
+        />
+      )}
     </div>
   );
 }

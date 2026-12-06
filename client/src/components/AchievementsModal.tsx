@@ -1,18 +1,23 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { CheckCircle2, Flame, Pin, Trophy, X } from 'lucide-react';
+import { CheckCircle2, Flame, Lock, Palette, Pin, Sparkles, Trophy, X } from 'lucide-react';
 import { api } from '../api';
 import { haptic } from '../telegram';
 import type { AchievementItem } from '../types';
-import { PROFILE_SKINS } from '../utils/profileSkins';
+import { SKIN_CATALOG } from '../utils/profileSkins';
 
 interface Props {
+  activeSkin?: string;
+  onSkinUpdated?: (skinId: string) => void;
   onClose: () => void;
 }
 
-export function AchievementsModal({ onClose }: Props) {
+export function AchievementsModal({ activeSkin = '', onSkinUpdated, onClose }: Props) {
+  const [tab, setTab] = useState<'achieves' | 'skins' | 'stickers'>('achieves');
   const [items, setItems] = useState<AchievementItem[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedSkinId, setSelectedSkinId] = useState<string>(SKIN_CATALOG[0].id);
+  const [equippedSkin, setEquippedSkin] = useState<string>(activeSkin);
   const [streak, setStreak] = useState(1);
   const [maxStreak, setMaxStreak] = useState(1);
   const [loading, setLoading] = useState(true);
@@ -55,12 +60,7 @@ export function AchievementsModal({ onClose }: Props) {
     if (item.pinned) {
       nextPinned = currentPinned.filter((id) => id !== item.id);
     } else {
-      // Only one active profile skin badge at a time: pinning a new skin replaces any previous skin badge
-      const activatesSkin = item.id in PROFILE_SKINS && (item.id !== 'astroart' || item.current >= 3);
-      const base = activatesSkin
-        ? currentPinned.filter((id) => !(id in PROFILE_SKINS))
-        : currentPinned;
-      nextPinned = base.length >= 5 ? [...base.slice(1), item.id] : [...base, item.id];
+      nextPinned = currentPinned.length >= 5 ? [...currentPinned.slice(1), item.id] : [...currentPinned, item.id];
     }
 
     setSaving(true);
@@ -95,15 +95,43 @@ export function AchievementsModal({ onClose }: Props) {
         exit={{ scale: 0.94, opacity: 0 }}
         className="w-full h-full max-w-[380px] max-h-full bg-[#FBF7F2] text-[#2B243A] rounded-[28px] border border-[#6C53A8]/35 shadow-2xl flex flex-col overflow-hidden"
       >
-        {/* Top bar */}
-        <div className="px-4 pt-3.5 pb-1.5 flex items-center justify-between shrink-0">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#EDE6F7] text-[#5B4196] text-[11px] font-extrabold tracking-wider">
-            <Trophy className="w-3.5 h-3.5" />
-            АЧІВКИ
+        {/* Top bar with 3 tabs: Ачівки / Скіни / Стікери */}
+        <div className="px-3.5 pt-3.5 pb-1.5 flex items-center justify-between gap-1.5 shrink-0">
+          <div className="flex items-center gap-1 flex-1 min-w-0">
+            <button
+              type="button"
+              onClick={() => setTab('achieves')}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold tracking-wide cursor-pointer transition ${
+                tab === 'achieves' ? 'bg-[#6C53A8] text-white' : 'bg-[#EDE6F7] text-[#5B4196]'
+              }`}
+            >
+              <Trophy className="w-3 h-3" />
+              АЧІВКИ
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab('skins')}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold tracking-wide cursor-pointer transition ${
+                tab === 'skins' ? 'bg-[#6C53A8] text-white' : 'bg-[#EDE6F7] text-[#5B4196]'
+              }`}
+            >
+              <Palette className="w-3 h-3" />
+              СКІНИ
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab('stickers')}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold tracking-wide cursor-pointer transition ${
+                tab === 'stickers' ? 'bg-[#6C53A8] text-white' : 'bg-[#EDE6F7] text-[#5B4196]'
+              }`}
+            >
+              <Sparkles className="w-3 h-3" />
+              СТІКЕРИ
+            </button>
           </div>
           <button
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-[#EDE6F7] text-[#5B4196] flex items-center justify-center cursor-pointer"
+            className="w-8 h-8 rounded-full bg-[#EDE6F7] text-[#5B4196] flex items-center justify-center cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -129,6 +157,112 @@ export function AchievementsModal({ onClose }: Props) {
         </div>
 
         {/* Scrollable 4-column tiles grid with generous top/side padding so ring never clips */}
+        {tab === 'stickers' ? (
+          <div className="flex-1 min-h-0 flex flex-col items-center justify-center px-6 text-center space-y-2">
+            <div className="w-14 h-14 rounded-2xl bg-[#EDE6F7] text-[#6C53A8] flex items-center justify-center">
+              <Sparkles className="w-7 h-7" />
+            </div>
+            <div className="text-sm font-extrabold text-[#2B243A]">Колекції стікерів</div>
+            <p className="text-xs text-[#6F6680] leading-relaxed">
+              Незабаром тут з'являться тематичні стікерпаки, які можна буде відкривати та використовувати в чатах!
+            </p>
+          </div>
+        ) : tab === 'skins' ? (
+          <>
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-3.5 pt-2 pb-2">
+              <div className="grid grid-cols-4 gap-2 pt-1 pb-2 px-0.5">
+                {SKIN_CATALOG.map((skin) => {
+                  const ach = items.find((a) => a.id === skin.id);
+                  const unlocked = skin.id === 'astroart' ? Boolean(ach && ach.current >= 3) : Boolean(ach?.unlocked);
+                  const isEquipped = equippedSkin === skin.id;
+                  const isSelected = selectedSkinId === skin.id;
+                  return (
+                    <button
+                      key={skin.id}
+                      type="button"
+                      onClick={() => {
+                        haptic('light');
+                        setSelectedSkinId(skin.id);
+                      }}
+                      className={`relative rounded-2xl p-1.5 flex flex-col items-center justify-center gap-1 border transition aspect-square cursor-pointer ${
+                        unlocked
+                          ? 'bg-[#EDE6F7] border-[#6C53A8]/65 text-[#4E3B7D]'
+                          : 'bg-white border-[#EAE1D7] text-[#8C829E]'
+                      } ${
+                        isSelected
+                          ? 'ring-2 ring-[#6C53A8] ring-offset-1 ring-offset-transparent scale-[1.03]'
+                          : 'hover:border-[#6C53A8]/50'
+                      }`}
+                    >
+                      {isEquipped && (
+                        <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow">
+                          <CheckCircle2 className="w-2.5 h-2.5" />
+                        </span>
+                      )}
+                      {unlocked ? (
+                        <img src={skin.preview} alt={skin.title} className="w-9 h-9 object-contain" />
+                      ) : (
+                        <div className="w-8 h-8 rounded-full bg-[#F3ECE3] text-[#8C829E] flex items-center justify-center">
+                          <Lock className="w-4 h-4" />
+                        </div>
+                      )}
+                      <span className="text-[9px] font-extrabold leading-tight text-center line-clamp-2 w-full">
+                        {unlocked ? skin.title : '???'}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {(() => {
+              const skin = SKIN_CATALOG.find((s) => s.id === selectedSkinId) ?? SKIN_CATALOG[0];
+              const ach = items.find((a) => a.id === skin.id);
+              const unlocked = skin.id === 'astroart' ? Boolean(ach && ach.current >= 3) : Boolean(ach?.unlocked);
+              const isEquipped = equippedSkin === skin.id;
+              return (
+                <div className="px-3.5 pb-3.5 pt-2 shrink-0 border-t border-[#EAE1D7]">
+                  <div className="rounded-2xl bg-white border border-[#EAE1D7] p-3 text-center space-y-2">
+                    <h3 className="text-sm font-extrabold text-[#5B4196]">
+                      {unlocked ? `Скін "${skin.title}"` : 'Секретний скін (???)'}
+                    </h3>
+                    <p className="text-xs text-[#4A415D] leading-snug">
+                      {unlocked
+                        ? 'Оформлення шапки та аватарки профілю. Працює незалежно від закріплених бейджів!'
+                        : 'Скін розблокується автоматично після отримання відповідної ачівки.'}
+                    </p>
+                    {unlocked && (
+                      <button
+                        type="button"
+                        disabled={saving}
+                        onClick={async () => {
+                          setSaving(true);
+                          const nextSkin = isEquipped ? 'none' : skin.id;
+                          try {
+                            const res = await api.setMySkin(nextSkin);
+                            setEquippedSkin(res.active_skin);
+                            onSkinUpdated?.(res.active_skin);
+                            haptic('light');
+                          } finally {
+                            setSaving(false);
+                          }
+                        }}
+                        className={`px-4 py-1.5 rounded-full text-xs font-extrabold cursor-pointer transition disabled:opacity-50 ${
+                          isEquipped
+                            ? 'bg-rose-500/15 text-rose-600 hover:bg-rose-500/25'
+                            : 'bg-[#6C53A8] text-white hover:brightness-110'
+                        }`}
+                      >
+                        {isEquipped ? 'Зняти скін' : 'Одягнути скін'}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
+          </>
+        ) : (
+        <>
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-3.5 pt-2 pb-2">
           {loading ? (
             <div className="text-center py-12 text-xs text-[#6F6680]">Завантаження...</div>
@@ -259,6 +393,8 @@ export function AchievementsModal({ onClose }: Props) {
               )}
             </div>
           </div>
+        )}
+        </>
         )}
       </motion.div>
     </div>

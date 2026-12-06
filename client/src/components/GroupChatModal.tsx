@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowLeft, AtSign, Bell, BellOff, Check, CheckCheck, ImagePlus, LogOut, Mic, Pencil, Reply, Send, Shield, Smile, Trash2, User as UserIcon, Users, X } from 'lucide-react';
+import { ArrowLeft, AtSign, Bell, BellOff, Check, CheckCheck, ImagePlus, LogOut, Mic, Pencil, Pin, Reply, Send, Shield, Smile, Trash2, User as UserIcon, Users, X } from 'lucide-react';
 import { api } from '../api';
 import { haptic } from '../telegram';
 import type { GroupChat, GroupChatMember, GroupChatMessage } from '../types';
+import { PROFILE_SKINS } from '../utils/profileSkins';
 import { BionicText } from './BionicText';
 import { VoiceBubble } from './VoiceBubble';
 import { ZoomableLightbox } from './ZoomableLightbox';
@@ -46,6 +47,8 @@ export function GroupChatModal({
 }: Props) {
   const [groupTitle, setGroupTitle] = useState(initialGroup.title);
   const [groupDesc, setGroupDesc] = useState(initialGroup.description);
+  const [isNews, setIsNews] = useState(Boolean(initialGroup.is_news));
+  const [pinnedMsgId, setPinnedMsgId] = useState<number | null>(initialGroup.pinned_msg_id ?? null);
   const [isMuted, setIsMuted] = useState(Boolean(initialGroup.is_muted));
   const [muting, setMuting] = useState(false);
   const [memberCount, setMemberCount] = useState(initialGroup.member_count);
@@ -181,6 +184,8 @@ export function GroupChatModal({
       }
       setGroupTitle(data.group.title);
       setGroupDesc(data.group.description);
+      setIsNews(Boolean(data.group.is_news));
+      setPinnedMsgId(data.group.pinned_msg_id ?? null);
       setMemberCount(data.group.member_count);
       if (typeof data.group.message_count === 'number') {
         setMessageCount(data.group.message_count);
@@ -657,6 +662,44 @@ export function GroupChatModal({
         )}
       </div>
 
+      {/* Pinned Message Banner */}
+      {(() => {
+        const pinnedMsg = pinnedMsgId ? messages.find((m) => m.id === pinnedMsgId) : null;
+        if (!pinnedMsg) return null;
+        return (
+          <div className="px-3.5 py-2 bg-[#EDE6F7] border-b border-[#E4DAD0] flex items-center justify-between gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => jumpToMessage(pinnedMsg.id)}
+              className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer"
+            >
+              <Pin className="w-3.5 h-3.5 text-[#6C53A8] shrink-0" />
+              <div className="min-w-0">
+                <div className="text-[10px] font-extrabold text-[#5B4196] leading-tight">
+                  Закріплено · {pinnedMsg.sender_name}
+                </div>
+                <div className="text-[11px] text-[#3B3250] truncate">
+                  {pinnedMsg.text || (pinnedMsg.voice_url ? '🎤 Голосове' : '🖼️ Медіа')}
+                </div>
+              </div>
+            </button>
+            {(isAdmin || initialGroup.creator_id === currentUserId) && (
+              <button
+                type="button"
+                onClick={async () => {
+                  const res = await api.pinGroupMessage(initialGroup.id, null);
+                  setPinnedMsgId(res.pinned_msg_id);
+                }}
+                title="Відкріпити"
+                className="p-1 text-[#6F6680] hover:text-rose-500 cursor-pointer shrink-0"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+        );
+      })()}
+
       {/* Active Participants Bubble Strip (Zoom-style, fixed min-height to prevent layout jump on load) */}
       {(members.length > 0 || memberCount > 0) && (
         <div className="relative z-10 bg-white border-b border-[#EAE1D7] shrink-0 min-h-[76px]">
@@ -697,6 +740,14 @@ export function GroupChatModal({
                         <span className="w-1 h-1 rounded-full bg-white animate-bounce [animation-delay:150ms]" />
                         <span className="w-1 h-1 rounded-full bg-white animate-bounce [animation-delay:300ms]" />
                       </span>
+                    )}
+                    {mem.active_skin && PROFILE_SKINS[mem.active_skin]?.avatarFrame && (
+                      <img
+                        src={PROFILE_SKINS[mem.active_skin].avatarFrame}
+                        alt=""
+                        aria-hidden="true"
+                        className="pointer-events-none absolute -left-[7px] -top-[7px] w-[54px] h-[54px] max-w-none object-contain z-0"
+                      />
                     )}
                     <img
                       src={mem.avatar_url || '/artlink_logo.svg'}
@@ -860,11 +911,21 @@ export function GroupChatModal({
                     m.sender_id > 0 ? 'cursor-pointer hover:opacity-80' : 'cursor-default'
                   }`}
                 >
-                  <img
-                    src={m.sender_avatar || '/artlink_logo.svg'}
-                    alt={m.sender_name}
-                    className="w-5 h-5 rounded-full object-cover border border-[#E6DDD2]"
-                  />
+                  <div className="relative w-5 h-5 shrink-0">
+                    {m.sender_active_skin && PROFILE_SKINS[m.sender_active_skin]?.avatarFrame && (
+                      <img
+                        src={PROFILE_SKINS[m.sender_active_skin].avatarFrame}
+                        alt=""
+                        aria-hidden="true"
+                        className="pointer-events-none absolute -left-[4px] -top-[4px] w-[28px] h-[28px] max-w-none object-contain z-0"
+                      />
+                    )}
+                    <img
+                      src={m.sender_avatar || '/artlink_logo.svg'}
+                      alt={m.sender_name}
+                      className="relative z-10 w-5 h-5 rounded-full object-cover border border-[#E6DDD2]"
+                    />
+                  </div>
                   <span className="text-[11px] font-extrabold text-[#5B4196]">{m.sender_name}</span>
                   {m.sender_id === 0 ? (
                     <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded-full bg-[#6C53A8]/15 text-[#6C53A8] text-[9px] font-extrabold">
@@ -1316,8 +1377,12 @@ export function GroupChatModal({
         );
       })()}
 
-      {/* Input Bar */}
-      {recording ? (
+      {/* Input Bar (or News Channel notice for non-admins) */}
+      {isNews && !isAdmin ? (
+        <div className="px-4 py-3 bg-white border-t border-[#EAE1D7] text-center text-xs font-bold text-[#6F6680] shrink-0">
+          📢 Новинний канал · публікувати можуть лише адміни
+        </div>
+      ) : recording ? (
         <div className="p-3 bg-white border-t border-[#EAE1D7] flex items-center justify-between gap-2.5 shrink-0">
           <button
             type="button"
@@ -1543,6 +1608,21 @@ export function GroupChatModal({
                   >
                     <Pencil className="w-4 h-4 text-[#D7BFE8]" />
                     <span>Редагувати</span>
+                  </button>
+                )}
+                {(isAdmin || initialGroup.creator_id === currentUserId) && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const nextPin = pinnedMsgId === activeMsg.id ? null : activeMsg.id;
+                      setActiveActionMsgId(null);
+                      const res = await api.pinGroupMessage(initialGroup.id, nextPin);
+                      setPinnedMsgId(res.pinned_msg_id);
+                    }}
+                    className="w-full px-4 py-3 flex items-center gap-3 hover:bg-white/10 text-left cursor-pointer"
+                  >
+                    <Pin className="w-4 h-4 text-[#F3B76B]" />
+                    <span>{pinnedMsgId === activeMsg.id ? 'Відкріпити' : 'Закріпити'}</span>
                   </button>
                 )}
                 {(activeIsMe || isAdmin) && (

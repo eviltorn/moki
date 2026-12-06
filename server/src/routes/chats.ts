@@ -372,7 +372,23 @@ export function registerChatRoutes(api: ApiRouter, ctx: RouteContext): void {
       messages,
       peer_typing: peerTyping,
       peer_last_read_msg_id: peerLastReadMsgId,
+      pinned_msg_id: respRow.pinned_msg_id ? Number(respRow.pinned_msg_id) : null,
     });
+  });
+
+  api.post('/chats/:responseId/pin', async (c) => {
+    const me = c.get('user');
+    const responseId = Number(c.req.param('responseId'));
+    const body = await c.req.json();
+    const msgId = body.msg_id ? Number(body.msg_id) : null;
+    const respRow = db.prepare('SELECT from_user_id, to_user_id FROM responses WHERE id = ?').get(responseId) as
+      | { from_user_id: number; to_user_id: number }
+      | undefined;
+    if (!respRow || (respRow.from_user_id !== me.id && respRow.to_user_id !== me.id)) {
+      return c.json({ error: 'Немає доступу' }, 403);
+    }
+    db.prepare('UPDATE responses SET pinned_msg_id = ? WHERE id = ?').run(msgId, responseId);
+    return c.json({ pinned_msg_id: msgId });
   });
 
   api.post('/chats/:responseId/typing', (c) => {

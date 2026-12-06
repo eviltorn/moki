@@ -102,6 +102,8 @@ export function registerGroupRoutes(api: ApiRouter, ctx: RouteContext): void {
         is_closed: Boolean(g.is_closed),
         is_nsfw: Boolean(g.is_nsfw),
         is_admin_only: Boolean(g.is_admin_only),
+        is_news: Boolean(g.is_news),
+        pinned_msg_id: g.pinned_msg_id ? Number(g.pinned_msg_id) : null,
         avatar_url: String(g.avatar_url ?? ''),
         status: (String(g.status || 'active') as 'pending' | 'active' | 'rejected'),
         member_count: memberCount,
@@ -171,14 +173,15 @@ export function registerGroupRoutes(api: ApiRouter, ctx: RouteContext): void {
     const challengeId = body.challenge_id ? Number(body.challenge_id) : null;
     const isNsfw = body.is_nsfw ? 1 : 0;
     const isAdminOnly = body.is_admin_only ? 1 : 0;
+    const isNews = body.is_news ? 1 : 0;
     const avatarUrl = String(body.avatar_url ?? '').trim().slice(0, 300);
     if (title.length < 2) return c.json({ error: 'Вкажіть назву групового чату' }, 400);
 
     const info = db
       .prepare(
-        "INSERT INTO group_chats (title, description, challenge_id, creator_id, status, is_nsfw, is_admin_only, avatar_url) VALUES (?, ?, ?, ?, 'active', ?, ?, ?)"
+        "INSERT INTO group_chats (title, description, challenge_id, creator_id, status, is_nsfw, is_admin_only, is_news, avatar_url) VALUES (?, ?, ?, ?, 'active', ?, ?, ?, ?)"
       )
-      .run(title, description, challengeId, me.id, isNsfw, isAdminOnly, avatarUrl);
+      .run(title, description, challengeId, me.id, isNsfw, isAdminOnly, isNews, avatarUrl);
     const gid = Number(info.lastInsertRowid);
     db.prepare('INSERT OR IGNORE INTO group_chat_members (group_id, user_id) VALUES (?, ?)').run(gid, me.id);
     addModerationLog(me.id, me.display_name, 'create_group_chat', `Група #${gid}: ${title}${isNsfw ? ' (18+)' : ''}`);
@@ -330,14 +333,17 @@ export function registerGroupRoutes(api: ApiRouter, ctx: RouteContext): void {
     const accessErr = checkGroupChatAccess(me);
     if (accessErr) return c.json({ error: accessErr }, 403);
     const gid = Number(c.req.param('id'));
-    const g = db.prepare('SELECT id, title, is_closed, status, is_nsfw, is_admin_only FROM group_chats WHERE id = ?').get(gid) as
-      | { id: number; title?: string; is_closed: number; status?: string; is_nsfw?: number; is_admin_only?: number }
+    const g = db.prepare('SELECT id, title, is_closed, status, is_nsfw, is_admin_only, is_news FROM group_chats WHERE id = ?').get(gid) as
+      | { id: number; title?: string; is_closed: number; status?: string; is_nsfw?: number; is_admin_only?: number; is_news?: number }
       | undefined;
     if (!g || g.is_closed || (g.status && g.status !== 'active')) {
       return c.json({ error: 'Груповий чат недоступний' }, 404);
     }
     if (g.is_admin_only && !me.is_admin) {
       return c.json({ error: 'Цей технічний чат доступний лише для адмінів та модераторів' }, 403);
+    }
+    if (g.is_news && !me.is_admin) {
+      return c.json({ error: 'У новинному каналі публікувати можуть лише адміни та модератори' }, 403);
     }
     if (g.is_nsfw && !canSeeNsfwGroups(me)) {
       return c.json({ error: 'Цей груповий чат доступний лише для 18+' }, 403);
@@ -392,7 +398,7 @@ export function registerGroupRoutes(api: ApiRouter, ctx: RouteContext): void {
     const rows = db
       .prepare(
         `SELECT * FROM (
-           SELECT m.*, u.display_name as sender_name, u.avatar_url as sender_avatar, u.role as sender_role, u.is_admin as sender_is_admin
+           SELECT m.*, u.display_name as sender_name, u.avatar_url as sender_avatar, u.role as sender_role, u.is_admin as sender_is_admin, u.active_skin as sender_active_skin
            FROM group_chat_messages m
            LEFT JOIN users u ON u.id = m.sender_id
            WHERE m.group_id = ?
@@ -433,6 +439,7 @@ export function registerGroupRoutes(api: ApiRouter, ctx: RouteContext): void {
         sender_avatar: isBot ? '/artlink_logo.svg' : String(m.sender_avatar ?? '/artlink_logo.svg'),
         sender_is_admin:
           isBot || Boolean(m.sender_is_admin) || String(m.sender_role) === 'owner' || String(m.sender_role) === 'moderator',
+        sender_active_skin: isBot ? '' : String(m.sender_active_skin ?? ''),
         text: String(m.text ?? ''),
         image_url: parseChatImages(m.image_url)[0] ?? '',
         image_urls: parseChatImages(m.image_url),
@@ -455,7 +462,7 @@ export function registerGroupRoutes(api: ApiRouter, ctx: RouteContext): void {
 
     const memberRows = db
       .prepare(
-        `SELECT u.id, u.display_name, u.avatar_url, u.last_seen_at, u.role, u.is_admin
+        `SELECT u.id, u.display_name, u.avatar_url, u.last_seen_at, u.role, u.is_admin, u.active_skin
          FROM group_chat_members gm
          JOIN users u ON u.id = gm.user_id
          WHERE gm.group_id = ? AND u.is_banned = 0`
@@ -492,6 +499,7 @@ export function registerGroupRoutes(api: ApiRouter, ctx: RouteContext): void {
           is_online: isOnline,
           is_typing: typingSet.has(uid),
           is_admin: Boolean(u.is_admin) || String(u.role) === 'owner' || String(u.role) === 'moderator',
+          active_skin: String(u.active_skin ?? ''),
         };
       })
       .sort(
@@ -517,6 +525,10 @@ export function registerGroupRoutes(api: ApiRouter, ctx: RouteContext): void {
         id: gid,
         title: String(g.title ?? ''),
         description: String(g.description ?? ''),
+        is_news: Boolean((g as Record<string, unknown>).is_news),
+        pinned_msg_id: (g as Record<string, unknown>).pinned_msg_id
+          ? Number((g as Record<string, unknown>).pinned_msg_id)
+          : null,
         member_count: members.length,
         message_count: totalMessageCount,
       },
@@ -525,6 +537,22 @@ export function registerGroupRoutes(api: ApiRouter, ctx: RouteContext): void {
       max_other_read_msg_id: maxOtherReadMsgId,
       messages,
     });
+  });
+
+  api.post('/groups/:id/pin', async (c) => {
+    const me = c.get('user');
+    const gid = Number(c.req.param('id'));
+    const body = await c.req.json();
+    const msgId = body.msg_id ? Number(body.msg_id) : null;
+    const g = db.prepare('SELECT id, creator_id FROM group_chats WHERE id = ?').get(gid) as
+      | { id: number; creator_id: number }
+      | undefined;
+    if (!g) return c.json({ error: 'Групу не знайдено' }, 404);
+    if (!me.is_admin && g.creator_id !== me.id) {
+      return c.json({ error: 'Закріплювати повідомлення можуть лише адміни або творець чату' }, 403);
+    }
+    db.prepare('UPDATE group_chats SET pinned_msg_id = ? WHERE id = ?').run(msgId, gid);
+    return c.json({ pinned_msg_id: msgId });
   });
 
   api.post('/groups/:id/typing', (c) => {
@@ -567,14 +595,17 @@ export function registerGroupRoutes(api: ApiRouter, ctx: RouteContext): void {
       }
     }
 
-    const g = db.prepare('SELECT id, title, is_closed, status, is_nsfw, is_admin_only FROM group_chats WHERE id = ?').get(gid) as
-      | { id: number; title?: string; is_closed: number; status?: string; is_nsfw?: number; is_admin_only?: number }
+    const g = db.prepare('SELECT id, title, is_closed, status, is_nsfw, is_admin_only, is_news FROM group_chats WHERE id = ?').get(gid) as
+      | { id: number; title?: string; is_closed: number; status?: string; is_nsfw?: number; is_admin_only?: number; is_news?: number }
       | undefined;
     if (!g || g.is_closed || (g.status && g.status !== 'active')) {
       return c.json({ error: 'Груповий чат недоступний' }, 404);
     }
     if (g.is_admin_only && !me.is_admin) {
       return c.json({ error: 'Цей технічний чат доступний лише для адмінів та модераторів' }, 403);
+    }
+    if (g.is_news && !me.is_admin) {
+      return c.json({ error: 'У новинному каналі публікувати можуть лише адміни та модератори' }, 403);
     }
     if (g.is_nsfw && !canSeeNsfwGroups(me)) {
       return c.json({ error: 'Цей груповий чат доступний лише для 18+' }, 403);

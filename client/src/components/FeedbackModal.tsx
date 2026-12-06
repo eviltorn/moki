@@ -25,6 +25,7 @@ const QUICK_REASONS = [
 ];
 
 export function FeedbackModal({ onClose, onSubmitted }: Props) {
+  const [tab, setTab] = useState<'rate' | 'idea' | 'bug'>('rate');
   const [ratings, setRatings] = useState<Record<string, number>>({
     functionality: 2,
     usability: 2,
@@ -66,20 +67,30 @@ export function FeedbackModal({ onClose, onSubmitted }: Props) {
   };
 
   const handleSubmit = async () => {
-    if (hasLowRating && comment.trim().length < 8) {
-      setError('Оцінка 1-3 зірки потребує короткого пояснення (від 8 символів)');
+    if (tab === 'rate') {
+      if (hasLowRating && comment.trim().length < 8) {
+        setError('Оцінка 1-3 зірки потребує короткого пояснення (від 8 символів)');
+        return;
+      }
+    } else if (comment.trim().length < 5) {
+      setError('Напишіть хоча б кілька слів (від 5 символів)');
       return;
     }
     setSubmitting(true);
     setError('');
     try {
       await api.sendFeedback({
-        functionality: ratings.functionality,
-        usability: ratings.usability,
-        usefulness: ratings.usefulness,
-        performance: ratings.performance,
-        mood: ratings.mood,
-        reasons,
+        functionality: tab === 'rate' ? ratings.functionality : 5,
+        usability: tab === 'rate' ? ratings.usability : 5,
+        usefulness: tab === 'rate' ? ratings.usefulness : 5,
+        performance: tab === 'rate' ? ratings.performance : 5,
+        mood: tab === 'rate' ? ratings.mood : 5,
+        reasons:
+          tab === 'idea'
+            ? ['💡 Ідея', ...reasons]
+            : tab === 'bug'
+            ? ['🐞 Помилка', ...reasons]
+            : reasons,
         comment: comment.trim(),
         screenshots,
       });
@@ -119,10 +130,38 @@ export function FeedbackModal({ onClose, onSubmitted }: Props) {
           <div className="text-center space-y-1">
             <img src="/moki_logo_big.svg" alt="MOKI" className="h-9 mx-auto object-contain" />
             <p className="text-xs font-semibold text-[#6F6680]">
-              Буду дуже вдячний за ваш відгук і зворотній зв'язок.
+              Ідея, помилка чи просто оцінка - ми читаємо все.
             </p>
           </div>
 
+          {/* 3 Tabs: Оцінка / Ідея / Помилка */}
+          <div className="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-[#EFE8F6] border border-[#E4DAD0]">
+            {[
+              { id: 'rate', label: '⭐ Оцінка' },
+              { id: 'idea', label: '💡 Ідея' },
+              { id: 'bug', label: '🐞 Помилка' },
+            ].map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => {
+                  haptic('light');
+                  setTab(t.id as 'rate' | 'idea' | 'bug');
+                  setError('');
+                }}
+                className={`py-2 rounded-xl text-xs font-extrabold transition cursor-pointer ${
+                  tab === t.id
+                    ? 'bg-gradient-to-r from-[#FF3D77] to-[#FF6B4A] text-white shadow-sm'
+                    : 'text-[#5B4196] hover:bg-white/60'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+
+          {tab === 'rate' && (
+          <>
           {/* 5 Criteria Star Rows */}
           <div className="space-y-2">
             {CRITERIA.map((item) => {
@@ -191,6 +230,8 @@ export function FeedbackModal({ onClose, onSubmitted }: Props) {
               })}
             </div>
           </div>
+          </>
+          )}
 
           {/* Comment */}
           <textarea
@@ -200,11 +241,15 @@ export function FeedbackModal({ onClose, onSubmitted }: Props) {
               if (error) setError('');
             }}
             placeholder={
-              hasLowRating
+              tab === 'idea'
+                ? 'Що б ви покращили чи додали в MOKI?'
+                : tab === 'bug'
+                ? 'Опишіть помилку та де саме вона виникла...'
+                : hasLowRating
                 ? 'Опиши причину низької оцінки (від 8 символів)...'
                 : 'Поділися враженнями, ідеями або побажаннями...'
             }
-            rows={3}
+            rows={tab === 'rate' ? 3 : 5}
             maxLength={1000}
             className="w-full rounded-2xl bg-white border border-[#E6DDD2] p-3 text-xs text-[#2B243A] placeholder:text-[#8C829E] focus:outline-none focus:border-[#FF5E7E]"
           />

@@ -12,7 +12,7 @@ import {
   mapApplication,
   recordDailyVisit,
 } from './db.js';
-import { getUserDisplayBadges } from './achievements.js';
+import { computeUserAchievements, getUserDisplayBadges } from './achievements.js';
 import { verifyTelegramInitData } from './auth.js';
 import { detectRealImageExt, storage, UPLOADS_DIR } from './storage.js';
 import { notifyUser } from './bot.js';
@@ -820,11 +820,12 @@ export function createApiRoutes(): Hono<Env> {
     const premod = getSetting('premoderation', 'false') === 'true';
     const needsModeration = premod || ageRating === '18+' || (isAi && Boolean(aiDetectedReason));
     const status = needsModeration && !user.is_admin ? 'pending' : 'active';
+    const artworkMarks = body.artwork_marks && typeof body.artwork_marks === 'object' ? body.artwork_marks : {};
 
     const info = db
       .prepare(
-        `INSERT INTO applications (user_id, category, title, description, tags, details, artworks, is_ai, ai_detected_reason, age_rating, rate_amount, rate_currency, software, grades, availability, status)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO applications (user_id, category, title, description, tags, details, artworks, artwork_marks, is_ai, ai_detected_reason, age_rating, rate_amount, rate_currency, software, grades, availability, status)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         user.id,
@@ -834,6 +835,7 @@ export function createApiRoutes(): Hono<Env> {
         JSON.stringify(tags),
         JSON.stringify(details),
         JSON.stringify(artworks),
+        JSON.stringify(artworkMarks),
         isAi ? 1 : 0,
         aiDetectedReason,
         ageRating,
@@ -930,9 +932,13 @@ export function createApiRoutes(): Hono<Env> {
       : 'all';
 
     const nextStatus = existing.status === 'revision' ? 'pending' : String(existing.status);
+    const artworkMarks =
+      body.artwork_marks && typeof body.artwork_marks === 'object'
+        ? JSON.stringify(body.artwork_marks)
+        : String(existing.artwork_marks ?? '{}');
     db.prepare(
       `UPDATE applications
-       SET title = ?, description = ?, tags = ?, details = ?, artworks = ?, is_ai = ?, age_rating = ?, rate_amount = ?, rate_currency = ?, software = ?, grades = ?, availability = ?, status = ?, moderation_note = ?
+       SET title = ?, description = ?, tags = ?, details = ?, artworks = ?, artwork_marks = ?, is_ai = ?, age_rating = ?, rate_amount = ?, rate_currency = ?, software = ?, grades = ?, availability = ?, status = ?, moderation_note = ?
        WHERE id = ?`
     ).run(
       title,
@@ -940,6 +946,7 @@ export function createApiRoutes(): Hono<Env> {
       JSON.stringify(tags),
       JSON.stringify(details),
       JSON.stringify(artworks),
+      artworkMarks,
       isAi,
       ageRating,
       rateAmount,
@@ -1355,6 +1362,26 @@ export function createApiRoutes(): Hono<Env> {
       packs = [];
     }
     return c.json({ packs, stickers });
+  });
+
+  api.post('/me/skin', async (c) => {
+    const user = c.get('user');
+    const body = await c.req.json();
+    const skinId = String(body.skin_id ?? '').trim();
+    const allowed = ['none', 'virus', 'matrix', 'super_match', 'astroart'];
+    if (!allowed.includes(skinId)) {
+      return c.json({ error: 'Невідомий скін' }, 400);
+    }
+    if (skinId !== 'none') {
+      const achs = computeUserAchievements(user);
+      const unlocked = achs.some((a) => a.id === skinId && a.unlocked);
+      const astroOk = skinId === 'astroart' && (user.astroart_tier ?? 0) >= 3;
+      if (!unlocked && !astroOk) {
+        return c.json({ error: 'Скін ще не розблоковано!' }, 403);
+      }
+    }
+    db.prepare('UPDATE users SET active_skin = ? WHERE id = ?').run(skinId, user.id);
+    return c.json({ active_skin: skinId });
   });
 
   registerAdminRoutes(api, ctx);

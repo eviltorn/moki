@@ -98,6 +98,7 @@ export const api = {
     tags: string[];
     details?: string[];
     artworks: string[];
+    artwork_marks?: Record<string, ('ai' | 'reart' | 'study')[]>;
     is_ai?: boolean;
     ai_detected_reason?: string;
     age_rating?: 'all' | '16+' | '18+';
@@ -119,6 +120,7 @@ export const api = {
       tags: string[];
       details?: string[];
       artworks: string[];
+      artwork_marks?: Record<string, ('ai' | 'reart' | 'study')[]>;
       is_ai?: boolean;
       rate_amount?: string;
       rate_currency?: 'UAH' | 'USD' | 'EUR';
@@ -158,9 +160,18 @@ export const api = {
 
   // Minor In-App Chat
   getChatMessages: (responseId: number) =>
-    request<{ response: AppResponse; messages: ChatMessage[]; peer_typing?: boolean; peer_last_read_msg_id?: number }>(
-      `/chats/${responseId}/messages`
-    ),
+    request<{
+      response: AppResponse;
+      messages: ChatMessage[];
+      peer_typing?: boolean;
+      peer_last_read_msg_id?: number;
+      pinned_msg_id?: number | null;
+    }>(`/chats/${responseId}/messages`),
+  pinChatMessage: (responseId: number, msg_id: number | null) =>
+    request<{ pinned_msg_id: number | null }>(`/chats/${responseId}/pin`, {
+      method: 'POST',
+      body: JSON.stringify({ msg_id }),
+    }),
   sendChatTyping: (responseId: number) =>
     request<{ ok: boolean }>(`/chats/${responseId}/typing`, { method: 'POST' }),
   sendChatMessage: (responseId: number, text: string, image_urls?: string | string[], reply_to_id?: number) =>
@@ -197,11 +208,12 @@ export const api = {
     is_nsfw = false,
     avatar_url = '',
     is_admin_only = false,
-    challenge_id?: number | null
+    challenge_id?: number | null,
+    is_news = false
   ) =>
     request<{ id: number }>('/admin/groups', {
       method: 'POST',
-      body: JSON.stringify({ title, description, is_nsfw, avatar_url, is_admin_only, challenge_id: challenge_id ?? null }),
+      body: JSON.stringify({ title, description, is_nsfw, avatar_url, is_admin_only, challenge_id: challenge_id ?? null, is_news }),
     }),
   requestGroup: (title: string, description: string, is_nsfw = false, avatar_url = '') =>
     request<{ id: number; status: string }>('/groups/request', {
@@ -228,12 +240,30 @@ export const api = {
     request<{ is_favorite: boolean }>(`/groups/${groupId}/favorite`, { method: 'POST' }),
   getGroupMessages: (groupId: number) =>
     request<{
-      group: { id: number; title: string; description: string; member_count: number; message_count?: number };
+      group: {
+        id: number;
+        title: string;
+        description: string;
+        is_news?: boolean;
+        pinned_msg_id?: number | null;
+        member_count: number;
+        message_count?: number;
+      };
       members: GroupChatMember[];
       typing_users?: { id: number; name: string }[];
       max_other_read_msg_id?: number;
       messages: GroupChatMessage[];
     }>(`/groups/${groupId}/messages`),
+  pinGroupMessage: (groupId: number, msg_id: number | null) =>
+    request<{ pinned_msg_id: number | null }>(`/groups/${groupId}/pin`, {
+      method: 'POST',
+      body: JSON.stringify({ msg_id }),
+    }),
+  setMySkin: (skin_id: string) =>
+    request<{ active_skin: string }>('/me/skin', {
+      method: 'POST',
+      body: JSON.stringify({ skin_id }),
+    }),
   sendGroupTyping: (groupId: number) =>
     request<{ ok: boolean }>(`/groups/${groupId}/typing`, { method: 'POST' }),
   sendGroupMessage: (

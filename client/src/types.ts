@@ -50,6 +50,7 @@ export interface User {
   is_verified?: boolean;
   links_blocked?: boolean;
   last_active_at?: string;
+  active_skin?: string;
   profile_link?: string;
   birthday?: string;
   is_birthday_today?: boolean;
@@ -108,6 +109,7 @@ export interface Application {
   tags: string[];
   details?: string[];
   artworks: string[];
+  artwork_marks?: Record<string, ('ai' | 'reart' | 'study')[]>;
   is_ai: boolean;
   ai_detected_reason: string;
   age_rating: AgeRating;
@@ -181,6 +183,8 @@ export interface GroupChat {
   is_closed: boolean;
   is_nsfw?: boolean;
   is_admin_only?: boolean;
+  is_news?: boolean;
+  pinned_msg_id?: number | null;
   avatar_url?: string;
   status?: 'pending' | 'active' | 'rejected';
   member_count: number;
@@ -202,6 +206,7 @@ export interface GroupChatMember {
   is_online: boolean;
   is_typing?: boolean;
   is_admin: boolean;
+  active_skin?: string;
 }
 
 export interface GroupChatMessage {
@@ -211,6 +216,7 @@ export interface GroupChatMessage {
   sender_name: string;
   sender_avatar: string;
   sender_is_admin: boolean;
+  sender_active_skin?: string;
   text: string;
   image_url?: string;
   image_urls?: string[];

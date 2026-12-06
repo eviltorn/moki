@@ -547,13 +547,27 @@ function SwipeableLeafCard({
           </div>
         )}
 
-        {/* AI & Age Rating Markers */}
-        <div className="absolute top-5 left-3 flex gap-1.5 z-10">
-          {application.is_ai && (
+        {/* AI, Reart, Study & Age Rating Markers */}
+        <div className="absolute top-5 left-3 flex flex-wrap gap-1 z-10">
+          {application.is_ai && !(application.artwork_marks?.[artworks[safePhotoIndex]] ?? []).includes('ai') && (
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-400/90 text-[#2B243A] text-[10px] font-extrabold shadow">
-              <Bot className="w-3 h-3" /> ШІ-арт
+              <Bot className="w-3 h-3" /> ШІ
             </span>
           )}
+          {(application.artwork_marks?.[artworks[safePhotoIndex]] ?? []).map((mk) => (
+            <span
+              key={mk}
+              className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold shadow ${
+                mk === 'ai'
+                  ? 'bg-amber-400/90 text-[#2B243A]'
+                  : mk === 'reart'
+                  ? 'bg-[#6C53A8]/90 text-white'
+                  : 'bg-emerald-500/90 text-white'
+              }`}
+            >
+              {mk === 'ai' ? 'ШІ' : mk === 'reart' ? 'Реарт' : 'Стадік'}
+            </span>
+          ))}
           {application.age_rating !== 'all' && (
             <span className="px-2 py-0.5 rounded-full bg-rose-500/90 text-white text-[10px] font-extrabold shadow">
               🔞 {application.age_rating}

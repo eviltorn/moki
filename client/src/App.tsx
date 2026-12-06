@@ -579,10 +579,11 @@ export function App() {
     description: string,
     isNsfw: boolean,
     avatarUrl: string,
-    isAdminOnly = false
+    isAdminOnly = false,
+    isNews = false
   ) => {
     try {
-      await api.adminCreateGroup(title, description, isNsfw, avatarUrl, isAdminOnly);
+      await api.adminCreateGroup(title, description, isNsfw, avatarUrl, isAdminOnly, null, isNews);
       hapticSuccess();
       showToast('👥 Груповий чат створено!');
       const data = await api.getGroups();

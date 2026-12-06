@@ -18,7 +18,7 @@ interface Props {
   onOpenUserProfile: (userId: number) => void;
   onOpenChat: (resp: AppResponse) => void;
   onOpenGroup: (group: GroupChat) => void;
-  onCreateGroup: (title: string, description: string, isNsfw: boolean, avatarUrl: string, isAdminOnly?: boolean) => Promise<void>;
+  onCreateGroup: (title: string, description: string, isNsfw: boolean, avatarUrl: string, isAdminOnly?: boolean, isNews?: boolean) => Promise<void>;
   onRequestGroup: (title: string, description: string, isNsfw: boolean, avatarUrl: string) => Promise<void>;
   onTogglePinChat: (peerUserId: number) => void;
   onTogglePinGroup: (groupId: number) => void;
@@ -100,6 +100,7 @@ export function ResponsesScreen({
   const [newGroupDesc, setNewGroupDesc] = useState('');
   const [newGroupNsfw, setNewGroupNsfw] = useState(false);
   const [newGroupAdminOnly, setNewGroupAdminOnly] = useState(false);
+  const [newGroupIsNews, setNewGroupIsNews] = useState(false);
   const [newGroupAvatar, setNewGroupAvatar] = useState('');
   const [uploadingGroupAvatar, setUploadingGroupAvatar] = useState(false);
   const [creatingGroup, setCreatingGroup] = useState(false);
@@ -126,7 +127,7 @@ export function ResponsesScreen({
     setCreatingGroup(true);
     try {
       if (isAdmin) {
-        await onCreateGroup(newGroupTitle.trim(), newGroupDesc.trim(), newGroupNsfw, newGroupAvatar, newGroupAdminOnly);
+        await onCreateGroup(newGroupTitle.trim(), newGroupDesc.trim(), newGroupNsfw, newGroupAvatar, newGroupAdminOnly, newGroupIsNews);
       } else {
         await onRequestGroup(newGroupTitle.trim(), newGroupDesc.trim(), canRequestNsfw ? newGroupNsfw : false, newGroupAvatar);
       }
@@ -134,6 +135,7 @@ export function ResponsesScreen({
       setNewGroupDesc('');
       setNewGroupNsfw(false);
       setNewGroupAdminOnly(false);
+      setNewGroupIsNews(false);
       setNewGroupAvatar('');
       setShowCreateGroup(false);
     } finally {
@@ -468,6 +470,19 @@ export function ResponsesScreen({
                       />
                     </label>
                   )}
+                  {isAdmin && (
+                    <label className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/25 cursor-pointer">
+                      <span className="text-[11px] font-bold text-[#2B243A]">
+                        📢 Новинний канал (коментувати не можна)
+                      </span>
+                      <input
+                        type="checkbox"
+                        checked={newGroupIsNews}
+                        onChange={(e) => setNewGroupIsNews(e.target.checked)}
+                        className="w-4 h-4 accent-[#6C53A8]"
+                      />
+                    </label>
+                  )}
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
@@ -475,6 +490,7 @@ export function ResponsesScreen({
                         setShowCreateGroup(false);
                         setNewGroupNsfw(false);
                         setNewGroupAdminOnly(false);
+                        setNewGroupIsNews(false);
                       }}
                       className="py-2 rounded-xl border border-[#E4DAD0] text-xs font-bold text-[#6F6680] cursor-pointer"
                     >
