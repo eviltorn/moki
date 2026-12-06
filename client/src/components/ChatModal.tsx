@@ -437,7 +437,7 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
                     src={skin.avatarFrame}
                     alt=""
                     aria-hidden="true"
-                    className="pointer-events-none absolute -left-[6px] -top-[6px] w-[48px] h-[48px] max-w-none object-contain z-0"
+                    className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-[53%] -translate-y-1/2 w-[50px] h-[50px] max-w-none object-contain z-0"
                   />
                 ) : null;
               })()}

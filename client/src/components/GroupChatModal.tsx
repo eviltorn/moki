@@ -746,7 +746,7 @@ export function GroupChatModal({
                         src={PROFILE_SKINS[mem.active_skin].avatarFrame}
                         alt=""
                         aria-hidden="true"
-                        className="pointer-events-none absolute -left-[7px] -top-[7px] w-[54px] h-[54px] max-w-none object-contain z-0"
+                        className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-[53%] -translate-y-1/2 w-[54px] h-[54px] max-w-none object-contain z-0"
                       />
                     )}
                     <img
@@ -766,7 +766,13 @@ export function GroupChatModal({
                       <span className="absolute bottom-0 right-0 z-20 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-white" />
                     )}
                   </motion.div>
-                  <span className="text-[9px] font-bold text-[#4A415D] truncate w-full text-center leading-tight">
+                  <span
+                    className={`relative z-20 text-[9px] font-bold truncate max-w-full text-center leading-tight ${
+                      mem.active_skin && PROFILE_SKINS[mem.active_skin]?.avatarFrame
+                        ? 'px-1 py-0.2 rounded bg-[#2B243A] text-white shadow-xs'
+                        : 'w-full text-[#4A415D]'
+                    }`}
+                  >
                     {mem.display_name}
                   </span>
                 </button>

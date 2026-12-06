@@ -168,9 +168,9 @@ export function AchievementsModal({ activeSkin = '', onSkinUpdated, onClose }: P
             <div className="w-14 h-14 rounded-2xl bg-[#EDE6F7] text-[#6C53A8] flex items-center justify-center">
               <Sparkles className="w-7 h-7" />
             </div>
-            <div className="text-sm font-extrabold text-[#2B243A]">Колекції стікерів</div>
+            <div className="text-sm font-extrabold text-[#2B243A]">Колекції наліпок</div>
             <p className="text-xs text-[#6F6680] leading-relaxed">
-              Незабаром тут з'являться тематичні стікерпаки, які можна буде відкривати та використовувати в чатах!
+              Незабаром тут з'являться тематичні колекції наліпок MOKI!
             </p>
           </div>
         ) : tab === 'skins' ? (

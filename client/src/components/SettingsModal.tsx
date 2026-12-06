@@ -429,12 +429,18 @@ export function SettingsModal({
 
       {/* Patch Notes Modal */}
       {showChangelog && (
-        <div className="absolute inset-0 z-50 bg-[#1B1626]/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-sm max-h-[85%] bg-[#FBF7F2] rounded-3xl border border-[#EAE1D7] shadow-2xl flex flex-col overflow-hidden">
-            <div className="px-4 py-3.5 border-b border-[#EAE1D7] flex items-center justify-between">
-              <div className="flex items-center gap-2 font-extrabold text-sm text-[#2B243A]">
-                <Sparkles className="w-4 h-4 text-[#F3B76B]" />
-                <span>Що нового в MOKI</span>
+        <div className="absolute inset-0 z-50 bg-[#1B1626]/70 backdrop-blur-sm flex items-center justify-center p-3">
+          <div className="w-full max-w-sm h-[86%] max-h-[88%] bg-[#FBF7F2] rounded-3xl border border-[#EAE1D7] shadow-2xl flex flex-col overflow-hidden">
+            <div className="px-4 pt-3.5 pb-2.5 border-b border-[#EAE1D7] flex items-start justify-between gap-2 shrink-0">
+              <div className="flex flex-col gap-1">
+                <div className="flex items-center gap-2">
+                  <img src="/moki_logo_big.svg" alt="MOKI" className="h-6 object-contain" />
+                  <span className="text-[11px] font-extrabold text-[#6C53A8]">Твоя творча спільнота</span>
+                </div>
+                <div className="flex items-center gap-1.5 font-extrabold text-xs text-[#2B243A]">
+                  <Sparkles className="w-3.5 h-3.5 text-[#F3B76B]" />
+                  <span>Що нового в MOKI</span>
+                </div>
               </div>
               <button
                 onClick={() => setShowChangelog(false)}
