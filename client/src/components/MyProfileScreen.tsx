@@ -863,15 +863,19 @@ export function MyProfileScreen({
         </div>
       )}
 
-      {/* Rules Modal */}
+      {/* Rules & FAQ Modal */}
       {showRules && (
         <div
           onClick={() => setShowRules(false)}
-          className="absolute inset-0 z-50 bg-[#2B243A]/60 backdrop-blur-sm flex items-center justify-center p-4"
+          className="absolute inset-0 z-50 bg-[#1B1626]/75 backdrop-blur-sm flex flex-col items-center justify-center p-4 gap-3"
         >
+          <div className="flex flex-col items-center gap-1 shrink-0 pointer-events-none">
+            <img src="/moki_logo_big.svg" alt="MOKI" className="h-11 object-contain drop-shadow" />
+            <span className="text-xs font-extrabold text-[#D7BFE8] tracking-wide">Твоя творча спільнота</span>
+          </div>
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm max-h-[82%] bg-[#FBF7F2] rounded-3xl p-5 shadow-xl flex flex-col gap-3"
+            className="w-full max-w-sm h-[72%] max-h-[76%] bg-[#FBF7F2] rounded-3xl p-5 shadow-xl flex flex-col gap-3"
           >
             <div className="flex items-center justify-between shrink-0">
               <h3 className="text-base font-extrabold text-[#2B243A]">Правила та ЧаПи MOKI</h3>

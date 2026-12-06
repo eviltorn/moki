@@ -92,8 +92,8 @@ export function ResponsesScreen({
   const pendingOutgoing = outgoing.filter((r) => r.status !== 'accepted');
   const pendingCount = incoming.filter((r) => r.status === 'pending').length;
 
-  const [tab, setTab] = useState<'chats' | 'groups' | 'incoming' | 'outgoing'>(() =>
-    totalUnread > 0 ? 'chats' : pendingCount > 0 ? 'incoming' : chats.length > 0 ? 'chats' : 'incoming'
+  const [tab, setTab] = useState<'chats' | 'groups' | 'requests'>(() =>
+    totalUnread > 0 ? 'chats' : pendingCount > 0 ? 'requests' : chats.length > 0 ? 'chats' : 'requests'
   );
   const [showCreateGroup, setShowCreateGroup] = useState(false);
   const [newGroupTitle, setNewGroupTitle] = useState('');
@@ -147,10 +147,10 @@ export function ResponsesScreen({
     <div className="flex flex-col h-full bg-[#FBF7F2]">
       {/* Header */}
       <div className="px-4 pt-4 pb-3">
-        <h1 className="text-xl font-extrabold text-[#2B243A] text-center">Відгуки та чати</h1>
+        <h1 className="text-xl font-extrabold text-[#2B243A] text-center">Спілкування</h1>
 
-        {/* 4-Tab Segmented Control: Чати | Групи | Вхідні | Вихідні */}
-        <div className="mt-3 p-1 rounded-2xl bg-[#EFE8F6] grid grid-cols-4 gap-1">
+        {/* 3-Tab Segmented Control: Чати | Групи | Запити */}
+        <div className="mt-3 p-1 rounded-2xl bg-[#EFE8F6] grid grid-cols-3 gap-1">
           <button
             onClick={() => setTab('chats')}
             className={`py-2 rounded-xl text-[11px] font-extrabold transition flex items-center justify-center gap-1 cursor-pointer ${
@@ -200,30 +200,25 @@ export function ResponsesScreen({
           </button>
 
           <button
-            onClick={() => setTab('incoming')}
+            onClick={() => setTab('requests')}
             className={`py-2 rounded-xl text-[11px] font-extrabold transition flex items-center justify-center gap-1 cursor-pointer ${
-              tab === 'incoming' ? 'bg-[#6C53A8] text-white shadow-sm' : 'text-[#5B4196]'
+              tab === 'requests' ? 'bg-[#6C53A8] text-white shadow-sm' : 'text-[#5B4196]'
             }`}
           >
-            <span>Вхідні</span>
-            {pendingCount > 0 && (
+            <span>Запити</span>
+            {(pendingCount > 0 || pendingOutgoing.length > 0) && (
               <span
                 className={`px-1.5 py-0.5 rounded-full text-[9px] font-extrabold ${
-                  tab === 'incoming' ? 'bg-white/25 text-white' : 'bg-[#E47982] text-white'
+                  tab === 'requests'
+                    ? 'bg-white/25 text-white'
+                    : pendingCount > 0
+                    ? 'bg-[#E47982] text-white'
+                    : 'bg-[#6C53A8]/15 text-[#5B4196]'
                 }`}
               >
-                {pendingCount}
+                {pendingCount > 0 ? pendingCount : pendingOutgoing.length}
               </span>
             )}
-          </button>
-
-          <button
-            onClick={() => setTab('outgoing')}
-            className={`py-2 rounded-xl text-[11px] font-extrabold transition cursor-pointer ${
-              tab === 'outgoing' ? 'bg-[#6C53A8] text-white shadow-sm' : 'text-[#5B4196]'
-            }`}
-          >
-            Вихідні{pendingOutgoing.length > 0 ? ` (${pendingOutgoing.length})` : ''}
           </button>
         </div>
       </div>
@@ -632,18 +627,19 @@ export function ResponsesScreen({
             )}
           </div>
           )
-        ) : (tab === 'incoming' ? pendingIncoming : pendingOutgoing).length === 0 ? (
+        ) : pendingIncoming.length === 0 && pendingOutgoing.length === 0 ? (
           <div className="text-center py-12 px-6 text-sm text-[#6F6680]">
-            {tab === 'incoming'
-              ? 'Поки що немає нових вхідних відгуків. Перевір вкладку "💬 Чати", якщо вже є метчі!'
-              : 'Поки що немає активних вихідних заявок. Перевір вкладку "💬 Чати"!'}
+            Поки що немає активних вхідних чи вихідних запитів. Перевір вкладку "💬 Чати", якщо вже є метчі!
           </div>
         ) : (
-          (tab === 'incoming' ? pendingIncoming : pendingOutgoing).map((resp) => {
-            const peer = tab === 'incoming' ? resp.from_user : resp.to_user;
+          [
+            ...pendingIncoming.map((resp) => ({ resp, direction: 'incoming' as const })),
+            ...pendingOutgoing.map((resp) => ({ resp, direction: 'outgoing' as const })),
+          ].map(({ resp, direction }) => {
+            const peer = direction === 'incoming' ? resp.from_user : resp.to_user;
             return (
               <div
-                key={resp.id}
+                key={`${direction}-${resp.id}`}
                 className="bg-white rounded-2xl p-3.5 border border-[#EAE1D7] shadow-[0_2px_10px_rgba(43,36,58,0.04)] space-y-2.5"
               >
                 <div className="flex items-start gap-3">
@@ -657,7 +653,7 @@ export function ResponsesScreen({
                       alt={peer?.display_name}
                       className="w-12 h-12 rounded-full object-cover border border-[#E6DDD2]"
                     />
-                    {resp.status === 'pending' && tab === 'incoming' && (
+                    {resp.status === 'pending' && direction === 'incoming' && (
                       <span className="absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-[#6C53A8] border-2 border-white" />
                     )}
                   </button>
@@ -707,7 +703,7 @@ export function ResponsesScreen({
                     </button>
                   )}
 
-                  {tab === 'outgoing' && resp.status !== 'accepted' && (
+                  {direction === 'outgoing' && resp.status !== 'accepted' && (
                     <button
                       type="button"
                       onClick={() => onWithdraw(resp.id)}
@@ -718,7 +714,7 @@ export function ResponsesScreen({
                     </button>
                   )}
 
-                  {tab === 'incoming' && resp.status === 'pending' && (
+                  {direction === 'incoming' && resp.status === 'pending' && (
                     <>
                       <button
                         onClick={() => onDecision(resp.id, 'accepted')}

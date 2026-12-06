@@ -746,7 +746,7 @@ export function GroupChatModal({
                         src={PROFILE_SKINS[mem.active_skin].avatarFrame}
                         alt=""
                         aria-hidden="true"
-                        className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-[53%] -translate-y-1/2 w-[54px] h-[54px] max-w-none object-contain z-0"
+                        className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-[49%] -translate-y-[46%] w-[54px] h-[54px] max-w-none object-contain z-0"
                       />
                     )}
                     <img
