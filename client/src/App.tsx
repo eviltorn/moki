@@ -1191,6 +1191,7 @@ export function App() {
                   canModerate={me.user.is_admin}
                   zClass={topModal === 'profile' ? 'z-[60]' : 'z-50'}
                   onAdminUpdated={() => refreshAll()}
+                  onOpenUserProfile={handleOpenUserProfile}
                   onOpenChat={handleOpenChatWithUser}
                   onOpenWorkChat={handleOpenWorkChat}
                   onAdminDirectChat={handleAdminDirectChat}

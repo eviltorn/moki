@@ -19,6 +19,7 @@ interface Props {
   onOpenChat?: (userId: number) => void;
   onOpenWorkChat?: (app: Application) => void;
   onAdminDirectChat?: (userId: number) => void;
+  onOpenUserProfile?: (userId: number) => void;
   onClose: () => void;
   onRespond: (app: Application) => void;
   onToggleFavorite: (app: Application) => void;
@@ -36,6 +37,7 @@ export function ProfileDetailModal({
   onOpenChat,
   onOpenWorkChat,
   onAdminDirectChat,
+  onOpenUserProfile,
   onClose,
   onRespond,
   onToggleFavorite,
@@ -935,7 +937,7 @@ export function ProfileDetailModal({
         <FollowsModal
           followers={followsData.followers}
           following={followsData.following}
-          onOpenUserProfile={() => {}}
+          onOpenUserProfile={(uid) => onOpenUserProfile?.(uid)}
           onClose={() => setShowFollowsModal(false)}
         />
       )}
