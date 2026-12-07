@@ -74,6 +74,7 @@ export function MyProfileScreen({
   const [bdayDay, setBdayDay] = useState(() => (me.user.birthday ? me.user.birthday.split('-')[1] || '' : ''));
   const [country, setCountry] = useState(me.user.country ?? '');
   const [city, setCity] = useState(me.user.city ?? '');
+  const [timezone, setTimezone] = useState(me.user.timezone || 'Europe/Kyiv');
   const [experience, setExperience] = useState(me.user.experience);
   const [tags, setTags] = useState<string[]>(me.user.tags);
   const [saving, setSaving] = useState(false);
@@ -107,6 +108,7 @@ export function MyProfileScreen({
         birthday: bdayMonth && bdayDay ? `${bdayMonth}-${bdayDay}` : '',
         country,
         city,
+        timezone,
         experience,
         tags,
       });
@@ -861,6 +863,23 @@ export function MyProfileScreen({
                   className="w-full px-3 py-2.5 rounded-xl bg-white border border-[#E4DAD0] text-xs font-semibold"
                 />
               </div>
+            </div>
+
+            <div>
+              <label className="text-xs font-extrabold text-[#6F6680]">Часовий пояс</label>
+              <select
+                value={timezone}
+                onChange={(e) => setTimezone(e.target.value)}
+                className="w-full mt-1 px-3 py-2.5 rounded-xl bg-white border border-[#E4DAD0] text-xs font-semibold"
+              >
+                <option value="Europe/Kyiv">Europe/Kyiv (UTC+2/+3)</option>
+                <option value="Europe/Warsaw">Europe/Warsaw (UTC+1/+2)</option>
+                <option value="Europe/Berlin">Europe/Berlin (UTC+1/+2)</option>
+                <option value="Europe/London">Europe/London (UTC+0/+1)</option>
+                <option value="America/New_York">America/New_York (UTC-5/-4)</option>
+                <option value="America/Los_Angeles">America/Los_Angeles (UTC-8/-7)</option>
+                <option value="Asia/Tokyo">Asia/Tokyo (UTC+9)</option>
+              </select>
             </div>
 
             <div>
