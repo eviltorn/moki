@@ -60,7 +60,7 @@ export function createApiRoutes(): Hono<Env> {
         if (!user) {
           const bannedHit = db
             .prepare(
-              'SELECT id FROM banned_identities WHERE telegram_id = ? OR (? != "" AND ip = ?) LIMIT 1'
+              "SELECT id FROM banned_identities WHERE telegram_id = ? OR (? != '' AND ip = ?) LIMIT 1"
             )
             .get(tgId, clientIp, clientIp) as { id: number } | undefined;
           if (bannedHit && !adminIds.includes(tgId)) {
