@@ -13,6 +13,7 @@ import { getActiveProfileSkin } from '../utils/profileSkins';
 interface Props {
   application: Application;
   isOwn?: boolean;
+  isSelf?: boolean;
   canModerate?: boolean;
   zClass?: string;
   onAdminUpdated?: () => void;
@@ -31,6 +32,7 @@ const authorBadgesCache = new Map<number, AchievementItem[]>();
 export function ProfileDetailModal({
   application,
   isOwn = false,
+  isSelf,
   canModerate = false,
   zClass = 'z-[55]',
   onAdminUpdated,
@@ -324,7 +326,7 @@ export function ProfileDetailModal({
                   <span>·</span>
                   <span>{followsData.following.length} підпис.</span>
                 </button>
-                {!isOwn && (author?.is_verified || author?.role === 'owner') && (
+                {!(isSelf ?? isOwn) && (author?.is_verified || author?.role === 'owner') && (
                   <button
                     type="button"
                     onClick={async () => {

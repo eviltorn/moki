@@ -1188,6 +1188,7 @@ export function App() {
                   key={`profile-${selectedApp.id}-${selectedApp.user_id}`}
                   application={selectedApp}
                   isOwn={selectedApp.user_id === me.user.id || (topModal === 'profile' && Boolean(activeChat))}
+                  isSelf={selectedApp.user_id === me.user.id}
                   canModerate={me.user.is_admin}
                   zClass={topModal === 'profile' ? 'z-[60]' : 'z-50'}
                   onAdminUpdated={() => refreshAll()}
