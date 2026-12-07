@@ -447,6 +447,9 @@ export function registerBlogRoutes(api: ApiRouter): void {
     if (targetId === user.id) return c.json({ error: 'Не можна підписатися на себе' }, 400);
     const target = getUserById(targetId);
     if (!target) return c.json({ error: 'Користувача не знайдено' }, 404);
+    if (!target.is_verified && target.role !== 'owner') {
+      return c.json({ error: 'Підписатися можна лише на перевірених авторів' }, 403);
+    }
 
     const exists = db
       .prepare('SELECT 1 FROM user_follows WHERE follower_id = ? AND following_id = ?')

@@ -324,7 +324,7 @@ export function ProfileDetailModal({
                   <span>·</span>
                   <span>{followsData.following.length} підпис.</span>
                 </button>
-                {!isOwn && (
+                {!isOwn && (author?.is_verified || author?.role === 'owner') && (
                   <button
                     type="button"
                     onClick={async () => {
