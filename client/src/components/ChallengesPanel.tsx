@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import {
   ArrowLeft,
+  BadgeCheck,
   Calendar,
   Flame,
   ImagePlus,
+  Pencil,
   Plus,
   Trash2,
   Trophy,
@@ -13,6 +15,7 @@ import {
 import { api } from '../api';
 import { haptic, hapticSuccess } from '../telegram';
 import type { ArtChallenge, ChallengeEntry, User } from '../types';
+import { getActiveProfileSkin } from '../utils/profileSkins';
 import { BionicText } from './BionicText';
 import { ZoomableLightbox } from './ZoomableLightbox';
 
@@ -21,20 +24,110 @@ interface Props {
   onOpenUserProfile: (userId: number) => void;
 }
 
+function parseCoverMeta(raw?: string): { scale: number; x: number; y: number } {
+  if (!raw) return { scale: 1, x: 50, y: 50 };
+  try {
+    const p = JSON.parse(raw);
+    return {
+      scale: typeof p.scale === 'number' ? p.scale : 1,
+      x: typeof p.x === 'number' ? p.x : 50,
+      y: typeof p.y === 'number' ? p.y : 50,
+    };
+  } catch {
+    return { scale: 1, x: 50, y: 50 };
+  }
+}
+
+function formatDateOnly(raw?: string): string {
+  if (!raw) return '';
+  const ts = Date.parse(raw);
+  if (!Number.isFinite(ts)) return raw;
+  return new Date(ts).toLocaleDateString('uk-UA', { day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+function formatDeadlineShort(raw?: string): string {
+  if (!raw) return '';
+  const ts = Date.parse(raw);
+  if (!Number.isFinite(ts)) return `До ${raw}`;
+  const diff = ts - Date.now();
+  const dateStr = new Date(ts).toLocaleDateString('uk-UA', { day: 'numeric', month: 'short' });
+  if (diff <= 0) return `Завершено · ${dateStr}`;
+  const days = Math.ceil(diff / 86400000);
+  return `⏳ ${days} дн. · до ${dateStr}`;
+}
+
+function DeadlineCountdown({ endsAt }: { endsAt: string }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const iv = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(iv);
+  }, []);
+
+  const target = Date.parse(endsAt);
+  if (!Number.isFinite(target)) {
+    return (
+      <div className="rounded-2xl bg-[#F3ECE3] border border-[#EAE1D7] px-3 py-2 text-xs font-bold text-[#5B4196] flex items-center gap-1.5">
+        <Calendar className="w-3.5 h-3.5" />
+        <span>Дедлайн: {endsAt}</span>
+      </div>
+    );
+  }
+
+  const diff = Math.max(0, target - now);
+  const totalSec = Math.floor(diff / 1000);
+  const days = Math.floor(totalSec / 86400);
+  const hours = Math.floor((totalSec % 86400) / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  const secs = totalSec % 60;
+  const pad = (n: number) => String(n).padStart(2, '0');
+
+  return (
+    <div className="rounded-2xl bg-[#2B243A] text-white p-3 space-y-2 border border-white/10">
+      <div className="flex items-center justify-between text-[10px] font-extrabold uppercase tracking-wider text-[#F3B76B]">
+        <span>⏳ Дедлайн</span>
+        <span className="text-white/75 normal-case font-semibold">до {formatDateOnly(endsAt)}</span>
+      </div>
+      {diff === 0 ? (
+        <div className="text-center text-xs font-extrabold text-rose-300 py-1">Час вийшов</div>
+      ) : (
+        <div className="grid grid-cols-4 gap-1.5 text-center">
+          {[
+            { val: pad(days), label: 'днів' },
+            { val: pad(hours), label: 'год' },
+            { val: pad(mins), label: 'хв' },
+            { val: pad(secs), label: 'сек' },
+          ].map((tile) => (
+            <div key={tile.label} className="rounded-xl bg-white/10 py-1.5 px-1">
+              <div className="text-lg font-extrabold leading-none tabular-nums">{tile.val}</div>
+              <div className="text-[9px] font-bold text-white/65 uppercase mt-0.5">{tile.label}</div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function ChallengesPanel({ user, onOpenUserProfile }: Props) {
   const [challenges, setChallenges] = useState<ArtChallenge[]>([]);
+  const [listTab, setListTab] = useState<'active' | 'finished'>('active');
   const [loading, setLoading] = useState(true);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [detail, setDetail] = useState<{ challenge: ArtChallenge; entries: ChallengeEntry[] } | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
 
-  // Create challenge modal (admins/moderators)
+  // Create / Edit challenge modal
   const [showCreate, setShowCreate] = useState(false);
+  const [editingChallengeId, setEditingChallengeId] = useState<number | null>(null);
   const [newTitle, setNewTitle] = useState('');
   const [newDesc, setNewDesc] = useState('');
   const [newTag, setNewTag] = useState('');
   const [newEndsAt, setNewEndsAt] = useState('');
   const [newCover, setNewCover] = useState('');
+  const [newCoverScale, setNewCoverScale] = useState(1);
+  const [newCoverPosX, setNewCoverPosX] = useState(50);
+  const [newCoverPosY, setNewCoverPosY] = useState(50);
+  const [newRefs, setNewRefs] = useState<string[]>([]);
   const [creating, setCreating] = useState(false);
 
   // Submit entry form
@@ -46,6 +139,7 @@ export function ChallengesPanel({ user, onOpenUserProfile }: Props) {
 
   const [error, setError] = useState('');
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
+  const [refLightboxIdx, setRefLightboxIdx] = useState<number | null>(null);
 
   const loadList = async () => {
     setLoading(true);
@@ -104,6 +198,37 @@ export function ChallengesPanel({ user, onOpenUserProfile }: Props) {
     }
   };
 
+  const openCreateModal = () => {
+    setEditingChallengeId(null);
+    setNewTitle('');
+    setNewDesc('');
+    setNewTag('');
+    setNewEndsAt('');
+    setNewCover('');
+    setNewCoverScale(1);
+    setNewCoverPosX(50);
+    setNewCoverPosY(50);
+    setNewRefs([]);
+    setError('');
+    setShowCreate(true);
+  };
+
+  const openEditModal = (ch: ArtChallenge) => {
+    const meta = parseCoverMeta(ch.cover_meta);
+    setEditingChallengeId(ch.id);
+    setNewTitle(ch.title);
+    setNewDesc(ch.description);
+    setNewTag(ch.theme_tag);
+    setNewEndsAt('');
+    setNewCover(ch.cover_url);
+    setNewCoverScale(meta.scale);
+    setNewCoverPosX(meta.x);
+    setNewCoverPosY(meta.y);
+    setNewRefs(ch.reference_urls ?? []);
+    setError('');
+    setShowCreate(true);
+  };
+
   const handleCreateChallenge = async () => {
     if (!newTitle.trim()) {
       setError('Вкажіть назву челенджу');
@@ -112,23 +237,52 @@ export function ChallengesPanel({ user, onOpenUserProfile }: Props) {
     setCreating(true);
     setError('');
     try {
-      await api.createChallenge({
-        title: newTitle.trim(),
-        description: newDesc.trim(),
-        theme_tag: newTag.trim(),
-        cover_url: newCover,
-        ends_at: newEndsAt.trim(),
-      });
-      hapticSuccess();
-      setShowCreate(false);
-      setNewTitle('');
-      setNewDesc('');
-      setNewTag('');
-      setNewEndsAt('');
-      setNewCover('');
-      loadList();
+      const endsAtIso =
+        newEndsAt && /^\d+$/.test(newEndsAt) && Number(newEndsAt) > 0
+          ? new Date(Date.now() + Number(newEndsAt) * 86400000).toISOString()
+          : undefined;
+      const coverMeta = JSON.stringify({ scale: newCoverScale, x: newCoverPosX, y: newCoverPosY });
+      const refJson = JSON.stringify(newRefs);
+
+      if (editingChallengeId !== null) {
+        await api.updateChallenge(editingChallengeId, {
+          title: newTitle.trim(),
+          description: newDesc.trim(),
+          theme_tag: newTag.trim(),
+          cover_url: newCover,
+          cover_meta: coverMeta,
+          reference_url: refJson,
+          ...(endsAtIso !== undefined ? { ends_at: endsAtIso } : {}),
+        });
+        hapticSuccess();
+        setShowCreate(false);
+        loadDetail(editingChallengeId);
+        loadList();
+      } else {
+        await api.createChallenge({
+          title: newTitle.trim(),
+          description: newDesc.trim(),
+          theme_tag: newTag.trim(),
+          cover_url: newCover,
+          cover_meta: coverMeta,
+          reference_url: refJson,
+          ends_at: endsAtIso ?? '',
+        });
+        hapticSuccess();
+        setShowCreate(false);
+        setNewTitle('');
+        setNewDesc('');
+        setNewTag('');
+        setNewEndsAt('');
+        setNewCover('');
+        setNewCoverScale(1);
+        setNewCoverPosX(50);
+        setNewCoverPosY(50);
+        setNewRefs([]);
+        loadList();
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Не вдалося створити челендж');
+      setError(err instanceof Error ? err.message : 'Не вдалося зберегти челендж');
     } finally {
       setCreating(false);
     }
@@ -220,8 +374,15 @@ export function ChallengesPanel({ user, onOpenUserProfile }: Props) {
             Усі челенджі
           </button>
 
-          {ch && user.is_admin && (
+          {ch && (user.is_admin || ch.creator_id === user.id) && (
             <div className="flex items-center gap-1.5">
+              <button
+                onClick={() => openEditModal(ch)}
+                className="p-1.5 rounded-lg bg-[#EDE6F7] text-[#5B4196] cursor-pointer"
+                title="Редагувати челендж"
+              >
+                <Pencil className="w-3.5 h-3.5" />
+              </button>
               <button
                 onClick={() => handleToggleStatus(ch.status === 'active' ? 'finished' : 'active')}
                 className="px-2.5 py-1 rounded-lg bg-[#EDE6F7] text-[#5B4196] text-[10px] font-extrabold cursor-pointer"
@@ -252,10 +413,23 @@ export function ChallengesPanel({ user, onOpenUserProfile }: Props) {
 
               {/* Challenge Hero Card */}
               <div className="rounded-3xl overflow-hidden bg-white border border-[#EAE1D7] shadow-sm">
-                {ch.cover_url && (
-                  <img src={ch.cover_url} alt={ch.title} className="w-full h-32 object-cover" />
-                )}
-                <div className="p-4 space-y-2">
+                {ch.cover_url && (() => {
+                  const meta = parseCoverMeta(ch.cover_meta);
+                  return (
+                    <div className="w-full h-36 overflow-hidden">
+                      <img
+                        src={ch.cover_url}
+                        alt={ch.title}
+                        className="w-full h-full object-cover"
+                        style={{
+                          objectPosition: `${meta.x}% ${meta.y}%`,
+                          transform: `scale(${meta.scale})`,
+                        }}
+                      />
+                    </div>
+                  );
+                })()}
+                <div className="p-4 space-y-2.5">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <span
                       className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${
@@ -266,21 +440,80 @@ export function ChallengesPanel({ user, onOpenUserProfile }: Props) {
                     >
                       {ch.status === 'active' ? '🔥 Триває' : '🏁 Завершено'}
                     </span>
-                    {ch.ends_at && (
-                      <span className="text-[11px] font-bold text-[#6F6680] flex items-center gap-1">
-                        <Calendar className="w-3 h-3" /> До {ch.ends_at}
+
+                    {/* Organizer mini-profile with avatar skin */}
+                    <button
+                      type="button"
+                      onClick={() => onOpenUserProfile(ch.creator_id)}
+                      className="flex items-center gap-2 px-2 py-1 rounded-full bg-[#F3ECE3] hover:bg-[#EDE6F7] transition cursor-pointer"
+                    >
+                      {(() => {
+                        const skin = getActiveProfileSkin(undefined, 0, ch.creator_skin);
+                        return (
+                          <div className="relative w-6 h-6 shrink-0">
+                            {skin?.avatarFrame && skin.avatarLayer === 'under' && (
+                              <img
+                                src={skin.avatarFrame}
+                                alt=""
+                                className="pointer-events-none select-none absolute -inset-[20%] w-[140%] h-[140%] max-w-none object-contain z-0"
+                              />
+                            )}
+                            <img
+                              src={ch.creator_avatar || '/artlink_logo.svg'}
+                              alt={ch.creator_name}
+                              className="relative z-10 w-6 h-6 rounded-full object-cover border border-[#EAE1D7]"
+                            />
+                            {skin?.avatarFrame && skin.avatarLayer === 'over' && (
+                              <img
+                                src={skin.avatarFrame}
+                                alt=""
+                                className="pointer-events-none select-none absolute -inset-[20%] w-[140%] h-[140%] max-w-none object-contain z-20"
+                              />
+                            )}
+                          </div>
+                        );
+                      })()}
+                      <span className="text-[11px] font-extrabold text-[#2B243A] truncate max-w-[120px]">
+                        {ch.creator_name}
                       </span>
-                    )}
+                      {ch.creator_verified && <BadgeCheck className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" />}
+                    </button>
                   </div>
 
                   <h2 className="text-base font-extrabold text-[#2B243A]">{ch.title}</h2>
                   {ch.theme_tag && (
                     <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#EDE6F7] text-[#5B4196] text-[11px] font-extrabold">
-                      #{ch.theme_tag.replace(/^#/, '')}
+                      🏆 {ch.theme_tag}
                     </span>
                   )}
                   {ch.description && (
                     <p className="text-xs text-[#4A415D] leading-relaxed whitespace-pre-line"><BionicText text={ch.description} /></p>
+                  )}
+
+                  {ch.ends_at && <DeadlineCountdown endsAt={ch.ends_at} />}
+
+                  {ch.reference_urls && ch.reference_urls.length > 0 && (
+                    <div className="space-y-1.5 pt-1">
+                      <div className="text-[11px] font-extrabold text-[#6F6680] uppercase">
+                        Референси ({ch.reference_urls.length})
+                      </div>
+                      <div className={`grid gap-1.5 ${ch.reference_urls.length === 1 ? 'grid-cols-1' : 'grid-cols-3'}`}>
+                        {ch.reference_urls.map((url, idx) => (
+                          <button
+                            key={idx}
+                            type="button"
+                            onClick={() => setRefLightboxIdx(idx)}
+                            className="rounded-xl overflow-hidden border border-[#EAE1D7] cursor-pointer hover:opacity-90 transition"
+                          >
+                            <img
+                              src={url}
+                              alt={`Референс ${idx + 1}`}
+                              className={`w-full object-cover ${ch.reference_urls!.length === 1 ? 'max-h-48 object-contain bg-black/5' : 'h-20'}`}
+                            />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
                   )}
 
                   {ch.status === 'active' && (
@@ -342,7 +575,7 @@ export function ChallengesPanel({ user, onOpenUserProfile }: Props) {
               )}
 
               {/* Leaderboard Top 3 */}
-              {topThree.length > 0 && (
+              {detail.challenge.status === 'finished' && topThree.length > 0 && (
                 <div className="rounded-2xl bg-[#2B243A] text-white p-3.5 space-y-2.5">
                   <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#F3B76B]">
                     <Trophy className="w-4 h-4" />
@@ -464,11 +697,185 @@ export function ChallengesPanel({ user, onOpenUserProfile }: Props) {
             onClose={() => setLightboxIdx(null)}
           />
         )}
+        {refLightboxIdx !== null && ch?.reference_urls && ch.reference_urls.length > 0 && (
+          <ZoomableLightbox
+            artworks={ch.reference_urls}
+            initialIndex={refLightboxIdx}
+            onClose={() => setRefLightboxIdx(null)}
+          />
+        )}
+        {showCreate && renderCreateEditModal()}
       </div>
     );
   }
 
   // --- Challenges List View ---
+  const filteredChallenges = challenges.filter((c) => c.status === listTab);
+
+  function renderCreateEditModal() {
+    return (
+    <div className="absolute inset-0 z-50 bg-[#2B243A]/65 backdrop-blur-sm flex items-center justify-center p-4">
+      <div className="w-full max-w-sm bg-[#FBF7F2] rounded-3xl p-4 shadow-xl space-y-3 max-h-[85vh] overflow-y-auto">
+        <div className="flex items-center justify-between">
+          <h3 className="text-sm font-extrabold text-[#2B243A]">
+            {editingChallengeId ? 'Редагувати челендж' : 'Новий арт-челендж'}
+          </h3>
+          <button
+            onClick={() => setShowCreate(false)}
+            className="w-7 h-7 rounded-full bg-[#EDE6F7] text-[#5B4196] flex items-center justify-center cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <input
+          value={newTitle}
+          onChange={(e) => setNewTitle(e.target.value)}
+          placeholder="Назва челенджу"
+          maxLength={100}
+          className="w-full px-3 py-2 rounded-xl bg-white border border-[#E4DAD0] text-xs font-bold focus:outline-none focus:border-[#6C53A8]"
+        />
+
+        <textarea
+          value={newDesc}
+          onChange={(e) => setNewDesc(e.target.value)}
+          placeholder="Умови, тема та призи (за бажанням)..."
+          rows={3}
+          maxLength={800}
+          className="w-full px-3 py-2 rounded-xl bg-white border border-[#E4DAD0] text-xs focus:outline-none focus:border-[#6C53A8]"
+        />
+
+        <div className="grid grid-cols-2 gap-2">
+          <input
+            value={newTag}
+            onChange={(e) => setNewTag(e.target.value)}
+            placeholder="Нагорода (необов'язково)"
+            maxLength={40}
+            className="px-3 py-2 rounded-xl bg-white border border-[#E4DAD0] text-xs font-semibold focus:outline-none focus:border-[#6C53A8]"
+          />
+          <select
+            value={newEndsAt}
+            onChange={(e) => setNewEndsAt(e.target.value)}
+            className="px-3 py-2 rounded-xl bg-white border border-[#E4DAD0] text-xs font-semibold focus:outline-none focus:border-[#6C53A8]"
+          >
+            <option value="">{editingChallengeId ? 'Не змінювати дедлайн' : 'Без дедлайну'}</option>
+            <option value="3">Дедлайн: 3 дні</option>
+            <option value="5">Дедлайн: 5 днів</option>
+            <option value="7">Дедлайн: 7 днів</option>
+            <option value="14">Дедлайн: 14 днів</option>
+            <option value="30">Дедлайн: 30 днів</option>
+          </select>
+        </div>
+
+        {newCover ? (
+          <div className="space-y-1.5">
+            <div
+              className="relative rounded-xl overflow-hidden border border-[#E4DAD0] h-28 touch-none select-none cursor-grab active:cursor-grabbing"
+              onWheel={(e) => {
+                e.preventDefault();
+                setNewCoverScale((s) => Math.max(1, Math.min(2.5, Number((s - e.deltaY * 0.001).toFixed(2)))));
+              }}
+              onPointerMove={(e) => {
+                if (e.buttons !== 1) return;
+                setNewCoverPosX((x) => Math.max(0, Math.min(100, x - e.movementX * 0.45)));
+                setNewCoverPosY((y) => Math.max(0, Math.min(100, y - e.movementY * 0.6)));
+              }}
+              title="Тягни мишкою/пальцем по горизонталі й вертикалі, колесо миші для зуму"
+            >
+              <img
+                src={newCover}
+                alt=""
+                draggable={false}
+                className="w-full h-full object-cover pointer-events-none"
+                style={{
+                  objectPosition: `${newCoverPosX}% ${newCoverPosY}%`,
+                  transform: `scale(${newCoverScale})`,
+                }}
+              />
+              <span className="absolute bottom-1 left-1.5 px-1.5 py-0.5 rounded bg-black/55 text-white text-[9px] font-bold pointer-events-none">
+                Тягни X/Y · Колесо: {Math.round(newCoverScale * 100)}%
+              </span>
+              <button
+                onClick={() => {
+                  setNewCover('');
+                  setNewCoverScale(1);
+                  setNewCoverPosX(50);
+                  setNewCoverPosY(50);
+                }}
+                className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/65 text-white flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        ) : (
+          <label className="w-full py-3 rounded-xl border border-dashed border-[#CFC4B8] bg-white flex items-center justify-center gap-1.5 text-xs font-bold text-[#6F6680] cursor-pointer">
+            <ImagePlus className="w-4 h-4 text-[#6C53A8]" />
+            {uploading ? 'Завантаження...' : 'Додати обкладинку (за бажанням)'}
+            <input
+              type="file"
+              accept="image/*"
+              onChange={(e) => handleUploadImage(e, setNewCover)}
+              className="sr-only"
+            />
+          </label>
+        )}
+
+        <div className="space-y-1.5">
+          {newRefs.length > 0 && (
+            <div className="grid grid-cols-3 gap-1.5">
+              {newRefs.map((url, idx) => (
+                <div key={idx} className="relative h-16 rounded-xl overflow-hidden border border-[#E4DAD0]">
+                  <img src={url} alt="" className="w-full h-full object-cover" />
+                  <button
+                    type="button"
+                    onClick={() => setNewRefs((prev) => prev.filter((_, i) => i !== idx))}
+                    className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-black/70 text-white flex items-center justify-center text-[10px] cursor-pointer"
+                  >
+                    ×
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+          {newRefs.length < 3 && (
+            <label className="w-full py-2 rounded-xl border border-dashed border-[#CFC4B8] bg-white flex items-center justify-center gap-1.5 text-[11px] font-bold text-[#6F6680] cursor-pointer">
+              <ImagePlus className="w-3.5 h-3.5 text-[#6C53A8]" />
+              Додати референс ({newRefs.length}/3)
+              <input
+                type="file"
+                accept="image/*"
+                multiple
+                onChange={async (e) => {
+                  const files = Array.from(e.target.files ?? []).slice(0, 3 - newRefs.length);
+                  e.target.value = '';
+                  for (const file of files) {
+                    try {
+                      const res = await api.uploadImage(file);
+                      setNewRefs((prev) => (prev.length < 3 ? [...prev, res.url] : prev));
+                    } catch {
+                      // Ignore
+                    }
+                  }
+                }}
+                className="sr-only"
+              />
+            </label>
+          )}
+        </div>
+
+        <button
+          onClick={handleCreateChallenge}
+          disabled={creating || uploading}
+          className="w-full py-2.5 rounded-xl bg-[#6C53A8] hover:bg-[#5B4394] text-white font-extrabold text-xs disabled:opacity-50 cursor-pointer"
+        >
+          {creating ? 'Збереження...' : editingChallengeId ? 'Зберегти зміни' : 'Запустити челендж'}
+        </button>
+      </div>
+    </div>
+    );
+  }
+
   return (
     <div className="flex-1 flex flex-col min-h-0 overflow-hidden bg-[#FBF7F2]">
       <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
@@ -477,9 +884,9 @@ export function ChallengesPanel({ user, onOpenUserProfile }: Props) {
             <h2 className="text-sm font-extrabold text-[#2B243A]">Арт-челенджі MOKI</h2>
             <p className="text-[11px] text-[#6F6680]">Малюй за темою, змагайся та голосуй за улюблені роботи</p>
           </div>
-          {user.is_admin && (
+          {(user.is_admin || user.is_verified) && (
             <button
-              onClick={() => setShowCreate(true)}
+              onClick={openCreateModal}
               className="px-3 py-1.5 rounded-xl bg-[#6C53A8] text-white text-xs font-extrabold flex items-center gap-1 shrink-0 cursor-pointer shadow-xs"
             >
               <Plus className="w-3.5 h-3.5" />
@@ -488,43 +895,83 @@ export function ChallengesPanel({ user, onOpenUserProfile }: Props) {
           )}
         </div>
 
+        {/* Active / Archive tabs */}
+        <div className="p-1 rounded-2xl bg-[#EFE8F6] grid grid-cols-2 gap-1">
+          <button
+            type="button"
+            onClick={() => setListTab('active')}
+            className={`py-1.5 rounded-xl text-xs font-extrabold cursor-pointer transition ${
+              listTab === 'active' ? 'bg-[#6C53A8] text-white shadow-xs' : 'text-[#5B4196]'
+            }`}
+          >
+            🔥 Активні ({challenges.filter((c) => c.status === 'active').length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setListTab('finished')}
+            className={`py-1.5 rounded-xl text-xs font-extrabold cursor-pointer transition ${
+              listTab === 'finished' ? 'bg-[#6C53A8] text-white shadow-xs' : 'text-[#5B4196]'
+            }`}
+          >
+            🏁 Архів ({challenges.filter((c) => c.status === 'finished').length})
+          </button>
+        </div>
+
         {loading ? (
           <div className="text-center py-12 text-xs text-[#6F6680]">Завантаження челенджів...</div>
-        ) : challenges.length === 0 ? (
+        ) : filteredChallenges.length === 0 ? (
           <div className="rounded-3xl bg-white border border-[#EAE1D7] p-6 text-center space-y-2">
             <div className="w-12 h-12 mx-auto rounded-2xl bg-[#EDE6F7] text-[#6C53A8] flex items-center justify-center">
               <Trophy className="w-6 h-6" />
             </div>
-            <h3 className="text-sm font-extrabold text-[#2B243A]">Перший челендж уже скоро!</h3>
+            <h3 className="text-sm font-extrabold text-[#2B243A]">
+              {listTab === 'finished' ? 'Архів порожній' : 'Перший челендж уже скоро!'}
+            </h3>
             <p className="text-xs text-[#6F6680] leading-relaxed">
-              Тут з'являться тематичні арт-челенджі з таблицею лідерів та голосуванням спільноти.
+              {listTab === 'finished'
+                ? 'Завершені челенджі з’являться тут.'
+                : 'Тут з’являться тематичні арт-челенджі з таблицею лідерів та голосуванням спільноти.'}
             </p>
           </div>
         ) : (
-          challenges.map((ch) => (
-            <button
-              key={ch.id}
-              onClick={() => setSelectedId(ch.id)}
-              className="w-full text-left rounded-3xl overflow-hidden bg-white border border-[#EAE1D7] hover:border-[#6C53A8]/60 shadow-sm transition cursor-pointer"
-            >
-              {ch.cover_url && (
-                <img src={ch.cover_url} alt={ch.title} className="w-full h-28 object-cover" />
-              )}
-              <div className="p-3.5 space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span
-                    className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
-                      ch.status === 'active'
-                        ? 'bg-emerald-100 text-emerald-700'
-                        : 'bg-[#EDE6F7] text-[#5B4196]'
-                    }`}
-                  >
-                    {ch.status === 'active' ? '🔥 Активний' : '🏁 Завершено'}
-                  </span>
-                  {ch.ends_at && (
-                    <span className="text-[10px] font-bold text-[#6F6680]">До {ch.ends_at}</span>
-                  )}
-                </div>
+          filteredChallenges.map((ch) => {
+            const meta = parseCoverMeta(ch.cover_meta);
+            return (
+              <button
+                key={ch.id}
+                onClick={() => setSelectedId(ch.id)}
+                className="w-full text-left rounded-3xl overflow-hidden bg-white border border-[#EAE1D7] hover:border-[#6C53A8]/60 shadow-sm transition cursor-pointer"
+              >
+                {ch.cover_url && (
+                  <div className="w-full h-28 overflow-hidden">
+                    <img
+                      src={ch.cover_url}
+                      alt={ch.title}
+                      className="w-full h-full object-cover"
+                      style={{
+                        objectPosition: `${meta.x}% ${meta.y}%`,
+                        transform: `scale(${meta.scale})`,
+                      }}
+                    />
+                  </div>
+                )}
+                <div className="p-3.5 space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                        ch.status === 'active'
+                          ? 'bg-emerald-100 text-emerald-700'
+                          : 'bg-[#EDE6F7] text-[#5B4196]'
+                      }`}
+                    >
+                      {ch.status === 'active' ? '🔥 Активний' : '🏁 Завершено'}
+                    </span>
+                    {ch.ends_at && (
+                      <span className="text-[10px] font-bold text-[#6F6680]">
+                        {formatDeadlineShort(ch.ends_at)}
+                      </span>
+                    )}
+                  </div>
 
                 <h3 className="text-sm font-extrabold text-[#2B243A]">{ch.title}</h3>
                 {ch.description && (
@@ -544,95 +991,12 @@ export function ChallengesPanel({ user, onOpenUserProfile }: Props) {
                 </div>
               </div>
             </button>
-          ))
+            );
+          })
         )}
       </div>
 
-      {/* Create Challenge Modal (Admins / Moderators) */}
-      {showCreate && (
-        <div className="absolute inset-0 z-50 bg-[#2B243A]/65 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-sm bg-[#FBF7F2] rounded-3xl p-4 shadow-xl space-y-3 max-h-[85vh] overflow-y-auto">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-extrabold text-[#2B243A]">Новий арт-челендж</h3>
-              <button
-                onClick={() => setShowCreate(false)}
-                className="w-7 h-7 rounded-full bg-[#EDE6F7] text-[#5B4196] flex items-center justify-center cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {error && (
-              <div className="p-2 rounded-xl bg-rose-50 text-rose-700 text-xs font-bold">{error}</div>
-            )}
-
-            <input
-              value={newTitle}
-              onChange={(e) => setNewTitle(e.target.value)}
-              placeholder="Назва челенджу *"
-              maxLength={100}
-              className="w-full px-3 py-2 rounded-xl bg-white border border-[#E4DAD0] text-xs font-bold focus:outline-none focus:border-[#6C53A8]"
-            />
-
-            <textarea
-              value={newDesc}
-              onChange={(e) => setNewDesc(e.target.value)}
-              placeholder="Умови, тема та призи (за бажанням)..."
-              rows={3}
-              maxLength={800}
-              className="w-full px-3 py-2 rounded-xl bg-white border border-[#E4DAD0] text-xs focus:outline-none focus:border-[#6C53A8]"
-            />
-
-            <div className="grid grid-cols-2 gap-2">
-              <input
-                value={newTag}
-                onChange={(e) => setNewTag(e.target.value)}
-                placeholder="Тег (напр. ЗимовийOC)"
-                maxLength={40}
-                className="px-3 py-2 rounded-xl bg-white border border-[#E4DAD0] text-xs font-semibold focus:outline-none focus:border-[#6C53A8]"
-              />
-              <input
-                value={newEndsAt}
-                onChange={(e) => setNewEndsAt(e.target.value)}
-                placeholder="Дедлайн (напр. 15 груд)"
-                maxLength={40}
-                className="px-3 py-2 rounded-xl bg-white border border-[#E4DAD0] text-xs font-semibold focus:outline-none focus:border-[#6C53A8]"
-              />
-            </div>
-
-            {newCover ? (
-              <div className="relative rounded-xl overflow-hidden border border-[#E4DAD0]">
-                <img src={newCover} alt="" className="w-full h-24 object-cover" />
-                <button
-                  onClick={() => setNewCover('')}
-                  className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/65 text-white flex items-center justify-center cursor-pointer"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            ) : (
-              <label className="w-full py-3 rounded-xl border border-dashed border-[#CFC4B8] bg-white flex items-center justify-center gap-1.5 text-xs font-bold text-[#6F6680] cursor-pointer">
-                <ImagePlus className="w-4 h-4 text-[#6C53A8]" />
-                {uploading ? 'Завантаження...' : 'Додати обкладинку (за бажанням)'}
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={(e) => handleUploadImage(e, setNewCover)}
-                  className="sr-only"
-                />
-              </label>
-            )}
-
-            <button
-              onClick={handleCreateChallenge}
-              disabled={creating || uploading}
-              className="w-full py-2.5 rounded-xl bg-[#6C53A8] hover:bg-[#5B4394] text-white font-extrabold text-xs disabled:opacity-50 cursor-pointer"
-            >
-              {creating ? 'Створення...' : 'Запустити челендж'}
-            </button>
-          </div>
-        </div>
-      )}
+      {showCreate && renderCreateEditModal()}
     </div>
   );
 }

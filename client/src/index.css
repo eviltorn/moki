@@ -293,3 +293,25 @@ html, body, #root {
   );
   mix-blend-mode: screen;
 }
+
+/* Heading typography */
+h1 {
+  font-family: var(--font-logo);
+  font-size: 1.75rem;
+  letter-spacing: 0.02em;
+}
+
+@keyframes slot-reel-tick {
+  0% {
+    transform: translateY(-10px);
+    opacity: 0.45;
+  }
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.animate-slot-tick {
+  animation: slot-reel-tick 0.08s ease-out;
+}

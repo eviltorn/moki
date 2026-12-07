@@ -289,6 +289,8 @@ db.exec(`
 `);
 ensureColumn('users', 'profile_link', "TEXT NOT NULL DEFAULT ''");
 ensureColumn('users', 'birthday', "TEXT NOT NULL DEFAULT ''");
+ensureColumn('users', 'country', "TEXT NOT NULL DEFAULT ''");
+ensureColumn('users', 'city', "TEXT NOT NULL DEFAULT ''");
 ensureColumn('users', 'group_muted_until', "TEXT NOT NULL DEFAULT ''");
 db.exec(`
   CREATE TABLE IF NOT EXISTS group_congrats_log (
@@ -367,6 +369,51 @@ ensureColumn('group_chat_messages', 'reply_to_id', 'INTEGER DEFAULT NULL');
 ensureColumn('group_chat_messages', 'voice_url', "TEXT NOT NULL DEFAULT ''");
 ensureColumn('group_chat_messages', 'voice_duration', 'INTEGER NOT NULL DEFAULT 0');
 
+db.exec(`
+  CREATE TABLE IF NOT EXISTS blog_posts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    author_id INTEGER NOT NULL,
+    title TEXT NOT NULL DEFAULT '',
+    content TEXT NOT NULL,
+    tag TEXT NOT NULL DEFAULT 'Новини',
+    image_url TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE TABLE IF NOT EXISTS blog_comments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    post_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    text TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE TABLE IF NOT EXISTS blog_reactions (
+    post_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    emoji TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (post_id, user_id, emoji)
+  );
+  CREATE TABLE IF NOT EXISTS user_follows (
+    follower_id INTEGER NOT NULL,
+    following_id INTEGER NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (follower_id, following_id)
+  );
+  CREATE TABLE IF NOT EXISTS blog_comment_reactions (
+    comment_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    emoji TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (comment_id, user_id)
+  );
+`);
+ensureColumn('blog_posts', 'images', "TEXT NOT NULL DEFAULT '[]'");
+ensureColumn('blog_comments', 'reply_to_id', 'INTEGER DEFAULT NULL');
+ensureColumn('challenges', 'phase', "TEXT NOT NULL DEFAULT 'submissions'");
+ensureColumn('challenges', 'reference_url', "TEXT NOT NULL DEFAULT ''");
+ensureColumn('challenges', 'cover_meta', "TEXT NOT NULL DEFAULT ''");
+
 // Promote existing is_admin=1 users to owner if role is still default
 db.exec("UPDATE users SET role = 'owner' WHERE is_admin = 1 AND role = 'user'");
 // Patient zero: owner automatically starts with the secret Virus achievement
@@ -428,6 +475,8 @@ export function mapUser(row: Record<string, unknown>): User {
     active_skin: String(row.active_skin ?? ''),
     profile_link: String(row.profile_link ?? ''),
     birthday: String(row.birthday ?? ''),
+    country: String(row.country ?? ''),
+    city: String(row.city ?? ''),
     is_birthday_today: Boolean(row.birthday && String(row.birthday) === getKyivTodayParts().mmdd),
     group_muted_until: String(row.group_muted_until ?? ''),
     was_reincarnated: Boolean(row.was_reincarnated),

@@ -9,7 +9,7 @@ import { BionicText } from './BionicText';
 import { VoiceBubble } from './VoiceBubble';
 import { ZoomableLightbox } from './ZoomableLightbox';
 
-const REACTION_EMOJIS = ['❤️', '👍', '🔥', '😂', '😢', '✨'];
+const REACTION_EMOJIS = ['❤️', '👍', '🔥', '😂', '😢', '🥰', '🌗', '✨'];
 
 function formatGroupMsgTime(raw?: string): string {
   if (!raw) return '';

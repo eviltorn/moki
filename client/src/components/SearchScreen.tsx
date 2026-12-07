@@ -109,7 +109,8 @@ export function SearchScreen({ onSelectApp, onOpenFilters, onOpenAstroart }: Pro
     <div className="flex flex-col h-full bg-[#FBF7F2]">
       {/* Header */}
       <div className="px-4 pt-4 pb-2 flex items-center justify-between">
-        <h1 className="text-xl font-extrabold text-[#2B243A]">Пошук</h1>
+        <div className="w-9 h-9 shrink-0" />
+        <h1 className="text-xl font-extrabold text-[#2B243A] text-center">Пошук</h1>
         <button
           onClick={onOpenFilters}
           className="w-9 h-9 rounded-full bg-[#EDE6F7] text-[#5B4196] flex items-center justify-center cursor-pointer"

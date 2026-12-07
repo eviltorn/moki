@@ -1,11 +1,12 @@
 ﻿import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { AlertTriangle, ArrowLeft, BadgeCheck, Bot, Clock, ExternalLink, Eye, Flag, Laptop, Link2, ShieldAlert, Star, Trash2 } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, BadgeCheck, Bot, Clock, ExternalLink, Eye, Flag, Laptop, Link2, ShieldAlert, Star, Trash2, UserCheck, UserPlus } from 'lucide-react';
 import { api } from '../api';
 import { AVAILABILITY_META, CATEGORY_META, GENDER_OPTIONS } from '../constants';
 import { openExternalLink, openTelegramChat } from '../telegram';
-import type { AchievementItem, Application } from '../types';
+import type { AchievementItem, Application, FollowUser } from '../types';
 import { BionicText } from './BionicText';
+import { FollowsModal } from './FollowsModal';
 import { ZoomableLightbox } from './ZoomableLightbox';
 import { getActiveProfileSkin } from '../utils/profileSkins';
 
@@ -46,6 +47,25 @@ export function ProfileDetailModal({
     () => authorBadgesCache.get(application.user_id) ?? []
   );
   const [activeBadgeId, setActiveBadgeId] = useState<string | null>(null);
+  const [followsData, setFollowsData] = useState<{
+    followers: FollowUser[];
+    following: FollowUser[];
+    is_following: boolean;
+  }>({ followers: [], following: [], is_following: false });
+  const [showFollowsModal, setShowFollowsModal] = useState(false);
+
+  useEffect(() => {
+    api
+      .getUserFollows(application.user_id)
+      .then((res) =>
+        setFollowsData({
+          followers: res.followers,
+          following: res.following,
+          is_following: res.is_following,
+        })
+      )
+      .catch(() => {});
+  }, [application.user_id]);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [showReport, setShowReport] = useState(false);
   const [reportReason, setReportReason] = useState('');
@@ -279,6 +299,9 @@ export function ProfileDetailModal({
                 <span className={`w-2 h-2 rounded-full ${author?.is_online ? 'bg-emerald-500' : 'bg-stone-400'}`} />
                 <span>{author?.is_online ? 'Онлайн' : 'Офлайн'}</span>
                 {author?.experience && <span>· {author.experience}</span>}
+                {(author?.city || author?.country) && (
+                  <span>· 📍 {[author.city, author.country].filter(Boolean).join(', ')}</span>
+                )}
                 <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-rose-500/12 text-[#E45D78] text-[10px] font-extrabold">
                   ❤️ {author?.likes_received ?? 0}
                 </span>
@@ -289,6 +312,54 @@ export function ProfileDetailModal({
                   >
                     <BadgeCheck className="w-4 h-4" />
                   </span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setShowFollowsModal(true)}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#EDE6F7] text-[#5B4196] text-[10px] font-extrabold cursor-pointer hover:brightness-95 transition"
+                >
+                  <span>{followsData.followers.length} підписн.</span>
+                  <span>·</span>
+                  <span>{followsData.following.length} підпис.</span>
+                </button>
+                {!isOwn && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const res = await api.toggleFollowUser(application.user_id);
+                      setFollowsData((prev) => ({
+                        ...prev,
+                        is_following: res.following,
+                      }));
+                      api
+                        .getUserFollows(application.user_id)
+                        .then((r) =>
+                          setFollowsData({
+                            followers: r.followers,
+                            following: r.following,
+                            is_following: r.is_following,
+                          })
+                        )
+                        .catch(() => {});
+                    }}
+                    className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold cursor-pointer transition ${
+                      followsData.is_following
+                        ? 'bg-[#EDE6F7] text-[#5B4196]'
+                        : 'bg-[#6C53A8] text-white'
+                    }`}
+                  >
+                    {followsData.is_following ? (
+                      <>
+                        <UserCheck className="w-3 h-3" />
+                        Підписані
+                      </>
+                    ) : (
+                      <>
+                        <UserPlus className="w-3 h-3" />
+                        Підписатися
+                      </>
+                    )}
+                  </button>
                 )}
               </div>
               {authorBadges.length > 0 && (
@@ -859,6 +930,14 @@ export function ProfileDetailModal({
             </div>
           </div>
         </div>
+      )}
+      {showFollowsModal && (
+        <FollowsModal
+          followers={followsData.followers}
+          following={followsData.following}
+          onOpenUserProfile={() => {}}
+          onClose={() => setShowFollowsModal(false)}
+        />
       )}
     </motion.div>
   );

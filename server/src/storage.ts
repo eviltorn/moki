@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import sharp from 'sharp';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -156,4 +157,83 @@ class LocalStorageProvider implements StorageProvider {
   }
 }
 
-export const storage: StorageProvider = new LocalStorageProvider();
+const R2_ACCOUNT_ID = process.env.R2_ACCOUNT_ID?.trim() ?? '';
+const R2_ACCESS_KEY_ID = process.env.R2_ACCESS_KEY_ID?.trim() ?? '';
+const R2_SECRET_ACCESS_KEY = process.env.R2_SECRET_ACCESS_KEY?.trim() ?? '';
+const R2_BUCKET_NAME = process.env.R2_BUCKET_NAME?.trim() ?? '';
+const R2_PUBLIC_URL = (process.env.R2_PUBLIC_URL?.trim() ?? '').replace(/\/+$/, '');
+
+export const isR2Configured = Boolean(
+  R2_ACCOUNT_ID && R2_ACCESS_KEY_ID && R2_SECRET_ACCESS_KEY && R2_BUCKET_NAME && R2_PUBLIC_URL
+);
+
+const r2Client = isR2Configured
+  ? new S3Client({
+      region: 'auto',
+      endpoint: `https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
+      credentials: {
+        accessKeyId: R2_ACCESS_KEY_ID,
+        secretAccessKey: R2_SECRET_ACCESS_KEY,
+      },
+    })
+  : null;
+
+function extToContentType(ext: string): string {
+  if (ext === '.jpg' || ext === '.jpeg') return 'image/jpeg';
+  if (ext === '.png') return 'image/png';
+  if (ext === '.webp') return 'image/webp';
+  if (ext === '.gif') return 'image/gif';
+  if (ext === '.svg') return 'image/svg+xml';
+  if (ext === '.webm') return 'video/webm';
+  return 'application/octet-stream';
+}
+
+export async function uploadMediaBuffer(
+  buffer: Buffer,
+  folder: string,
+  filename: string,
+  contentType?: string
+): Promise<string> {
+  const safeFolder = folder.replace(/^\/+|\/+$/g, '');
+  if (r2Client && isR2Configured) {
+    const key = safeFolder ? `${safeFolder}/${filename}` : filename;
+    await r2Client.send(
+      new PutObjectCommand({
+        Bucket: R2_BUCKET_NAME,
+        Key: key,
+        Body: buffer,
+        ContentType: contentType ?? extToContentType(path.extname(filename).toLowerCase()),
+        CacheControl: 'public, max-age=31536000, immutable',
+      })
+    );
+    return `${R2_PUBLIC_URL}/${key}`;
+  }
+
+  const targetDir = safeFolder ? path.join(UPLOADS_DIR, safeFolder) : UPLOADS_DIR;
+  fs.mkdirSync(targetDir, { recursive: true });
+  await fs.promises.writeFile(path.join(targetDir, filename), buffer);
+  return safeFolder ? `/uploads/${safeFolder}/${filename}` : `/uploads/${filename}`;
+}
+
+class R2StorageProvider implements StorageProvider {
+  async saveFile(buffer: Buffer, _originalName: string, _mimeType: string): Promise<string> {
+    if (buffer.length > 12 * 1024 * 1024) {
+      throw new Error('Файл завеликий (максимум 12 МБ)');
+    }
+    const rawExt = detectRealImageExt(buffer);
+    if (!rawExt) {
+      throw new Error('Підтримуються лише зображення JPG, PNG, WebP або GIF (HEIC iPhone конвертуйте або збережіть як JPG)');
+    }
+    if (rawExt === '.gif' && buffer.length > 8 * 1024 * 1024) {
+      throw new Error('GIF-анімація завелика (максимум 8 МБ)');
+    }
+    if (rawExt === '.webm' && buffer.length > 2 * 1024 * 1024) {
+      throw new Error('WebM-відео завелике (максимум 2 МБ)');
+    }
+    const { data, ext } = await compressImageBuffer(buffer, rawExt);
+    const filename = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}${ext}`;
+    return uploadMediaBuffer(data, '', filename, extToContentType(ext));
+  }
+}
+
+export const storage: StorageProvider = isR2Configured ? new R2StorageProvider() : new LocalStorageProvider();

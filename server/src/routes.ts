@@ -23,6 +23,7 @@ import {
   validateCustomTags,
 } from './moderation.js';
 import { rateLimit } from './rateLimit.js';
+import { registerBlogRoutes } from './routes/blogs.js';
 import type { Application, User } from './types.js';
 import { createRouteContext, type ApiEnv as Env } from './routes/shared.js';
 import { registerChatRoutes } from './routes/chats.js';
@@ -365,13 +366,15 @@ export function createApiRoutes(): Hono<Env> {
         return c.json({ error: 'Некоректна дата народження' }, 400);
       }
     }
+    const country = typeof body.country === 'string' ? body.country.trim().slice(0, 60) : (user.country ?? '');
+    const city = typeof body.city === 'string' ? body.city.trim().slice(0, 60) : (user.city ?? '');
     const avatarUrl = typeof body.avatar_url === 'string' && body.avatar_url ? body.avatar_url : user.avatar_url;
     const coverUrl = typeof body.cover_url === 'string' && body.cover_url ? body.cover_url : user.cover_url;
     const isOnline = typeof body.is_online === 'boolean' ? (body.is_online ? 1 : 0) : user.is_online ? 1 : 0;
 
     db.prepare(
       `UPDATE users
-       SET display_name = ?, username = ?, age = ?, initial_age = ?, gender = ?, show_nsfw = ?, notifications_enabled = ?, group_notifications_enabled = ?, bio = ?, tags = ?, experience = ?, timezone = ?, portfolio_url = ?, profile_link = ?, birthday = ?, avatar_url = ?, cover_url = ?, is_online = ?
+       SET display_name = ?, username = ?, age = ?, initial_age = ?, gender = ?, show_nsfw = ?, notifications_enabled = ?, group_notifications_enabled = ?, bio = ?, tags = ?, experience = ?, timezone = ?, portfolio_url = ?, profile_link = ?, birthday = ?, country = ?, city = ?, avatar_url = ?, cover_url = ?, is_online = ?
        WHERE id = ?`
     ).run(
       displayName || user.display_name,
@@ -389,6 +392,8 @@ export function createApiRoutes(): Hono<Env> {
       portfolioUrl,
       profileLink,
       birthday,
+      country,
+      city,
       avatarUrl,
       coverUrl,
       isOnline,
@@ -1365,6 +1370,20 @@ export function createApiRoutes(): Hono<Env> {
     return c.json({ packs, stickers });
   });
 
+  api.get('/onboarding-art', (c) => {
+    let items: { id: string; url: string; author: string }[] = [];
+    try {
+      const raw = getSetting('onboarding_arts', '');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) items = parsed;
+      }
+    } catch {
+      items = [];
+    }
+    return c.json({ items });
+  });
+
   api.post('/me/skin', async (c) => {
     const user = c.get('user');
     const body = await c.req.json();
@@ -1386,6 +1405,7 @@ export function createApiRoutes(): Hono<Env> {
   });
 
   registerAdminRoutes(api, ctx);
+  registerBlogRoutes(api);
   registerChallengeRoutes(api);
 
   return api;

@@ -16,7 +16,7 @@ interface Props {
   onOpenUserProfile: (userId: number) => void;
 }
 
-const REACTION_EMOJIS = ['❤️', '👍', '🔥', '😂', '😢', '✨'];
+const REACTION_EMOJIS = ['❤️', '👍', '🔥', '😂', '😢', '🥰', '🌗', '✨'];
 
 function formatMsgTime(raw?: string): string {
   if (!raw) return '';

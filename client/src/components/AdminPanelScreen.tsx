@@ -14,6 +14,7 @@ import {
   FileText,
   GripVertical,
   HardDrive,
+  Image as ImageIcon,
   Link2,
   MessageCircle,
   MessageSquareHeart,
@@ -28,6 +29,7 @@ import {
 } from 'lucide-react';
 import { api } from '../api';
 import { CATEGORY_META, PATCH_NOTES } from '../constants';
+import { OnboardingScreen } from './OnboardingScreen';
 import { openTelegramChat } from '../telegram';
 import type { AdminOverview, Application, GroupChat, User } from '../types';
 import { ProfileDetailModal } from './ProfileDetailModal';
@@ -53,7 +55,7 @@ const OWNER_AWARDS: {
   { key: 'idea_maker', field: 'is_idea_maker', label: 'Ідейник', desc: 'За гарні ідеї', icon: '/badges/badge_bot.svg' },
 ];
 
-type Section = 'menu' | 'stats' | 'storage' | 'patch_notes' | 'stickers' | 'polls' | 'chat_audit' | 'premod' | 'group_requests' | 'reports' | 'feedback' | 'users' | 'logs' | 'rules';
+type Section = 'menu' | 'stats' | 'storage' | 'patch_notes' | 'stickers' | 'onboarding_art' | 'polls' | 'chat_audit' | 'premod' | 'group_requests' | 'reports' | 'feedback' | 'users' | 'logs' | 'rules';
 
 export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat, onToggleFavorite, onClose }: Props) {
   const [data, setData] = useState<AdminOverview | null>(null);
@@ -124,6 +126,7 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
     'rules',
     'patch_notes',
     'stickers',
+    'onboarding_art',
     'storage',
   ];
   const [reorderMode, setReorderMode] = useState(false);
@@ -173,6 +176,22 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
   >([]);
   const [savingPatchNotes, setSavingPatchNotes] = useState(false);
   const [patchNotesSavedMsg, setPatchNotesSavedMsg] = useState('');
+
+  // Onboarding start screen arts state
+  const [onboardingArts, setOnboardingArts] = useState<{ id: string; url: string; author: string }[]>([]);
+  const [onboardingAuthor, setOnboardingAuthor] = useState('EvilTorn');
+  const [uploadingOnboardingArt, setUploadingOnboardingArt] = useState(false);
+  const [onboardingArtError, setOnboardingArtError] = useState('');
+  const [previewOnboarding, setPreviewOnboarding] = useState(false);
+
+  const loadOnboardingArts = async () => {
+    try {
+      const res = await api.getOnboardingArts();
+      setOnboardingArts(res.items || []);
+    } catch {
+      // Ignore
+    }
+  };
 
   const loadPatchNotes = async () => {
     setPatchNotesSavedMsg('');
@@ -569,6 +588,14 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
                     loadStickers();
                   },
                 },
+                onboarding_art: {
+                  icon: <ImageIcon className="w-5 h-5 text-[#E47982]" />,
+                  label: 'Арт стартового екрана',
+                  onClick: () => {
+                    setSection('onboarding_art');
+                    loadOnboardingArts();
+                  },
+                },
                 storage: {
                   icon: <HardDrive className="w-5 h-5 text-[#F3B76B]" />,
                   label: 'Сховище та оптимізація',
@@ -735,6 +762,123 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
             {patchNotesSavedMsg && (
               <div className="rounded-xl bg-emerald-500/15 border border-emerald-400/30 p-2.5 text-xs font-bold text-emerald-200">
                 {patchNotesSavedMsg}
+              </div>
+            )}
+          </div>
+        ) : section === 'onboarding_art' ? (
+          <div className="space-y-3">
+            {/* Live current welcome screen preview */}
+            <div className="rounded-2xl bg-[#221B31] p-4 border border-white/15 space-y-2.5 text-center">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-extrabold text-white/80">Зараз на вітальному екрані</span>
+                <button
+                  type="button"
+                  onClick={() => setPreviewOnboarding(true)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold text-white cursor-pointer"
+                >
+                  <Eye className="w-3.5 h-3.5" />
+                  Повний екран
+                </button>
+              </div>
+              {onboardingArts.length > 0 ? (
+                <div className="py-2 flex flex-col items-center">
+                  <img
+                    src={onboardingArts[0].url}
+                    alt={onboardingArts[0].author}
+                    className="max-h-36 w-auto object-contain drop-shadow-[0_10px_22px_rgba(0,0,0,0.45)]"
+                  />
+                  <span className="mt-1 text-[11px] font-semibold text-white/55">
+                    автор арту {onboardingArts[0].author}
+                  </span>
+                  {onboardingArts.length > 1 && (
+                    <span className="mt-1 text-[10px] text-[#F3B76B] font-bold">
+                      У пулі {onboardingArts.length} робіт (при вході показується випадкова)
+                    </span>
+                  )}
+                </div>
+              ) : (
+                <div className="py-4 text-xs text-white/55">
+                  Зараз арт не встановлено (показується лише логотип і текст).
+                </div>
+              )}
+            </div>
+
+            <div className="rounded-2xl bg-[#342C47] p-4 border border-white/10 space-y-3 text-xs">
+              <div className="text-sm font-extrabold">🖼️ Арт на стартовому екрані</div>
+              <p className="text-white/70">
+                Додай прозорий PNG/WebP або інше зображення для стартового екрана. Якщо робіт декілька, при відкритті показується випадкова.
+              </p>
+              <div>
+                <label className="text-[11px] font-bold text-white/70 block mb-1">Автор арту</label>
+                <input
+                  value={onboardingAuthor}
+                  onChange={(e) => setOnboardingAuthor(e.target.value)}
+                  placeholder="EvilTorn"
+                  maxLength={60}
+                  className="w-full px-3 py-2 rounded-xl bg-[#262034] border border-white/15 text-xs"
+                />
+              </div>
+              <label className="block w-full py-2.5 px-3 rounded-xl bg-[#6C53A8] hover:bg-[#5B4196] text-white font-extrabold text-center cursor-pointer">
+                {uploadingOnboardingArt ? 'Завантаження...' : '+ Завантажити арт'}
+                <input
+                  type="file"
+                  accept="image/png,image/webp,image/jpeg,image/gif,image/svg+xml"
+                  className="hidden"
+                  disabled={uploadingOnboardingArt}
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = '';
+                    if (!file) return;
+                    setOnboardingArtError('');
+                    setUploadingOnboardingArt(true);
+                    try {
+                      const res = await api.uploadAdminOnboardingArt(file, onboardingAuthor.trim() || 'EvilTorn');
+                      setOnboardingArts(res.items);
+                    } catch (err) {
+                      setOnboardingArtError(err instanceof Error ? err.message : 'Помилка завантаження');
+                    } finally {
+                      setUploadingOnboardingArt(false);
+                    }
+                  }}
+                />
+              </label>
+              {onboardingArtError && (
+                <div className="text-rose-300 font-bold">{onboardingArtError}</div>
+              )}
+            </div>
+
+            {onboardingArts.length === 0 ? (
+              <div className="rounded-2xl bg-[#342C47] p-4 border border-white/10 text-xs text-white/60 text-center">
+                Ще немає завантажених артів для стартового екрана.
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-2.5">
+                {onboardingArts.map((item) => (
+                  <div
+                    key={item.id}
+                    className="rounded-2xl bg-[#342C47] p-2.5 border border-white/10 flex flex-col items-center gap-2"
+                  >
+                    <img
+                      src={item.url}
+                      alt={item.author}
+                      className="h-28 w-full object-contain rounded-xl bg-[#221B31] p-1"
+                    />
+                    <div className="w-full flex items-center justify-between gap-1 text-[11px]">
+                      <span className="truncate font-bold text-white/80">{item.author}</span>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const res = await api.deleteAdminOnboardingArt(item.id);
+                          setOnboardingArts(res.items);
+                        }}
+                        className="p-1 rounded-lg bg-rose-500/20 text-rose-300 hover:bg-rose-500/35 cursor-pointer shrink-0"
+                        title="Видалити"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
               </div>
             )}
           </div>
@@ -2029,6 +2173,12 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
             onToggleFavorite={onToggleFavorite}
             onReport={() => {}}
           />
+        </div>
+      )}
+
+      {previewOnboarding && (
+        <div className="absolute inset-0 z-50">
+          <OnboardingScreen onStart={() => setPreviewOnboarding(false)} />
         </div>
       )}
     </div>

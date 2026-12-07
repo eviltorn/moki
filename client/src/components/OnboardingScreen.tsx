@@ -1,14 +1,30 @@
+import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Palette, Sparkles, Users } from 'lucide-react';
+import { api } from '../api';
 
 interface Props {
   onStart: () => void;
 }
 
 export function OnboardingScreen({ onStart }: Props) {
+  const [featuredArt, setFeaturedArt] = useState<{ url: string; author: string } | null>(null);
+
+  useEffect(() => {
+    api
+      .getOnboardingArts()
+      .then((res) => {
+        if (res.items && res.items.length > 0) {
+          const picked = res.items[Math.floor(Math.random() * res.items.length)];
+          setFeaturedArt({ url: picked.url, author: picked.author || 'EvilTorn' });
+        }
+      })
+      .catch(() => {});
+  }, []);
+
   return (
     <div className="relative h-full w-full overflow-hidden bg-[#221B31] text-white flex flex-col justify-between">
-      {/* Clean brand ambient background (zero AI art) */}
+      {/* Clean brand ambient background */}
       <div
         className="absolute inset-0 pointer-events-none"
         style={{
@@ -27,21 +43,40 @@ export function OnboardingScreen({ onStart }: Props) {
         initial={{ opacity: 0, y: -16 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.45 }}
-        className="relative z-10 pt-20 px-6 text-center"
+        className="relative z-10 pt-12 px-6 text-center"
       >
         <img
           src="/moki_logo_big.svg"
           alt="MOKI"
-          className="h-20 mx-auto object-contain drop-shadow-[0_10px_28px_rgba(255,61,119,0.35)]"
+          className="h-18 mx-auto object-contain drop-shadow-[0_10px_28px_rgba(255,61,119,0.35)]"
         />
-        <p className="mt-5 text-base font-extrabold text-[#FBF7F2] tracking-wide">
+        <p className="mt-4 text-base font-extrabold text-[#FBF7F2] tracking-wide">
           Малюй. Об'єднуйся. Колаборуй. Імпровізуй.
         </p>
-        <div className="mt-3.5 inline-flex items-center gap-1.5 rounded-full bg-white/10 backdrop-blur-md border border-white/15 px-4 py-1.5 text-xs font-bold text-[#F7E3D4]">
+        <div className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white/10 backdrop-blur-md border border-white/15 px-4 py-1.5 text-xs font-bold text-[#F7E3D4]">
           <Sparkles className="w-3.5 h-3.5 text-[#FF6B4A]" />
           Твоя творча спільнота
         </div>
       </motion.div>
+
+      {/* Featured center artwork */}
+      {featuredArt && (
+        <motion.div
+          initial={{ opacity: 0, scale: 0.94 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.45, delay: 0.08 }}
+          className="relative z-10 px-6 flex flex-col items-center justify-center min-h-0 my-auto py-2"
+        >
+          <img
+            src={featuredArt.url}
+            alt={`Арт ${featuredArt.author}`}
+            className="max-h-[210px] w-auto max-w-full object-contain drop-shadow-[0_14px_30px_rgba(0,0,0,0.45)]"
+          />
+          <p className="mt-1.5 text-[11px] font-semibold text-white/50">
+            автор арту {featuredArt.author}
+          </p>
+        </motion.div>
+      )}
 
       {/* Feature cards & CTA */}
       <motion.div

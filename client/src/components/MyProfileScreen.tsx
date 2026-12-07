@@ -1,11 +1,13 @@
 ﻿import { useEffect, useState } from 'react';
-import { BadgeCheck, Ban, BookOpen, ExternalLink, Link2, Lock, MessageSquarePlus, Pencil, Settings, Shield, Star, Trash2, Trophy, X } from 'lucide-react';
+import { BadgeCheck, Ban, BookOpen, Dices, ExternalLink, Link2, Lock, MessageSquarePlus, Pencil, Settings, Shield, Star, Trash2, Trophy, X } from 'lucide-react';
 import { api } from '../api';
 import { CATEGORY_META, EXPERIENCE_LEVELS, GENDER_OPTIONS } from '../constants';
 import { openExternalLink, openTelegramChat } from '../telegram';
-import type { Application, ContactItem, GenderOption, MePayload, User } from '../types';
+import type { Application, ContactItem, FollowUser, GenderOption, MePayload, User } from '../types';
 import { AchievementsModal } from './AchievementsModal';
 import { BionicText } from './BionicText';
+import { FollowsModal } from './FollowsModal';
+import { MiniArtotronModal } from './MiniArtotronModal';
 import { getActiveProfileSkin } from '../utils/profileSkins';
 import { TagSelector } from './TagSelector';
 
@@ -46,7 +48,20 @@ export function MyProfileScreen({
   const [showRules, setShowRules] = useState(false);
   const [rulesTab, setRulesTab] = useState<'rules' | 'faq'>('rules');
   const [showAchieves, setShowAchieves] = useState(false);
+  const [showMiniArtotron, setShowMiniArtotron] = useState(false);
+  const [followsData, setFollowsData] = useState<{ followers: FollowUser[]; following: FollowUser[] }>({
+    followers: [],
+    following: [],
+  });
+  const [showFollowsModal, setShowFollowsModal] = useState(false);
   const [activeBadgeId, setActiveBadgeId] = useState<string | null>(null);
+
+  useEffect(() => {
+    api
+      .getUserFollows(me.user.id)
+      .then((res) => setFollowsData({ followers: res.followers, following: res.following }))
+      .catch(() => {});
+  }, [me.user.id]);
 
   const [displayName, setDisplayName] = useState(me.user.display_name);
   const [username, setUsername] = useState(me.user.username);
@@ -57,6 +72,8 @@ export function MyProfileScreen({
   const [profileLink, setProfileLink] = useState(me.user.profile_link ?? '');
   const [bdayMonth, setBdayMonth] = useState(() => (me.user.birthday ? me.user.birthday.split('-')[0] || '' : ''));
   const [bdayDay, setBdayDay] = useState(() => (me.user.birthday ? me.user.birthday.split('-')[1] || '' : ''));
+  const [country, setCountry] = useState(me.user.country ?? '');
+  const [city, setCity] = useState(me.user.city ?? '');
   const [experience, setExperience] = useState(me.user.experience);
   const [tags, setTags] = useState<string[]>(me.user.tags);
   const [saving, setSaving] = useState(false);
@@ -88,6 +105,8 @@ export function MyProfileScreen({
         bio,
         ...(me.user.is_verified ? { profile_link: profileLink } : {}),
         birthday: bdayMonth && bdayDay ? `${bdayMonth}-${bdayDay}` : '',
+        country,
+        city,
         experience,
         tags,
       });
@@ -139,7 +158,7 @@ export function MyProfileScreen({
             <Settings className="w-4 h-4" />
           </button>
         </div>
-        <h1 className="text-lg font-extrabold text-[#2B243A]">Мій профіль</h1>
+        <h1 className="text-lg font-extrabold text-[#2B243A] text-center flex-1 truncate">Мій профіль</h1>
         <div className="flex items-center gap-1.5">
           <button
             onClick={onOpenFeedback}
@@ -222,41 +241,54 @@ export function MyProfileScreen({
               </div>
 
               {/* User Summary */}
-              <div className="flex items-start gap-3.5 -mt-8 px-1 relative z-10">
-                <div className="relative w-20 h-20 shrink-0">
-                  {activeSkin?.avatarFrame && activeSkin.avatarLayer === 'under' && (
+              <div className="flex items-start gap-3.5 -mt-8 relative z-10">
+                <div className="flex flex-col items-center shrink-0">
+                  <div className="relative w-20 h-20">
+                    {activeSkin?.avatarFrame && activeSkin.avatarLayer === 'under' && (
+                      <img
+                        src={activeSkin.avatarFrame}
+                        alt=""
+                        aria-hidden="true"
+                        loading="eager"
+                        decoding="sync"
+                        className={`pointer-events-none select-none absolute -left-[15px] -top-[13px] w-[110px] h-[110px] max-w-none object-contain z-0 ${
+                          virusIntroAnim ? 'virus-slime-rise' : ''
+                        }`}
+                        style={{ filter: activeSkin.shadow }}
+                      />
+                    )}
                     <img
-                      src={activeSkin.avatarFrame}
-                      alt=""
-                      aria-hidden="true"
-                      loading="eager"
-                      decoding="sync"
-                      className={`pointer-events-none select-none absolute -left-[15px] -top-[13px] w-[110px] h-[110px] max-w-none object-contain z-0 ${
-                        virusIntroAnim ? 'virus-slime-rise' : ''
+                      src={me.user.avatar_url || '/artlink_logo.svg'}
+                      alt={me.user.display_name}
+                      className={`relative z-10 w-20 h-20 rounded-full object-cover shadow-md bg-[#2B243A] ${
+                        activeSkin?.avatarFrame ? 'border-2 border-[#2B243A]/35' : 'border-4 border-[#FBF7F2]'
                       }`}
-                      style={{ filter: activeSkin.shadow }}
                     />
-                  )}
-                  <img
-                    src={me.user.avatar_url || '/artlink_logo.svg'}
-                    alt={me.user.display_name}
-                    className={`relative z-10 w-20 h-20 rounded-full object-cover shadow-md bg-[#2B243A] ${
-                      activeSkin?.avatarFrame ? 'border-2 border-[#2B243A]/35' : 'border-4 border-[#FBF7F2]'
-                    }`}
-                  />
-                  {activeSkin?.avatarFrame && activeSkin.avatarLayer === 'over' && (
-                    <img
-                      src={activeSkin.avatarFrame}
-                      alt=""
-                      aria-hidden="true"
-                      loading="eager"
-                      decoding="sync"
-                      className={`pointer-events-none select-none absolute -left-[15px] -top-[13px] w-[110px] h-[110px] max-w-none object-contain z-20 ${
-                        virusIntroAnim ? 'virus-slime-rise' : ''
-                      }`}
-                      style={{ filter: activeSkin.shadow }}
-                    />
-                  )}
+                    {activeSkin?.avatarFrame && activeSkin.avatarLayer === 'over' && (
+                      <img
+                        src={activeSkin.avatarFrame}
+                        alt=""
+                        aria-hidden="true"
+                        loading="eager"
+                        decoding="sync"
+                        className={`pointer-events-none select-none absolute -left-[15px] -top-[13px] w-[110px] h-[110px] max-w-none object-contain z-20 ${
+                          virusIntroAnim ? 'virus-slime-rise' : ''
+                        }`}
+                        style={{ filter: activeSkin.shadow }}
+                      />
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowMiniArtotron(true)}
+                    className="mt-3 w-20 py-1.5 px-1 rounded-2xl bg-[#EDE6F7] hover:bg-[#E1D5F4] border border-[#EAE1D7] text-[#5B4196] flex flex-col items-center justify-center gap-0.5 transition active:scale-95 cursor-pointer shadow-xs"
+                    title="Запустити Міні-Артотрон"
+                  >
+                    <Dices className="w-4 h-4" />
+                    <span className="text-[9px] font-extrabold leading-tight text-center">
+                      Міні<br />Артотрон
+                    </span>
+                  </button>
                 </div>
                 <div className="flex-1 min-w-0 pt-9">
             <div className="flex items-center justify-between gap-2">
@@ -284,6 +316,15 @@ export function MyProfileScreen({
                   <BadgeCheck className="w-4.5 h-4.5" />
                 </span>
               )}
+              <button
+                type="button"
+                onClick={() => setShowFollowsModal(true)}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#EDE6F7] text-[#5B4196] text-[10px] font-extrabold cursor-pointer hover:brightness-95 transition"
+              >
+                <span>{followsData.followers.length} підписн.</span>
+                <span>·</span>
+                <span>{followsData.following.length} підпис.</span>
+              </button>
             </div>
             {me.user.display_badges && me.user.display_badges.length > 0 && (
               <div className="relative mt-1.5">
@@ -665,6 +706,14 @@ export function MyProfileScreen({
                 <span className="text-[#6F6680] font-semibold">Часовий пояс</span>
                 <span className="font-extrabold text-[#2B243A]">{me.user.timezone}</span>
               </div>
+              {(me.user.country || me.user.city) && (
+                <div className="flex justify-between">
+                  <span className="text-[#6F6680] font-semibold">Локація</span>
+                  <span className="font-extrabold text-[#2B243A]">
+                    {[me.user.city, me.user.country].filter(Boolean).join(', ')}
+                  </span>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -791,6 +840,26 @@ export function MyProfileScreen({
                     </option>
                   ))}
                 </select>
+              </div>
+            </div>
+
+            <div>
+              <label className="text-xs font-extrabold text-[#6F6680]">Країна та місто (необов'язково)</label>
+              <div className="grid grid-cols-2 gap-2 mt-1">
+                <input
+                  value={country}
+                  onChange={(e) => setCountry(e.target.value)}
+                  placeholder="Країна"
+                  maxLength={60}
+                  className="w-full px-3 py-2.5 rounded-xl bg-white border border-[#E4DAD0] text-xs font-semibold"
+                />
+                <input
+                  value={city}
+                  onChange={(e) => setCity(e.target.value)}
+                  placeholder="Місто"
+                  maxLength={60}
+                  className="w-full px-3 py-2.5 rounded-xl bg-white border border-[#E4DAD0] text-xs font-semibold"
+                />
               </div>
             </div>
 
@@ -927,6 +996,17 @@ export function MyProfileScreen({
             onUpdateProfile({ active_skin: skinId }).catch(() => {});
           }}
           onClose={() => setShowAchieves(false)}
+        />
+      )}
+      {showMiniArtotron && (
+        <MiniArtotronModal onClose={() => setShowMiniArtotron(false)} />
+      )}
+      {showFollowsModal && (
+        <FollowsModal
+          followers={followsData.followers}
+          following={followsData.following}
+          onOpenUserProfile={onOpenUserProfile}
+          onClose={() => setShowFollowsModal(false)}
         />
       )}
     </div>

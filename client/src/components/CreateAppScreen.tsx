@@ -211,11 +211,11 @@ export function CreateAppScreen({
   if (!category) {
     return (
       <div className="flex flex-col h-full bg-[#FBF7F2]">
-        <div className="px-4 py-4 flex items-center gap-3">
-          <button onClick={onCancel} className="p-1.5 rounded-full hover:bg-[#EDE6F7] cursor-pointer">
+        <div className="px-4 py-4 relative flex items-center justify-center">
+          <button onClick={onCancel} className="absolute left-4 p-1.5 rounded-full hover:bg-[#EDE6F7] cursor-pointer">
             <ArrowLeft className="w-5 h-5 text-[#2B243A]" />
           </button>
-          <h1 className="text-lg font-extrabold text-[#2B243A]">Категорії заявок</h1>
+          <h1 className="text-lg font-extrabold text-[#2B243A] text-center">Категорії заявок</h1>
         </div>
 
         <div className="flex-1 overflow-y-auto px-4 pb-6 space-y-3">
@@ -295,14 +295,14 @@ export function CreateAppScreen({
 
   return (
     <div className="flex flex-col h-full bg-[#FBF7F2]">
-      <div className="px-4 py-3.5 border-b border-[#EAE1D7] flex items-center gap-3">
+      <div className="px-4 py-3.5 border-b border-[#EAE1D7] relative flex items-center justify-center">
         <button
           onClick={() => (editingApp || initialCategory ? onCancel() : setCategory(null))}
-          className="p-1.5 rounded-full hover:bg-[#EDE6F7] cursor-pointer"
+          className="absolute left-4 p-1.5 rounded-full hover:bg-[#EDE6F7] cursor-pointer"
         >
           <ArrowLeft className="w-5 h-5 text-[#2B243A]" />
         </button>
-        <div>
+        <div className="text-center">
           <h1 className="text-base font-extrabold text-[#2B243A]">
             {editingApp ? 'Редагувати заявку' : 'Нова заявка'}
           </h1>

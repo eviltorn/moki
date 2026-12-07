@@ -8,6 +8,17 @@ import { computeUserAchievements, getUserDisplayBadges } from '../achievements.j
 import { containsLinksOrMentions } from '../moderation.js';
 import type { ApiRouter } from './shared.js';
 
+function parseRefUrls(raw: unknown): string[] {
+  if (typeof raw !== 'string' || !raw.trim()) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) return parsed.filter((x): x is string => typeof x === 'string' && x.length > 0).slice(0, 3);
+  } catch {
+    // Fallback single URL
+  }
+  return [raw.trim()];
+}
+
 export function registerChallengeRoutes(api: ApiRouter): void {
   // --- Achievements & Pinned Badges ---
   api.get('/achievements', (c) => {
@@ -182,48 +193,121 @@ export function registerChallengeRoutes(api: ApiRouter): void {
       )
       .all(me.id) as Record<string, unknown>[];
 
-    const challenges = rows.map((r) => ({
-      id: Number(r.id),
-      creator_id: Number(r.creator_id),
-      creator_name: String(r.creator_name ?? ''),
-      title: String(r.title ?? ''),
-      description: String(r.description ?? ''),
-      theme_tag: String(r.theme_tag ?? ''),
-      cover_url: String(r.cover_url ?? ''),
-      ends_at: String(r.ends_at ?? ''),
-      status: String(r.status ?? 'active') as 'active' | 'finished',
-      entries_count: Number(r.entries_count ?? 0),
-      votes_count: Number(r.votes_count ?? 0),
-      my_entry_id: r.my_entry_id ? Number(r.my_entry_id) : null,
-      created_at: String(r.created_at ?? ''),
-    }));
+    const challenges = rows.map((r) => {
+      const creator = getUserById(Number(r.creator_id));
+      return {
+        id: Number(r.id),
+        creator_id: Number(r.creator_id),
+        creator_name: creator?.display_name ?? String(r.creator_name ?? ''),
+        creator_avatar: creator?.avatar_url ?? '',
+        creator_skin: creator?.active_skin ?? '',
+        creator_verified: Boolean(creator?.is_verified),
+        title: String(r.title ?? ''),
+        description: String(r.description ?? ''),
+        theme_tag: String(r.theme_tag ?? ''),
+        cover_url: String(r.cover_url ?? ''),
+        cover_meta: String(r.cover_meta ?? ''),
+        reference_urls: parseRefUrls(r.reference_url),
+        ends_at: String(r.ends_at ?? ''),
+        status: String(r.status ?? 'active') as 'active' | 'finished',
+        phase: String(r.phase ?? (r.status === 'finished' ? 'finished' : 'submissions')),
+        entries_count: Number(r.entries_count ?? 0),
+        votes_count: Number(r.votes_count ?? 0),
+        my_entry_id: r.my_entry_id ? Number(r.my_entry_id) : null,
+        created_at: String(r.created_at ?? ''),
+      };
+    });
 
     return c.json({ challenges });
   });
 
   api.post('/challenges', async (c) => {
     const me = c.get('user');
+    if (!me.is_admin && !me.is_verified) {
+      return c.json({ error: 'Створювати челенджі можуть адміністратори та перевірені автори' }, 403);
+    }
     if (!me.is_admin) {
-      return c.json({ error: 'Створювати офіційні челенджі можуть адміністратори та модератори' }, 403);
+      const activeOwn = (
+        db
+          .prepare("SELECT COUNT(*) AS cnt FROM challenges WHERE creator_id = ? AND status = 'active'")
+          .get(me.id) as { cnt: number }
+      ).cnt;
+      if (activeOwn >= 1) {
+        return c.json({ error: 'Перевірені автори можуть мати лише 1 активний челендж одночасно' }, 400);
+      }
     }
     const body = await c.req.json();
     const title = String(body.title ?? '').trim().slice(0, 100);
     const description = String(body.description ?? '').trim().slice(0, 800);
     const themeTag = String(body.theme_tag ?? '').trim().slice(0, 40);
     const coverUrl = String(body.cover_url ?? '').trim().slice(0, 300);
+    const coverMeta = String(body.cover_meta ?? '').trim().slice(0, 120);
+    const referenceUrl = String(body.reference_url ?? '').trim().slice(0, 1000);
     const endsAt = String(body.ends_at ?? '').trim().slice(0, 40);
 
     if (!title) return c.json({ error: 'Вкажіть назву челенджу' }, 400);
 
     const info = db
       .prepare(
-        `INSERT INTO challenges (creator_id, title, description, theme_tag, cover_url, ends_at, status)
-         VALUES (?, ?, ?, ?, ?, ?, 'active')`
+        `INSERT INTO challenges (creator_id, title, description, theme_tag, cover_url, cover_meta, reference_url, ends_at, status, phase)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', 'submissions')`
       )
-      .run(me.id, title, description, themeTag, coverUrl, endsAt);
+      .run(me.id, title, description, themeTag, coverUrl, coverMeta, referenceUrl, endsAt);
 
     addModerationLog(me.id, me.display_name, 'Створено арт-челендж', title);
     return c.json({ id: Number(info.lastInsertRowid) }, 201);
+  });
+
+  api.put('/challenges/:id', async (c) => {
+    const me = c.get('user');
+    const id = Number(c.req.param('id'));
+    const existing = db.prepare('SELECT * FROM challenges WHERE id = ?').get(id) as Record<string, unknown> | undefined;
+    if (!existing) return c.json({ error: 'Челендж не знайдено' }, 404);
+    if (!me.is_admin && Number(existing.creator_id) !== me.id) {
+      return c.json({ error: 'Немає прав на редагування' }, 403);
+    }
+    const body = await c.req.json();
+    const title = typeof body.title === 'string' ? body.title.trim().slice(0, 100) : String(existing.title ?? '');
+    const description =
+      typeof body.description === 'string' ? body.description.trim().slice(0, 800) : String(existing.description ?? '');
+    const themeTag =
+      typeof body.theme_tag === 'string' ? body.theme_tag.trim().slice(0, 40) : String(existing.theme_tag ?? '');
+    const coverUrl =
+      typeof body.cover_url === 'string' ? body.cover_url.trim().slice(0, 300) : String(existing.cover_url ?? '');
+    const coverMeta =
+      typeof body.cover_meta === 'string' ? body.cover_meta.trim().slice(0, 120) : String(existing.cover_meta ?? '');
+    const referenceUrl =
+      typeof body.reference_url === 'string'
+        ? body.reference_url.trim().slice(0, 1000)
+        : String(existing.reference_url ?? '');
+    const endsAt =
+      typeof body.ends_at === 'string' ? body.ends_at.trim().slice(0, 40) : String(existing.ends_at ?? '');
+    if (!title) return c.json({ error: 'Вкажіть назву челенджу' }, 400);
+
+    db.prepare(
+      `UPDATE challenges
+       SET title = ?, description = ?, theme_tag = ?, cover_url = ?, cover_meta = ?, reference_url = ?, ends_at = ?
+       WHERE id = ?`
+    ).run(title, description, themeTag, coverUrl, coverMeta, referenceUrl, endsAt, id);
+
+    return c.json({ ok: true });
+  });
+
+  api.post('/challenges/:id/phase', async (c) => {
+    const me = c.get('user');
+    const id = Number(c.req.param('id'));
+    const ch = db.prepare('SELECT id, creator_id FROM challenges WHERE id = ?').get(id) as
+      | { id: number; creator_id: number }
+      | undefined;
+    if (!ch) return c.json({ error: 'Челендж не знайдено' }, 404);
+    if (!me.is_admin && Number(ch.creator_id) !== me.id) {
+      return c.json({ error: 'Немає прав' }, 403);
+    }
+    const body = await c.req.json();
+    const phase = ['submissions', 'voting', 'finished'].includes(body.phase) ? body.phase : 'voting';
+    const nextStatus = phase === 'finished' ? 'finished' : 'active';
+    db.prepare('UPDATE challenges SET phase = ?, status = ? WHERE id = ?').run(phase, nextStatus, id);
+    return c.json({ ok: true, phase, status: nextStatus });
   });
 
   api.patch('/challenges/:id/status', async (c) => {
@@ -262,7 +346,9 @@ export function registerChallengeRoutes(api: ApiRouter): void {
       )
       .all(me.id, id) as Record<string, unknown>[];
 
-    const entries = entryRows.map((r) => ({
+    const phase = String(chRow.phase ?? (chRow.status === 'finished' ? 'finished' : 'submissions'));
+    const isOrganizer = me.is_admin || Number(chRow.creator_id) === me.id;
+    const allEntries = entryRows.map((r) => ({
       id: Number(r.id),
       challenge_id: Number(r.challenge_id),
       user_id: Number(r.user_id),
@@ -273,18 +359,31 @@ export function registerChallengeRoutes(api: ApiRouter): void {
       created_at: String(r.created_at ?? ''),
       author: getUserById(Number(r.user_id)) ?? undefined,
     }));
+    const entries =
+      phase === 'submissions' && !isOrganizer
+        ? allEntries.filter((e) => e.user_id === me.id)
+        : allEntries;
+    const hiddenEntriesCount = allEntries.length - entries.length;
 
+    const creator = getUserById(Number(chRow.creator_id));
     return c.json({
       challenge: {
         id: Number(chRow.id),
         creator_id: Number(chRow.creator_id),
-        creator_name: String(chRow.creator_name ?? ''),
+        creator_name: creator?.display_name ?? String(chRow.creator_name ?? ''),
+        creator_avatar: creator?.avatar_url ?? '',
+        creator_skin: creator?.active_skin ?? '',
+        creator_verified: Boolean(creator?.is_verified),
         title: String(chRow.title ?? ''),
         description: String(chRow.description ?? ''),
         theme_tag: String(chRow.theme_tag ?? ''),
         cover_url: String(chRow.cover_url ?? ''),
+        cover_meta: String(chRow.cover_meta ?? ''),
+        reference_urls: parseRefUrls(chRow.reference_url),
         ends_at: String(chRow.ends_at ?? ''),
         status: String(chRow.status ?? 'active') as 'active' | 'finished',
+        phase,
+        hidden_entries_count: hiddenEntriesCount,
         entries_count: entries.length,
         votes_count: entries.reduce((sum, e) => sum + e.votes_count, 0),
         my_entry_id: entries.find((e) => e.user_id === me.id)?.id ?? null,

@@ -841,6 +841,7 @@ export function App() {
 
               {tab === 'responses' && (
                 <ResponsesScreen
+                  currentUser={me.user}
                   incoming={responses.incoming}
                   outgoing={responses.outgoing}
                   groups={groups}
@@ -957,7 +958,7 @@ export function App() {
               <NavButton
                 active={tab === 'responses'}
                 icon={<MessageSquareHeart className="w-5 h-5" />}
-                label="Відгуки"
+                label="Спілкування"
                 badge={(() => {
                   const seen = new Set<number>();
                   let visibleUnread = 0;

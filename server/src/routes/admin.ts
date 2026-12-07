@@ -13,7 +13,7 @@ import {
   setSetting,
 } from '../db.js';
 import { notifyUser } from '../bot.js';
-import { DATA_DIR, detectRealImageExt, optimizeImageFileInPlace, UPLOADS_DIR } from '../storage.js';
+import { DATA_DIR, detectRealImageExt, optimizeImageFileInPlace, uploadMediaBuffer, UPLOADS_DIR } from '../storage.js';
 import type { ApiRouter, RouteContext } from './shared.js';
 
 export function registerAdminRoutes(api: ApiRouter, ctx: RouteContext): void {
@@ -752,6 +752,7 @@ export function registerAdminRoutes(api: ApiRouter, ctx: RouteContext): void {
       'SELECT image_url, voice_url FROM group_chat_messages',
       'SELECT cover_url FROM challenges',
       'SELECT image_url FROM challenge_entries',
+      'SELECT value FROM settings',
     ];
     for (const sql of queries) {
       try {
@@ -1027,12 +1028,9 @@ export function registerAdminRoutes(api: ApiRouter, ctx: RouteContext): void {
       return c.json({ error: 'У цьому стікерпаку вже максимум (48 стікерів)' }, 400);
     }
 
-    const stickersDir = path.join(UPLOADS_DIR, 'stickers');
-    fs.mkdirSync(stickersDir, { recursive: true });
     const id = `custom_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     const filename = `${id}${ext}`;
-    await fs.promises.writeFile(path.join(stickersDir, filename), buf);
-    const url = `/uploads/stickers/${filename}`;
+    const url = await uploadMediaBuffer(buf, 'stickers', filename);
 
     list.push({ id, url, label, pack_id: packId });
     setSetting('custom_stickers', JSON.stringify(list));
@@ -1059,6 +1057,73 @@ export function registerAdminRoutes(api: ApiRouter, ctx: RouteContext): void {
     }
     addModerationLog(admin.id, admin.display_name, 'Видалив стікер', target?.label ?? sid);
     return c.json({ stickers: next });
+  });
+
+  // --- Onboarding Start Screen Arts ---
+  api.post('/admin/onboarding-art', async (c) => {
+    const admin = c.get('user');
+    const body = await c.req.parseBody();
+    const file = body.file;
+    const author = typeof body.author === 'string' && body.author.trim() ? body.author.trim().slice(0, 60) : 'EvilTorn';
+
+    if (!(file instanceof File)) {
+      return c.json({ error: 'Оберіть файл арту' }, 400);
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      return c.json({ error: 'Файл занадто великий (макс 5 МБ)' }, 400);
+    }
+
+    const buf = Buffer.from(await file.arrayBuffer());
+    const headStr = buf.subarray(0, 256).toString('utf8').trim();
+    const isSvg = headStr.startsWith('<svg') || (headStr.startsWith('<?xml') && headStr.includes('<svg'));
+    const ext = isSvg ? '.svg' : detectRealImageExt(buf);
+    if (!ext || !['.svg', '.png', '.webp', '.jpg', '.gif'].includes(ext)) {
+      return c.json({ error: 'Підтримуються лише PNG, WebP, JPG, GIF або SVG' }, 400);
+    }
+
+    let list: { id: string; url: string; author: string }[] = [];
+    try {
+      const raw = getSetting('onboarding_arts', '');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) list = parsed;
+      }
+    } catch {
+      list = [];
+    }
+
+    const id = `onb_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const filename = `${id}${ext}`;
+    const url = await uploadMediaBuffer(buf, 'onboarding', filename);
+
+    list.push({ id, url, author });
+    setSetting('onboarding_arts', JSON.stringify(list));
+    addModerationLog(admin.id, admin.display_name, 'Додав арт стартового екрана', author);
+    return c.json({ item: { id, url, author }, items: list }, 201);
+  });
+
+  api.delete('/admin/onboarding-art/:id', (c) => {
+    const admin = c.get('user');
+    const aid = c.req.param('id');
+    let list: { id: string; url: string; author: string }[] = [];
+    try {
+      const raw = getSetting('onboarding_arts', '');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) list = parsed;
+      }
+    } catch {
+      list = [];
+    }
+    const target = list.find((item) => item.id === aid);
+    const next = list.filter((item) => item.id !== aid);
+    setSetting('onboarding_arts', JSON.stringify(next));
+    if (target?.url.startsWith('/uploads/onboarding/')) {
+      const filePath = path.join(UPLOADS_DIR, 'onboarding', path.basename(target.url));
+      fs.promises.unlink(filePath).catch(() => {});
+    }
+    addModerationLog(admin.id, admin.display_name, 'Видалив арт стартового екрана', target?.author ?? aid);
+    return c.json({ items: next });
   });
 
 }

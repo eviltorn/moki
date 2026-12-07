@@ -53,6 +53,8 @@ export interface User {
   active_skin?: string;
   profile_link?: string;
   birthday?: string;
+  country?: string;
+  city?: string;
   is_birthday_today?: boolean;
   visited_new_year?: boolean;
   ponies_caught?: number;
@@ -346,12 +348,19 @@ export interface ArtChallenge {
   id: number;
   creator_id: number;
   creator_name: string;
+  creator_avatar?: string;
+  creator_skin?: string;
+  creator_verified?: boolean;
   title: string;
   description: string;
   theme_tag: string;
   cover_url: string;
+  cover_meta?: string;
+  reference_urls?: string[];
   ends_at: string;
   status: 'active' | 'finished';
+  phase?: 'submissions' | 'voting' | 'finished';
+  hidden_entries_count?: number;
   entries_count: number;
   votes_count: number;
   my_entry_id: number | null;
@@ -385,4 +394,45 @@ export interface CommunityPoll {
   counts: number[];
   total_votes: number;
   my_vote: number | null;
+}
+
+export interface BlogPost {
+  id: number;
+  author_id: number;
+  author_name: string;
+  author_username: string;
+  author_avatar: string;
+  author_verified: boolean;
+  author_skin: string;
+  title: string;
+  content: string;
+  tag: string;
+  image_url: string;
+  images: string[];
+  created_at: string;
+  updated_at: string;
+  comments_count: number;
+  is_following_author: boolean;
+  reactions: { emoji: string; count: number; reacted: boolean }[];
+}
+
+export interface BlogComment {
+  id: number;
+  post_id: number;
+  user_id: number;
+  reply_to_id?: number | null;
+  user_name: string;
+  user_avatar: string;
+  user_verified: boolean;
+  text: string;
+  created_at: string;
+  reactions?: { emoji: string; count: number; reacted: boolean }[];
+}
+
+export interface FollowUser {
+  id: number;
+  display_name: string;
+  username: string;
+  avatar_url: string;
+  is_verified: boolean;
 }

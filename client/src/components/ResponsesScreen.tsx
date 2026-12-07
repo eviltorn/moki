@@ -1,10 +1,12 @@
 ﻿import { useState } from 'react';
 import { BellOff, Briefcase, Check, ImagePlus, Lock, MessageCircle, Pin, Plus, Shield, Star, User as UserIcon, Users, X } from 'lucide-react';
 import { api } from '../api';
-import type { AppResponse, GroupChat } from '../types';
+import type { AppResponse, GroupChat, User } from '../types';
 import { BionicText } from './BionicText';
+import { BlogsSection } from './BlogsSection';
 
 interface Props {
+  currentUser: User;
   incoming: AppResponse[];
   outgoing: AppResponse[];
   groups: GroupChat[];
@@ -42,6 +44,7 @@ function formatChatTime(raw?: string): string {
 }
 
 export function ResponsesScreen({
+  currentUser,
   incoming,
   outgoing,
   groups,
@@ -92,7 +95,7 @@ export function ResponsesScreen({
   const pendingOutgoing = outgoing.filter((r) => r.status !== 'accepted');
   const pendingCount = incoming.filter((r) => r.status === 'pending').length;
 
-  const [tab, setTab] = useState<'chats' | 'groups' | 'requests'>(() =>
+  const [tab, setTab] = useState<'chats' | 'groups' | 'blogs' | 'requests'>(() =>
     totalUnread > 0 ? 'chats' : pendingCount > 0 ? 'requests' : chats.length > 0 ? 'chats' : 'requests'
   );
   const [showCreateGroup, setShowCreateGroup] = useState(false);
@@ -149,8 +152,8 @@ export function ResponsesScreen({
       <div className="px-4 pt-4 pb-3">
         <h1 className="text-xl font-extrabold text-[#2B243A] text-center">Спілкування</h1>
 
-        {/* 3-Tab Segmented Control: Чати | Групи | Запити */}
-        <div className="mt-3 p-1 rounded-2xl bg-[#EFE8F6] grid grid-cols-3 gap-1">
+        {/* 4-Tab Segmented Control: Чати | Групи | Блоги | Запити */}
+        <div className="mt-3 p-1 rounded-2xl bg-[#EFE8F6] grid grid-cols-4 gap-1">
           <button
             onClick={() => setTab('chats')}
             className={`py-2 rounded-xl text-[11px] font-extrabold transition flex items-center justify-center gap-1 cursor-pointer ${
@@ -197,6 +200,15 @@ export function ResponsesScreen({
                 </span>
               )
             )}
+          </button>
+
+          <button
+            onClick={() => setTab('blogs')}
+            className={`py-2 rounded-xl text-[11px] font-extrabold transition flex items-center justify-center gap-1 cursor-pointer ${
+              tab === 'blogs' ? 'bg-[#6C53A8] text-white shadow-sm' : 'text-[#5B4196]'
+            }`}
+          >
+            <span>Блоги</span>
           </button>
 
           <button
@@ -627,6 +639,8 @@ export function ResponsesScreen({
             )}
           </div>
           )
+        ) : tab === 'blogs' ? (
+          <BlogsSection currentUser={currentUser} onOpenUserProfile={onOpenUserProfile} />
         ) : pendingIncoming.length === 0 && pendingOutgoing.length === 0 ? (
           <div className="text-center py-12 px-6 text-sm text-[#6F6680]">
             Поки що немає активних вхідних чи вихідних запитів. Перевір вкладку "💬 Чати", якщо вже є метчі!

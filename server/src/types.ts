@@ -53,6 +53,8 @@ export interface User {
   active_skin?: string;
   profile_link?: string;
   birthday?: string;
+  country?: string;
+  city?: string;
   is_birthday_today?: boolean;
   group_muted_until?: string;
   was_reincarnated?: boolean;

@@ -410,8 +410,27 @@ export const api = {
     description: string;
     theme_tag?: string;
     cover_url?: string;
+    cover_meta?: string;
+    reference_url?: string;
     ends_at?: string;
   }) => request<{ id: number }>('/challenges', { method: 'POST', body: JSON.stringify(data) }),
+  updateChallenge: (
+    id: number,
+    data: {
+      title: string;
+      description: string;
+      theme_tag?: string;
+      cover_url?: string;
+      cover_meta?: string;
+      reference_url?: string;
+      ends_at?: string;
+    }
+  ) => request<{ ok: boolean }>(`/challenges/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  setChallengePhase: (id: number, phase: 'submissions' | 'voting' | 'finished') =>
+    request<{ ok: boolean; phase: string; status: string }>(`/challenges/${id}/phase`, {
+      method: 'POST',
+      body: JSON.stringify({ phase }),
+    }),
   updateChallengeStatus: (id: number, status: 'active' | 'finished' | 'deleted') =>
     request<{ ok: boolean }>(`/challenges/${id}/status`, {
       method: 'PATCH',
@@ -633,4 +652,105 @@ export const api = {
     request<{ stickers: { id: string; url: string; label: string }[] }>(`/admin/stickers/${id}`, {
       method: 'DELETE',
     }),
+  getOnboardingArts: () =>
+    request<{ items: { id: string; url: string; author: string }[] }>('/onboarding-art'),
+  uploadAdminOnboardingArt: (file: File, author: string) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    fd.append('author', author);
+    return request<{
+      item: { id: string; url: string; author: string };
+      items: { id: string; url: string; author: string }[];
+    }>('/admin/onboarding-art', { method: 'POST', body: fd });
+  },
+  deleteAdminOnboardingArt: (id: string) =>
+    request<{ items: { id: string; url: string; author: string }[] }>(`/admin/onboarding-art/${id}`, {
+      method: 'DELETE',
+    }),
+  getBlogs: (params?: { filter?: 'all' | 'following' | 'mine'; tag?: string; author_id?: number; q?: string }) => {
+    const qs = new URLSearchParams();
+    if (params?.filter) qs.set('filter', params.filter);
+    if (params?.tag) qs.set('tag', params.tag);
+    if (params?.author_id) qs.set('author_id', String(params.author_id));
+    if (params?.q) qs.set('q', params.q);
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request<{ posts: import('./types').BlogPost[] }>(`/blogs${suffix}`);
+  },
+  getBlogPost: (id: number) =>
+    request<{
+      post: import('./types').BlogPost;
+      comments: import('./types').BlogComment[];
+      more_from_author: import('./types').BlogPost[];
+      author_stats: { posts: number; reactions: number; comments: number; followers: number };
+    }>(`/blogs/${id}`),
+  createBlogPost: (data: { title: string; content: string; tag: string; images?: File[] }) => {
+    if (data.images && data.images.length > 0) {
+      const fd = new FormData();
+      fd.append('title', data.title);
+      fd.append('content', data.content);
+      fd.append('tag', data.tag);
+      for (const f of data.images.slice(0, 4)) {
+        fd.append('images', f);
+      }
+      return request<{ post: import('./types').BlogPost }>('/blogs', { method: 'POST', body: fd });
+    }
+    return request<{ post: import('./types').BlogPost }>('/blogs', {
+      method: 'POST',
+      body: JSON.stringify({ title: data.title, content: data.content, tag: data.tag }),
+    });
+  },
+  updateBlogPost: (
+    id: number,
+    data: { title: string; content: string; tag: string; existing_images?: string[]; new_images?: File[] }
+  ) => {
+    if (data.existing_images !== undefined || (data.new_images && data.new_images.length > 0)) {
+      const fd = new FormData();
+      fd.append('title', data.title);
+      fd.append('content', data.content);
+      fd.append('tag', data.tag);
+      fd.append('existing_images', JSON.stringify(data.existing_images ?? []));
+      for (const f of (data.new_images ?? []).slice(0, 4)) {
+        fd.append('images', f);
+      }
+      return request<{ post: import('./types').BlogPost }>(`/blogs/${id}`, { method: 'PUT', body: fd });
+    }
+    return request<{ post: import('./types').BlogPost }>(`/blogs/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify({ title: data.title, content: data.content, tag: data.tag }),
+    });
+  },
+  deleteBlogPost: (id: number) =>
+    request<{ ok: boolean }>(`/blogs/${id}`, { method: 'DELETE' }),
+  reactBlogPost: (id: number, emoji: string) =>
+    request<{ reactions: { emoji: string; count: number; reacted: boolean }[] }>(`/blogs/${id}/react`, {
+      method: 'POST',
+      body: JSON.stringify({ emoji }),
+    }),
+  commentBlogPost: (id: number, text: string, replyToId?: number | null) =>
+    request<{ comment: import('./types').BlogComment }>(`/blogs/${id}/comments`, {
+      method: 'POST',
+      body: JSON.stringify({ text, reply_to_id: replyToId ?? null }),
+    }),
+  reactBlogComment: (postId: number, commentId: number, emoji: string) =>
+    request<{ reactions: { emoji: string; count: number; reacted: boolean }[] }>(
+      `/blogs/${postId}/comments/${commentId}/react`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ emoji }),
+      }
+    ),
+  deleteBlogComment: (postId: number, commentId: number) =>
+    request<{ ok: boolean }>(`/blogs/${postId}/comments/${commentId}`, { method: 'DELETE' }),
+  toggleFollowUser: (userId: number) =>
+    request<{ following: boolean; followers_count: number }>(`/users/${userId}/follow`, {
+      method: 'POST',
+    }),
+  getUserFollows: (userId: number) =>
+    request<{
+      followers: import('./types').FollowUser[];
+      following: import('./types').FollowUser[];
+      followers_count: number;
+      following_count: number;
+      is_following: boolean;
+    }>(`/users/${userId}/follows`),
 };
