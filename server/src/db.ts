@@ -413,6 +413,7 @@ ensureColumn('blog_comments', 'reply_to_id', 'INTEGER DEFAULT NULL');
 ensureColumn('challenges', 'phase', "TEXT NOT NULL DEFAULT 'submissions'");
 ensureColumn('challenges', 'reference_url', "TEXT NOT NULL DEFAULT ''");
 ensureColumn('challenges', 'cover_meta', "TEXT NOT NULL DEFAULT ''");
+db.exec("DELETE FROM user_follows WHERE following_id NOT IN (SELECT id FROM users WHERE is_verified = 1 OR role = 'owner')");
 
 // Promote existing is_admin=1 users to owner if role is still default
 db.exec("UPDATE users SET role = 'owner' WHERE is_admin = 1 AND role = 'user'");
