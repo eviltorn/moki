@@ -465,6 +465,7 @@ db.exec(`
 ensureColumn('challenge_entries', 'prompt_id', 'INTEGER DEFAULT NULL');
 
 db.exec("DELETE FROM user_follows WHERE following_id NOT IN (SELECT id FROM users WHERE is_verified = 1 OR role = 'owner')");
+db.exec("UPDATE challenge_prompts SET description = '' WHERE title = 'Стартове завдання' AND description = (SELECT description FROM challenges WHERE challenges.id = challenge_prompts.challenge_id)");
 
 // Promote existing is_admin=1 users to owner if role is still default
 db.exec("UPDATE users SET role = 'owner' WHERE is_admin = 1 AND role = 'user'");
