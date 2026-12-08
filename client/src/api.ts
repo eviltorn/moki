@@ -406,6 +406,8 @@ export const api = {
   // Art Challenges
   getChallenges: () => request<{ challenges: import('./types').ArtChallenge[] }>('/challenges'),
   createChallenge: (data: {
+    type?: 'contest' | 'daily';
+    is_blind?: boolean;
     title: string;
     description: string;
     theme_tag?: string;
@@ -417,6 +419,7 @@ export const api = {
   updateChallenge: (
     id: number,
     data: {
+      is_blind?: boolean;
       title: string;
       description: string;
       theme_tag?: string;
@@ -426,6 +429,14 @@ export const api = {
       ends_at?: string;
     }
   ) => request<{ ok: boolean }>(`/challenges/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  createChallengePrompt: (
+    challengeId: number,
+    data: { title?: string; description?: string; reference_urls?: string[] }
+  ) =>
+    request<{ id: number; prompt_number: number }>(`/challenges/${challengeId}/prompts`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
   setChallengePhase: (id: number, phase: 'submissions' | 'voting' | 'finished') =>
     request<{ ok: boolean; phase: string; status: string }>(`/challenges/${id}/phase`, {
       method: 'POST',
@@ -440,11 +451,12 @@ export const api = {
     request<{
       challenge: import('./types').ArtChallenge;
       entries: import('./types').ChallengeEntry[];
+      prompts: import('./types').ChallengePrompt[];
     }>(`/challenges/${id}`),
-  submitChallengeEntry: (challengeId: number, image_url: string, caption: string) =>
+  submitChallengeEntry: (challengeId: number, image_url: string, caption: string, prompt_id?: number | null) =>
     request<{ id: number; updated?: boolean }>(`/challenges/${challengeId}/entries`, {
       method: 'POST',
-      body: JSON.stringify({ image_url, caption }),
+      body: JSON.stringify({ image_url, caption, prompt_id: prompt_id ?? null }),
     }),
   deleteChallengeEntry: (challengeId: number, entryId: number) =>
     request<{ ok: boolean }>(`/challenges/${challengeId}/entries/${entryId}`, { method: 'DELETE' }),

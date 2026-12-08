@@ -358,12 +358,28 @@ export interface ArtChallenge {
   cover_meta?: string;
   reference_urls?: string[];
   ends_at: string;
+  type?: 'contest' | 'daily';
+  is_blind?: boolean;
+  is_revealed?: boolean;
+  is_deadline_passed?: boolean;
   status: 'active' | 'finished';
   phase?: 'submissions' | 'voting' | 'finished';
   hidden_entries_count?: number;
+  total_entries_count?: number;
   entries_count: number;
   votes_count: number;
   my_entry_id: number | null;
+  created_at: string;
+}
+
+export interface ChallengePrompt {
+  id: number;
+  challenge_id: number;
+  prompt_number: number;
+  title: string;
+  description: string;
+  reference_urls: string[];
+  is_active: boolean;
   created_at: string;
 }
 
@@ -371,6 +387,8 @@ export interface ChallengeEntry {
   id: number;
   challenge_id: number;
   user_id: number;
+  prompt_id?: number | null;
+  prompt_number?: number | null;
   image_url: string;
   caption: string;
   votes_count: number;

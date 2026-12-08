@@ -150,10 +150,10 @@ db.exec(`
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     challenge_id INTEGER NOT NULL REFERENCES challenges(id) ON DELETE CASCADE,
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    prompt_id INTEGER DEFAULT NULL,
     image_url TEXT NOT NULL,
     caption TEXT NOT NULL DEFAULT '',
-    created_at TEXT NOT NULL DEFAULT (datetime('now')),
-    UNIQUE(challenge_id, user_id)
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
   CREATE TABLE IF NOT EXISTS challenge_votes (
@@ -413,6 +413,57 @@ ensureColumn('blog_comments', 'reply_to_id', 'INTEGER DEFAULT NULL');
 ensureColumn('challenges', 'phase', "TEXT NOT NULL DEFAULT 'submissions'");
 ensureColumn('challenges', 'reference_url', "TEXT NOT NULL DEFAULT ''");
 ensureColumn('challenges', 'cover_meta', "TEXT NOT NULL DEFAULT ''");
+ensureColumn('challenges', 'type', "TEXT NOT NULL DEFAULT 'contest'");
+ensureColumn('challenges', 'is_blind', 'INTEGER NOT NULL DEFAULT 1');
+
+db.exec(`
+  CREATE TABLE IF NOT EXISTS challenge_prompts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    challenge_id INTEGER NOT NULL REFERENCES challenges(id) ON DELETE CASCADE,
+    prompt_number INTEGER NOT NULL DEFAULT 1,
+    title TEXT NOT NULL DEFAULT '',
+    description TEXT NOT NULL DEFAULT '',
+    reference_urls TEXT NOT NULL DEFAULT '[]',
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+`);
+
+// Migrate existing challenge_entries table to remove UNIQUE(challenge_id, user_id) for daily marathons
+{
+  const entrySchema = db
+    .prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'challenge_entries'")
+    .get() as { sql?: string } | undefined;
+  if (entrySchema?.sql && /UNIQUE\s*\(\s*challenge_id\s*,\s*user_id\s*\)/i.test(entrySchema.sql)) {
+    db.exec('PRAGMA foreign_keys = OFF;');
+    try {
+      db.exec('BEGIN TRANSACTION;');
+      db.exec(`
+        CREATE TABLE challenge_entries_new (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          challenge_id INTEGER NOT NULL REFERENCES challenges(id) ON DELETE CASCADE,
+          user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          prompt_id INTEGER DEFAULT NULL,
+          image_url TEXT NOT NULL,
+          caption TEXT NOT NULL DEFAULT '',
+          created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+        INSERT INTO challenge_entries_new (id, challenge_id, user_id, image_url, caption, created_at)
+        SELECT id, challenge_id, user_id, image_url, caption, created_at FROM challenge_entries;
+        DROP TABLE challenge_entries;
+        ALTER TABLE challenge_entries_new RENAME TO challenge_entries;
+      `);
+      db.exec('COMMIT;');
+    } catch (err) {
+      db.exec('ROLLBACK;');
+      throw err;
+    } finally {
+      db.exec('PRAGMA foreign_keys = ON;');
+    }
+  }
+}
+ensureColumn('challenge_entries', 'prompt_id', 'INTEGER DEFAULT NULL');
+
 db.exec("DELETE FROM user_follows WHERE following_id NOT IN (SELECT id FROM users WHERE is_verified = 1 OR role = 'owner')");
 
 // Promote existing is_admin=1 users to owner if role is still default

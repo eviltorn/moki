@@ -209,6 +209,8 @@ export function registerChallengeRoutes(api: ApiRouter): void {
         cover_meta: String(r.cover_meta ?? ''),
         reference_urls: parseRefUrls(r.reference_url),
         ends_at: String(r.ends_at ?? ''),
+        type: (String(r.type ?? 'contest') === 'daily' ? 'daily' : 'contest') as 'contest' | 'daily',
+        is_blind: r.is_blind === undefined || r.is_blind === null ? true : Boolean(r.is_blind),
         status: String(r.status ?? 'active') as 'active' | 'finished',
         phase: String(r.phase ?? (r.status === 'finished' ? 'finished' : 'submissions')),
         entries_count: Number(r.entries_count ?? 0),
@@ -237,25 +239,78 @@ export function registerChallengeRoutes(api: ApiRouter): void {
       }
     }
     const body = await c.req.json();
+    const type: 'contest' | 'daily' = body.type === 'daily' ? 'daily' : 'contest';
     const title = String(body.title ?? '').trim().slice(0, 100);
     const description = String(body.description ?? '').trim().slice(0, 800);
-    const themeTag = String(body.theme_tag ?? '').trim().slice(0, 40);
+    const themeTag = type === 'daily' ? '' : String(body.theme_tag ?? '').trim().slice(0, 40);
     const coverUrl = String(body.cover_url ?? '').trim().slice(0, 300);
     const coverMeta = String(body.cover_meta ?? '').trim().slice(0, 120);
     const referenceUrl = String(body.reference_url ?? '').trim().slice(0, 1000);
-    const endsAt = String(body.ends_at ?? '').trim().slice(0, 40);
+    const endsAt = type === 'daily' ? '' : String(body.ends_at ?? '').trim().slice(0, 40);
+    const isBlind = type === 'daily' ? 0 : body.is_blind === false ? 0 : 1;
 
     if (!title) return c.json({ error: 'Вкажіть назву челенджу' }, 400);
+    if (type === 'contest' && !endsAt) {
+      return c.json({ error: 'Для конкурсу потрібно вказати дедлайн' }, 400);
+    }
 
     const info = db
       .prepare(
-        `INSERT INTO challenges (creator_id, title, description, theme_tag, cover_url, cover_meta, reference_url, ends_at, status, phase)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', 'submissions')`
+        `INSERT INTO challenges (creator_id, title, description, theme_tag, cover_url, cover_meta, reference_url, ends_at, status, phase, type, is_blind)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', 'submissions', ?, ?)`
       )
-      .run(me.id, title, description, themeTag, coverUrl, coverMeta, referenceUrl, endsAt);
+      .run(me.id, title, description, themeTag, coverUrl, coverMeta, referenceUrl, endsAt, type, isBlind);
 
-    addModerationLog(me.id, me.display_name, 'Створено арт-челендж', title);
-    return c.json({ id: Number(info.lastInsertRowid) }, 201);
+    const newId = Number(info.lastInsertRowid);
+    if (type === 'daily') {
+      const starterRefs = parseRefUrls(referenceUrl);
+      if (starterRefs.length > 0 || description) {
+        db.prepare(
+          `INSERT INTO challenge_prompts (challenge_id, prompt_number, title, description, reference_urls, is_active)
+           VALUES (?, 1, ?, ?, ?, 1)`
+        ).run(newId, 'Стартове завдання', description, JSON.stringify(starterRefs));
+      }
+    }
+
+    addModerationLog(me.id, me.display_name, `Створено ${type === 'daily' ? 'марафон' : 'конкурс'}`, title);
+    return c.json({ id: newId }, 201);
+  });
+
+  api.post('/challenges/:id/prompts', async (c) => {
+    const me = c.get('user');
+    const id = Number(c.req.param('id'));
+    const ch = db.prepare('SELECT id, creator_id, type FROM challenges WHERE id = ?').get(id) as
+      | { id: number; creator_id: number; type: string }
+      | undefined;
+    if (!ch) return c.json({ error: 'Челендж не знайдено' }, 404);
+    if (!me.is_admin && Number(ch.creator_id) !== me.id) {
+      return c.json({ error: 'Оновлювати завдання може лише організатор або адмін' }, 403);
+    }
+
+    const body = await c.req.json();
+    const title = String(body.title ?? '').trim().slice(0, 100);
+    const description = String(body.description ?? '').trim().slice(0, 600);
+    const refs = Array.isArray(body.reference_urls)
+      ? body.reference_urls.filter((x: unknown): x is string => typeof x === 'string' && x.length > 0).slice(0, 3)
+      : [];
+    if (!title && !description && refs.length === 0) {
+      return c.json({ error: 'Додайте текст завдання або референс' }, 400);
+    }
+
+    const maxRow = db
+      .prepare('SELECT COALESCE(MAX(prompt_number), 0) AS m FROM challenge_prompts WHERE challenge_id = ?')
+      .get(id) as { m: number };
+    const nextNum = Number(maxRow?.m ?? 0) + 1;
+
+    db.prepare('UPDATE challenge_prompts SET is_active = 0 WHERE challenge_id = ?').run(id);
+    const res = db
+      .prepare(
+        `INSERT INTO challenge_prompts (challenge_id, prompt_number, title, description, reference_urls, is_active)
+         VALUES (?, ?, ?, ?, ?, 1)`
+      )
+      .run(id, nextNum, title || `Завдання #${nextNum}`, description, JSON.stringify(refs));
+
+    return c.json({ id: Number(res.lastInsertRowid), prompt_number: nextNum }, 201);
   });
 
   api.put('/challenges/:id', async (c) => {
@@ -282,13 +337,21 @@ export function registerChallengeRoutes(api: ApiRouter): void {
         : String(existing.reference_url ?? '');
     const endsAt =
       typeof body.ends_at === 'string' ? body.ends_at.trim().slice(0, 40) : String(existing.ends_at ?? '');
+    const isBlind =
+      typeof body.is_blind === 'boolean'
+        ? body.is_blind
+          ? 1
+          : 0
+        : existing.is_blind === undefined || existing.is_blind === null
+        ? 1
+        : Number(existing.is_blind);
     if (!title) return c.json({ error: 'Вкажіть назву челенджу' }, 400);
 
     db.prepare(
       `UPDATE challenges
-       SET title = ?, description = ?, theme_tag = ?, cover_url = ?, cover_meta = ?, reference_url = ?, ends_at = ?
+       SET title = ?, description = ?, theme_tag = ?, cover_url = ?, cover_meta = ?, reference_url = ?, ends_at = ?, is_blind = ?
        WHERE id = ?`
-    ).run(title, description, themeTag, coverUrl, coverMeta, referenceUrl, endsAt, id);
+    ).run(title, description, themeTag, coverUrl, coverMeta, referenceUrl, endsAt, isBlind, id);
 
     return c.json({ ok: true });
   });
@@ -312,8 +375,14 @@ export function registerChallengeRoutes(api: ApiRouter): void {
 
   api.patch('/challenges/:id/status', async (c) => {
     const me = c.get('user');
-    if (!me.is_admin) return c.json({ error: 'Немає прав' }, 403);
     const id = Number(c.req.param('id'));
+    const ch = db.prepare('SELECT id, creator_id FROM challenges WHERE id = ?').get(id) as
+      | { id: number; creator_id: number }
+      | undefined;
+    if (!ch) return c.json({ error: 'Челендж не знайдено' }, 404);
+    if (!me.is_admin && Number(ch.creator_id) !== me.id) {
+      return c.json({ error: 'Немає прав' }, 403);
+    }
     const body = await c.req.json();
     const status = ['active', 'finished', 'deleted'].includes(body.status) ? body.status : 'finished';
 
@@ -335,6 +404,28 @@ export function registerChallengeRoutes(api: ApiRouter): void {
       .get(id) as Record<string, unknown> | undefined;
     if (!chRow) return c.json({ error: 'Челендж не знайдено' }, 404);
 
+    const chType: 'contest' | 'daily' = String(chRow.type ?? 'contest') === 'daily' ? 'daily' : 'contest';
+    const isBlind = chType === 'daily' ? false : chRow.is_blind === undefined || chRow.is_blind === null ? true : Boolean(chRow.is_blind);
+    const endsAtStr = String(chRow.ends_at ?? '');
+    const endsTs = endsAtStr ? Date.parse(endsAtStr) : NaN;
+    const isDeadlinePassed = Boolean(endsAtStr && Number.isFinite(endsTs) && Date.now() >= endsTs);
+
+    const promptRows = db
+      .prepare('SELECT * FROM challenge_prompts WHERE challenge_id = ? ORDER BY is_active DESC, prompt_number DESC')
+      .all(id) as Record<string, unknown>[];
+    const prompts = promptRows.map((p) => ({
+      id: Number(p.id),
+      challenge_id: Number(p.challenge_id),
+      prompt_number: Number(p.prompt_number ?? 1),
+      title: String(p.title ?? ''),
+      description: String(p.description ?? ''),
+      reference_urls: parseRefUrls(p.reference_urls),
+      is_active: Boolean(p.is_active),
+      created_at: String(p.created_at ?? ''),
+    }));
+    const promptMap = new Map<number, number>(prompts.map((p) => [p.id, p.prompt_number]));
+
+    const entryOrderSql = chType === 'daily' ? 'ORDER BY e.id DESC' : 'ORDER BY votes_count DESC, e.id ASC';
     const entryRows = db
       .prepare(
         `SELECT e.*,
@@ -342,27 +433,39 @@ export function registerChallengeRoutes(api: ApiRouter): void {
                 (SELECT COUNT(*) FROM challenge_votes v WHERE v.entry_id = e.id AND v.user_id = ?) AS is_voted
          FROM challenge_entries e
          WHERE e.challenge_id = ?
-         ORDER BY votes_count DESC, e.id ASC`
+         ${entryOrderSql}`
       )
       .all(me.id, id) as Record<string, unknown>[];
 
     const phase = String(chRow.phase ?? (chRow.status === 'finished' ? 'finished' : 'submissions'));
     const isOrganizer = me.is_admin || Number(chRow.creator_id) === me.id;
-    const allEntries = entryRows.map((r) => ({
-      id: Number(r.id),
-      challenge_id: Number(r.challenge_id),
-      user_id: Number(r.user_id),
-      image_url: String(r.image_url ?? ''),
-      caption: String(r.caption ?? ''),
-      votes_count: Number(r.votes_count ?? 0),
-      is_voted: Number(r.is_voted ?? 0) > 0,
-      created_at: String(r.created_at ?? ''),
-      author: getUserById(Number(r.user_id)) ?? undefined,
-    }));
-    const entries =
-      phase === 'submissions' && !isOrganizer
-        ? allEntries.filter((e) => e.user_id === me.id)
-        : allEntries;
+    const isRevealed =
+      chType === 'daily' ||
+      !isBlind ||
+      isDeadlinePassed ||
+      chRow.status === 'finished' ||
+      phase === 'voting' ||
+      phase === 'finished';
+
+    const allEntries = entryRows.map((r) => {
+      const pid = r.prompt_id ? Number(r.prompt_id) : null;
+      return {
+        id: Number(r.id),
+        challenge_id: Number(r.challenge_id),
+        user_id: Number(r.user_id),
+        prompt_id: pid,
+        prompt_number: pid ? promptMap.get(pid) ?? null : null,
+        image_url: String(r.image_url ?? ''),
+        caption: String(r.caption ?? ''),
+        votes_count: Number(r.votes_count ?? 0),
+        is_voted: Number(r.is_voted ?? 0) > 0,
+        created_at: String(r.created_at ?? ''),
+        author: getUserById(Number(r.user_id)) ?? undefined,
+      };
+    });
+
+    const canSeeAll = isRevealed || isOrganizer;
+    const entries = canSeeAll ? allEntries : allEntries.filter((e) => e.user_id === me.id);
     const hiddenEntriesCount = allEntries.length - entries.length;
 
     const creator = getUserById(Number(chRow.creator_id));
@@ -380,16 +483,22 @@ export function registerChallengeRoutes(api: ApiRouter): void {
         cover_url: String(chRow.cover_url ?? ''),
         cover_meta: String(chRow.cover_meta ?? ''),
         reference_urls: parseRefUrls(chRow.reference_url),
-        ends_at: String(chRow.ends_at ?? ''),
+        ends_at: endsAtStr,
+        type: chType,
+        is_blind: isBlind,
+        is_revealed: isRevealed,
+        is_deadline_passed: isDeadlinePassed,
         status: String(chRow.status ?? 'active') as 'active' | 'finished',
         phase,
         hidden_entries_count: hiddenEntriesCount,
-        entries_count: entries.length,
-        votes_count: entries.reduce((sum, e) => sum + e.votes_count, 0),
-        my_entry_id: entries.find((e) => e.user_id === me.id)?.id ?? null,
+        total_entries_count: allEntries.length,
+        entries_count: allEntries.length,
+        votes_count: allEntries.reduce((sum, e) => sum + e.votes_count, 0),
+        my_entry_id: allEntries.find((e) => e.user_id === me.id)?.id ?? null,
         created_at: String(chRow.created_at ?? ''),
       },
       entries,
+      prompts,
     });
   });
 
@@ -403,42 +512,73 @@ export function registerChallengeRoutes(api: ApiRouter): void {
       return c.json({ error: 'Челендж не активний або вже завершений' }, 400);
     }
 
+    const chType: 'contest' | 'daily' = String(chRow.type ?? 'contest') === 'daily' ? 'daily' : 'contest';
+    const endsAtStr = String(chRow.ends_at ?? '');
+    if (chType === 'contest' && endsAtStr) {
+      const endsTs = Date.parse(endsAtStr);
+      if (Number.isFinite(endsTs) && Date.now() >= endsTs) {
+        return c.json({ error: 'Прийом робіт на конкурс вже завершено (дедлайн вийшов)' }, 400);
+      }
+    }
+
     const body = await c.req.json();
     const imageUrl = String(body.image_url ?? '').trim();
     const caption = String(body.caption ?? '').trim().slice(0, 200);
+    let promptId: number | null = body.prompt_id ? Number(body.prompt_id) : null;
     if (!imageUrl) return c.json({ error: 'Завантажте зображення для участі' }, 400);
     if (containsLinksOrMentions(caption)) {
       return c.json({ error: 'Посилання та @згадки заборонені в підписі до роботи' }, 400);
     }
 
-    const existing = db
-      .prepare('SELECT id FROM challenge_entries WHERE challenge_id = ? AND user_id = ?')
-      .get(challengeId, me.id) as { id: number } | undefined;
+    if (chType === 'contest') {
+      const existing = db
+        .prepare('SELECT id FROM challenge_entries WHERE challenge_id = ? AND user_id = ?')
+        .get(challengeId, me.id) as { id: number } | undefined;
 
-    if (existing) {
-      db.prepare('UPDATE challenge_entries SET image_url = ?, caption = ? WHERE id = ?').run(
-        imageUrl,
-        caption,
-        existing.id
-      );
-      return c.json({ id: existing.id, updated: true });
+      if (existing) {
+        db.prepare('UPDATE challenge_entries SET image_url = ?, caption = ? WHERE id = ?').run(
+          imageUrl,
+          caption,
+          existing.id
+        );
+        return c.json({ id: existing.id, updated: true });
+      }
+
+      const info = db
+        .prepare('INSERT INTO challenge_entries (challenge_id, user_id, prompt_id, image_url, caption) VALUES (?, ?, NULL, ?, ?)')
+        .run(challengeId, me.id, imageUrl, caption);
+
+      return c.json({ id: Number(info.lastInsertRowid) }, 201);
+    }
+
+    // Daily mode: allow unlimited entries per user, bind to selected or active prompt
+    if (!promptId) {
+      const activePrompt = db
+        .prepare('SELECT id FROM challenge_prompts WHERE challenge_id = ? AND is_active = 1 ORDER BY id DESC LIMIT 1')
+        .get(challengeId) as { id: number } | undefined;
+      promptId = activePrompt?.id ?? null;
     }
 
     const info = db
-      .prepare('INSERT INTO challenge_entries (challenge_id, user_id, image_url, caption) VALUES (?, ?, ?, ?)')
-      .run(challengeId, me.id, imageUrl, caption);
+      .prepare('INSERT INTO challenge_entries (challenge_id, user_id, prompt_id, image_url, caption) VALUES (?, ?, ?, ?, ?)')
+      .run(challengeId, me.id, promptId, imageUrl, caption);
 
     return c.json({ id: Number(info.lastInsertRowid) }, 201);
   });
 
   api.delete('/challenges/:id/entries/:entryId', (c) => {
     const me = c.get('user');
+    const challengeId = Number(c.req.param('id'));
     const entryId = Number(c.req.param('entryId'));
     const row = db.prepare('SELECT * FROM challenge_entries WHERE id = ?').get(entryId) as
       | Record<string, unknown>
       | undefined;
     if (!row) return c.json({ error: 'Роботу не знайдено' }, 404);
-    if (Number(row.user_id) !== me.id && !me.is_admin) {
+    const ch = db.prepare('SELECT creator_id FROM challenges WHERE id = ?').get(challengeId) as
+      | { creator_id: number }
+      | undefined;
+    const isOrganizer = Boolean(ch && Number(ch.creator_id) === me.id);
+    if (Number(row.user_id) !== me.id && !isOrganizer && !me.is_admin) {
       return c.json({ error: 'Немає прав на видалення' }, 403);
     }
     db.prepare('DELETE FROM challenge_entries WHERE id = ?').run(entryId);
@@ -454,6 +594,20 @@ export function registerChallengeRoutes(api: ApiRouter): void {
     if (!entry) return c.json({ error: 'Роботу не знайдено' }, 404);
     if (Number(entry.user_id) === me.id) {
       return c.json({ error: 'Не можна голосувати за власну роботу' }, 400);
+    }
+
+    const ch = db.prepare('SELECT * FROM challenges WHERE id = ?').get(Number(entry.challenge_id)) as
+      | Record<string, unknown>
+      | undefined;
+    if (ch) {
+      const chType = String(ch.type ?? 'contest');
+      const isBlind = chType === 'daily' ? false : ch.is_blind === undefined || ch.is_blind === null ? true : Boolean(ch.is_blind);
+      const endsTs = ch.ends_at ? Date.parse(String(ch.ends_at)) : NaN;
+      const isDeadlinePassed = Boolean(ch.ends_at && Number.isFinite(endsTs) && Date.now() >= endsTs);
+      const phase = String(ch.phase ?? 'submissions');
+      if (chType === 'contest' && isBlind && !isDeadlinePassed && ch.status === 'active' && phase === 'submissions') {
+        return c.json({ error: 'Голосування відкриється після дедлайну' }, 400);
+      }
     }
 
     const existing = db
