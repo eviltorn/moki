@@ -711,7 +711,7 @@ export function App() {
           />
         ) : !me && startupError ? (
           <div className="flex-1 flex flex-col items-center justify-center bg-[#2B243A] text-[#FBF7F2] px-6 text-center gap-3.5">
-            <img src="/moki_error.png" alt="MOKI" className="w-28 h-28 object-contain drop-shadow-lg" />
+            <img src="/stickers/scary.svg" alt="MOKI" className="w-28 h-28 object-contain drop-shadow-[0_10px_25px_rgba(255,61,119,0.25)]" />
             <h2 className="text-base font-extrabold">Упс, щось пішло не так на вході</h2>
             <p className="text-xs text-white/75 leading-relaxed max-w-[290px]">
               Це наша технічна помилка, ти нічого не зламав(ла). Можливо, сервер якраз оновлюється або спрацював захист.
