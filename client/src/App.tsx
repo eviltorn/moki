@@ -707,6 +707,34 @@ export function App() {
               setShowOnboarding(false);
             }}
           />
+        ) : !me && startupError ? (
+          <div className="flex-1 flex flex-col items-center justify-center bg-[#2B243A] text-[#FBF7F2] px-6 text-center gap-3.5">
+            <img src="/moki_error.png" alt="MOKI" className="w-28 h-28 object-contain drop-shadow-lg" />
+            <h2 className="text-base font-extrabold">Упс, щось пішло не так на вході</h2>
+            <p className="text-xs text-white/75 leading-relaxed max-w-[290px]">
+              Це наша технічна помилка, ти нічого не зламав(ла). Можливо, сервер якраз оновлюється або спрацював захист.
+              Напиши сюди — ми миттєво все поправимо!
+            </p>
+            <div className="flex flex-col gap-2 w-full max-w-[230px] pt-1">
+              <button
+                type="button"
+                onClick={() => openTelegramChat('zloytorn')}
+                className="w-full py-2.5 rounded-full bg-gradient-to-r from-[#FF3D77] to-[#FF6B4A] text-white font-extrabold text-xs shadow-md cursor-pointer"
+              >
+                Написати @zloytorn
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setStartupError('');
+                  refreshAll(filters);
+                }}
+                className="w-full py-2 rounded-full bg-white/10 hover:bg-white/15 text-white/90 font-bold text-xs cursor-pointer"
+              >
+                Спробувати ще раз
+              </button>
+            </div>
+          </div>
         ) : !me ? (
           <div className="flex-1 flex flex-col items-center justify-center bg-[#2B243A] text-[#FBF7F2] gap-3">
             <img src="/moki_logo_big.svg" alt="MOKI" className="h-14 object-contain" />
