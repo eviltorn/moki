@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { AnimatePresence } from 'framer-motion';
 import { Home, MessageSquareHeart, PlusSquare, Search, User as UserIcon } from 'lucide-react';
 import { api } from './api';
-import { haptic, hapticSuccess, initTelegramApp, shareAppInvite } from './telegram';
+import { haptic, hapticSuccess, initTelegramApp, openTelegramChat, shareAppInvite } from './telegram';
 import type { AppCategory, Application, AppResponse, BirthdayPerson, CommunityPoll, ContactItem, FilterState, GroupChat, MePayload, User } from './types';
 import { OnboardingScreen } from './components/OnboardingScreen';
 import { FeedScreen } from './components/FeedScreen';
@@ -105,6 +105,7 @@ export function App() {
   const [showAstroart, setShowAstroart] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [blockedError, setBlockedError] = useState<string | null>(null);
+  const [startupError, setStartupError] = useState('');
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -125,6 +126,7 @@ export function App() {
           api.getBirthdaysToday().catch(() => ({ birthdays: [], today: '' })),
         ]);
         setBlockedError(null);
+        setStartupError('');
         setMe(meData);
         setFeed(feedData.applications);
         setMyApps(myAppsData.applications);
