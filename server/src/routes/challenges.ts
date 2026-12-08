@@ -264,11 +264,11 @@ export function registerChallengeRoutes(api: ApiRouter): void {
     const newId = Number(info.lastInsertRowid);
     if (type === 'daily') {
       const starterRefs = parseRefUrls(referenceUrl);
-      if (starterRefs.length > 0 || description) {
+      if (starterRefs.length > 0) {
         db.prepare(
           `INSERT INTO challenge_prompts (challenge_id, prompt_number, title, description, reference_urls, is_active)
-           VALUES (?, 1, ?, ?, ?, 1)`
-        ).run(newId, 'Стартове завдання', description, JSON.stringify(starterRefs));
+           VALUES (?, 1, ?, '', ?, 1)`
+        ).run(newId, 'Стартове завдання', JSON.stringify(starterRefs));
       }
     }
 
