@@ -153,6 +153,7 @@ export function App() {
         if (msg.includes('заблоковано')) {
           setBlockedError(msg);
         } else {
+          setStartupError(msg);
           showToast(msg);
         }
       }
@@ -714,10 +715,20 @@ export function App() {
             <img src="/stickers/scary.svg" alt="MOKI" className="w-28 h-28 object-contain drop-shadow-[0_10px_25px_rgba(255,61,119,0.25)]" />
             <h2 className="text-base font-extrabold">Упс, щось пішло не так на вході</h2>
             <p className="text-xs text-white/75 leading-relaxed max-w-[290px]">
-              Це наша технічна помилка, ти нічого не зламав(ла). Можливо, сервер якраз оновлюється або спрацював захист.
-              Напиши сюди — ми миттєво все поправимо!
+              {startupError.includes('Telegram')
+                ? 'Схоже, застосунок відкрито як звичайне посилання. Запусти MOKI через кнопку в @mokiua_bot, або напиши сюди — ми допоможемо!'
+                : 'Це наша технічна помилка, ти нічого не зламав(ла). Можливо, сервер якраз оновлюється або спрацював захист. Напиши сюди — ми миттєво все поправимо!'}
             </p>
             <div className="flex flex-col gap-2 w-full max-w-[230px] pt-1">
+              {startupError.includes('Telegram') && (
+                <button
+                  type="button"
+                  onClick={() => openTelegramChat('mokiua_bot')}
+                  className="w-full py-2.5 rounded-full bg-[#6C53A8] hover:bg-[#5B4196] text-white font-extrabold text-xs shadow-md cursor-pointer"
+                >
+                  Відкрити @mokiua_bot
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => openTelegramChat('zloytorn')}
