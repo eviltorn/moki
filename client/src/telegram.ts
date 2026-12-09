@@ -102,7 +102,7 @@ export function openExternalLink(url: string): void {
 
 export function shareAppInvite(): boolean {
   const inviteText = "Приєднуйся до MOKI - Малюй. Об'єднуйся. Колаборуй. Імпровізуй! Твоя творча спільнота.";
-  const appLink = window.location.origin;
+  const appLink = 'https://t.me/mokiua_bot';
   const shareUrl = `https://t.me/share/url?url=${encodeURIComponent(appLink)}&text=${encodeURIComponent(inviteText)}`;
   const tg = getWebApp();
   if (tg?.openTelegramLink) {
