@@ -1120,7 +1120,7 @@ export function registerGroupRoutes(api: ApiRouter, ctx: RouteContext): void {
     const gid = Number(c.req.param('id'));
     const msgId = Number(c.req.param('msgId'));
     const body = await c.req.json();
-    const allowed = ['❤️', '👍', '🔥', '😂', '😢', '✨'];
+    const allowed = ['❤️', '👍', '🔥', '😂', '😢', '🥰', '🌗', '✨'];
     const emoji = String(body.emoji ?? '');
     if (!allowed.includes(emoji)) return c.json({ error: 'Недопустима реакція' }, 400);
 
