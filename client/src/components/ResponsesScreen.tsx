@@ -81,8 +81,6 @@ export function ResponsesScreen({
     .sort((a, b) => {
       const pinnedDiff = Number(Boolean(b.resp.is_pinned)) - Number(Boolean(a.resp.is_pinned));
       if (pinnedDiff !== 0) return pinnedDiff;
-      const unreadDiff = (b.resp.unread_count ?? 0) - (a.resp.unread_count ?? 0);
-      if (unreadDiff !== 0) return unreadDiff;
       const timeA = a.resp.last_message_at || a.resp.created_at || '';
       const timeB = b.resp.last_message_at || b.resp.created_at || '';
       if (timeA !== timeB) return timeB.localeCompare(timeA);
@@ -308,15 +306,13 @@ export function ResponsesScreen({
                         )}
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0">
-                        {unread > 0 ? (
-                          <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#FF4F79] text-white">
-                            Нові ({unread > 9 ? '9+' : unread})
-                          </span>
-                        ) : (
-                          <span className="text-[10px] font-bold text-[#8C829E]">
-                            {formatChatTime(resp.last_message_at || resp.created_at)}
-                          </span>
-                        )}
+                        <span
+                          className={`text-[10px] font-bold ${
+                            unread > 0 ? 'text-[#FF4F79] font-extrabold' : 'text-[#8C829E]'
+                          }`}
+                        >
+                          {formatChatTime(resp.last_message_at || resp.created_at)}
+                        </span>
                         <button
                           type="button"
                           onClick={(e) => {
