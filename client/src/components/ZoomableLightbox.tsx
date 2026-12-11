@@ -296,24 +296,6 @@ export function ZoomableLightbox({ artworks, artworkMarks, initialIndex, onClose
                 }`}
               />
             )}
-            {(artworkMarks?.[artworks[index]] ?? []).length > 0 && (
-              <div className="absolute bottom-14 left-4 flex flex-wrap gap-1.5 z-20 pointer-events-none">
-                {(artworkMarks?.[artworks[index]] ?? []).map((mk) => (
-                  <span
-                    key={mk}
-                    className={`px-2.5 py-1 rounded-full text-xs font-extrabold shadow-lg ${
-                      mk === 'ai'
-                        ? 'bg-amber-400 text-[#2B243A]'
-                        : mk === 'reart'
-                        ? 'bg-[#6C53A8] text-white'
-                        : 'bg-emerald-500 text-white'
-                    }`}
-                  >
-                    {mk === 'ai' ? 'ШІ' : mk === 'reart' ? 'Реарт' : 'Стадік'}
-                  </span>
-                ))}
-              </div>
-            )}
           </motion.div>
         </AnimatePresence>
 
