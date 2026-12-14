@@ -677,7 +677,7 @@ export function registerChatRoutes(api: ApiRouter, ctx: RouteContext): void {
   });
 
   // Pin / unpin favorite chat to top
-  api.post('/chats/:peerUserId/pin', (c) => {
+  api.post('/chats/:peerUserId/pin-chat', (c) => {
     const me = c.get('user');
     const peerUserId = Number(c.req.param('peerUserId'));
     if (!peerUserId || peerUserId === me.id) {

@@ -192,7 +192,7 @@ export const api = {
   shareTelegramInChat: (responseId: number) =>
     request<{ response: AppResponse }>(`/chats/${responseId}/share-telegram`, { method: 'POST' }),
   togglePinChat: (peerUserId: number) =>
-    request<{ is_pinned: boolean }>(`/chats/${peerUserId}/pin`, { method: 'POST' }),
+    request<{ is_pinned: boolean }>(`/chats/${peerUserId}/pin-chat`, { method: 'POST' }),
   adminOpenDirectChat: (userId: number) =>
     request<{ response: AppResponse }>(`/admin/direct-chat/${userId}`, { method: 'POST' }),
   adminDeleteTechChat: (responseId: number) =>
