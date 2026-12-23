@@ -109,7 +109,7 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
       menuOpenedAtRef.current = Date.now();
       haptic('medium');
       setActiveReactionMsgId(msgId);
-    }, 380);
+    }, 650);
   };
 
   const handleMsgTap = (msgId: number) => {

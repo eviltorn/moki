@@ -145,7 +145,7 @@ export function GroupChatModal({
       menuOpenedAtRef.current = Date.now();
       haptic('medium');
       setActiveActionMsgId(msgId);
-    }, 380);
+    }, 650);
   };
 
   const isNearBottom = () => {
