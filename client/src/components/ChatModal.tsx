@@ -215,7 +215,7 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
     setHighlightedMsgId(msgId);
     window.setTimeout(() => {
       setHighlightedMsgId((cur) => (cur === msgId ? null : cur));
-    }, 1500);
+    }, 3000);
   };
 
   // Android virtual keyboard lift (disabled on iOS because Telegram iOS WebView already resizes viewport cleanly)
