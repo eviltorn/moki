@@ -1555,10 +1555,10 @@ export function GroupChatModal({
               if (Date.now() - menuOpenedAtRef.current < 450) return;
               setActiveActionMsgId(null);
             }}
-            className="absolute inset-0 z-40 bg-[#1B1626]/55 backdrop-blur-[2px] flex items-center justify-center p-4 select-none"
+            className="absolute inset-0 z-40 bg-[#1B1626]/55 backdrop-blur-[2px] flex items-end justify-center p-4 pb-16 select-none"
             style={{ WebkitUserSelect: 'none', WebkitTouchCallout: 'none' }}
           >
-            <div onClick={(e) => e.stopPropagation()} className="w-full max-w-[260px] space-y-2">
+            <div onClick={(e) => e.stopPropagation()} className="w-full max-w-[260px] space-y-2 animate-menu-pop">
               <div className="flex items-center justify-between px-2.5 py-1.5 rounded-full bg-[#2B243A] border border-white/15 shadow-2xl">
                 {REACTION_EMOJIS.map((em) => (
                   <button
