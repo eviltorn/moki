@@ -270,7 +270,7 @@ export function GroupChatModal({
     setHighlightedMsgId(msgId);
     window.setTimeout(() => {
       setHighlightedMsgId((cur) => (cur === msgId ? null : cur));
-    }, 1500);
+    }, 3000);
   };
 
   const uploadImageFiles = async (files: File[]) => {
