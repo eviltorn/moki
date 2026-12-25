@@ -18,6 +18,7 @@ import {
 import { api } from '../api';
 import type { BlogComment, BlogPost, User } from '../types';
 import { getActiveProfileSkin } from '../utils/profileSkins';
+import { ZoomableLightbox } from './ZoomableLightbox';
 
 interface Props {
   currentUser: User;
@@ -94,6 +95,7 @@ export function BlogsSection({ currentUser, onOpenUserProfile }: Props) {
   const [replyingTo, setReplyingTo] = useState<{ id: number; user_name: string } | null>(null);
   const [showMoreFromAuthor, setShowMoreFromAuthor] = useState(false);
   const [showReactionPicker, setShowReactionPicker] = useState(false);
+  const [lightboxState, setLightboxState] = useState<{ images: string[]; index: number } | null>(null);
   const [commentText, setCommentText] = useState('');
   const [sendingComment, setSendingComment] = useState(false);
 
@@ -587,8 +589,9 @@ export function BlogsSection({ currentUser, onOpenUserProfile }: Props) {
                         key={idx}
                         src={url}
                         alt=""
-                        className={`w-full rounded-2xl border border-[#EAE1D7] object-cover bg-black/5 ${
-                          imgs.length === 1 ? 'max-h-60 object-contain' : 'h-32'
+                        onClick={() => setLightboxState({ images: imgs, index: idx })}
+                        className={`w-full rounded-2xl border border-[#EAE1D7] bg-black/10 cursor-zoom-in ${
+                          imgs.length === 1 ? 'max-h-[380px] object-contain' : 'h-36 object-cover'
                         }`}
                         loading="lazy" decoding="async"
                       />
@@ -987,6 +990,14 @@ export function BlogsSection({ currentUser, onOpenUserProfile }: Props) {
             </button>
           </div>
         </div>
+      )}
+
+      {lightboxState && (
+        <ZoomableLightbox
+          artworks={lightboxState.images}
+          initialIndex={lightboxState.index}
+          onClose={() => setLightboxState(null)}
+        />
       )}
     </div>
   );
