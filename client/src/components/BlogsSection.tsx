@@ -50,12 +50,14 @@ function AuthorAvatar({
           aria-hidden="true"
           className="pointer-events-none select-none absolute -inset-[18%] w-[136%] h-[136%] max-w-none object-contain z-0"
           style={{ filter: skin.shadow }}
+          loading="lazy" decoding="async"
         />
       )}
       <img
         src={avatar || '/artlink_logo.svg'}
         alt={name}
         className={`relative z-10 ${sizeClass} rounded-full object-cover border border-[#EAE1D7]`}
+        loading="lazy" decoding="async"
       />
       {skin?.avatarFrame && skin.avatarLayer === 'over' && (
         <img
@@ -64,6 +66,7 @@ function AuthorAvatar({
           aria-hidden="true"
           className="pointer-events-none select-none absolute -inset-[18%] w-[136%] h-[136%] max-w-none object-contain z-20"
           style={{ filter: skin.shadow }}
+          loading="lazy" decoding="async"
         />
       )}
     </div>
@@ -465,7 +468,7 @@ export function BlogsSection({ currentUser, onOpenUserProfile }: Props) {
                   </div>
                   {postImages.length > 0 && (
                     <div className="relative w-18 h-18 rounded-xl overflow-hidden border border-[#EAE1D7] shrink-0">
-                      <img src={postImages[0]} alt="" className="w-full h-full object-cover" />
+                      <img src={postImages[0]} alt="" className="w-full h-full object-cover" loading="lazy" decoding="async" />
                       {postImages.length > 1 && (
                         <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded-md bg-black/65 text-white text-[9px] font-extrabold">
                           +{postImages.length - 1}
@@ -506,7 +509,7 @@ export function BlogsSection({ currentUser, onOpenUserProfile }: Props) {
       {/* Full Post Modal (mobile-sized, stays open when visiting profile) */}
       {activePost && (
         <div
-          className="fixed inset-0 z-40 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3"
+          className="fixed inset-0 z-40 bg-black/80 flex items-center justify-center p-3"
           onClick={() => setActivePost(null)}
         >
           <div
@@ -587,6 +590,7 @@ export function BlogsSection({ currentUser, onOpenUserProfile }: Props) {
                         className={`w-full rounded-2xl border border-[#EAE1D7] object-cover bg-black/5 ${
                           imgs.length === 1 ? 'max-h-60 object-contain' : 'h-32'
                         }`}
+                        loading="lazy" decoding="async"
                       />
                     ))}
                   </div>
@@ -866,7 +870,7 @@ export function BlogsSection({ currentUser, onOpenUserProfile }: Props) {
       {/* Create / Edit Post Modal */}
       {composerOpen && (
         <div
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4"
           onClick={() => setComposerOpen(false)}
         >
           <div
@@ -925,7 +929,7 @@ export function BlogsSection({ currentUser, onOpenUserProfile }: Props) {
                 <div className="grid grid-cols-4 gap-1.5">
                   {existingImages.map((url, idx) => (
                     <div key={`ex-${idx}`} className="relative h-14 rounded-xl overflow-hidden border border-[#EAE1D7]">
-                      <img src={url} alt="" className="w-full h-full object-cover" />
+                      <img src={url} alt="" className="w-full h-full object-cover" loading="lazy" decoding="async" />
                       <button
                         type="button"
                         onClick={() => setExistingImages((prev) => prev.filter((_, i) => i !== idx))}
@@ -937,7 +941,7 @@ export function BlogsSection({ currentUser, onOpenUserProfile }: Props) {
                   ))}
                   {draftImages.map((file, idx) => (
                     <div key={`new-${idx}`} className="relative h-14 rounded-xl overflow-hidden border border-[#EAE1D7]">
-                      <img src={URL.createObjectURL(file)} alt="" className="w-full h-full object-cover" />
+                      <img src={URL.createObjectURL(file)} alt="" className="w-full h-full object-cover" loading="lazy" decoding="async" />
                       <button
                         type="button"
                         onClick={() => setDraftImages((prev) => prev.filter((_, i) => i !== idx))}

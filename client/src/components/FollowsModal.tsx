@@ -22,7 +22,7 @@ export function FollowsModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4"
       onClick={onClose}
     >
       <div
@@ -79,6 +79,7 @@ export function FollowsModal({
                   src={u.avatar_url || '/artlink_logo.svg'}
                   alt={u.display_name}
                   className="w-9 h-9 rounded-full object-cover border border-[#EAE1D7] shrink-0"
+                  loading="lazy" decoding="async"
                 />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1">

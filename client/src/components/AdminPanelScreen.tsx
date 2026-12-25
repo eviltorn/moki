@@ -786,6 +786,7 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
                     src={onboardingArts[0].url}
                     alt={onboardingArts[0].author}
                     className="max-h-36 w-auto object-contain drop-shadow-[0_10px_22px_rgba(0,0,0,0.45)]"
+                    loading="lazy" decoding="async"
                   />
                   <span className="mt-1 text-[11px] font-semibold text-white/55">
                     автор арту {onboardingArts[0].author}
@@ -862,6 +863,7 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
                       src={item.url}
                       alt={item.author}
                       className="h-28 w-full object-contain rounded-xl bg-[#221B31] p-1"
+                      loading="lazy" decoding="async"
                     />
                     <div className="w-full flex items-center justify-between gap-1 text-[11px]">
                       <span className="truncate font-bold text-white/80">{item.author}</span>
@@ -990,7 +992,7 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
                 <div className="grid grid-cols-3 gap-2">
                   {customStickers.map((st) => (
                     <div key={st.id} className="rounded-xl bg-[#262034] p-2 flex flex-col items-center gap-1.5 border border-white/10">
-                      <img src={st.url} alt={st.label} className="w-14 h-14 object-contain" />
+                      <img src={st.url} alt={st.label} className="w-14 h-14 object-contain" loading="lazy" decoding="async" />
                       <div className="text-[10px] font-bold truncate w-full text-center">{st.label}</div>
                       <button
                         type="button"
@@ -1405,6 +1407,7 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
                                         src={url}
                                         alt="Вкладення"
                                         className="max-h-28 max-w-[160px] object-contain"
+                                        loading="lazy" decoding="async"
                                       />
                                     </a>
                                   ))}
@@ -1478,7 +1481,7 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
                         onClick={() => setPreviewApp(app)}
                         className="w-16 h-16 rounded-xl overflow-hidden border border-white/15 shrink-0 cursor-pointer"
                       >
-                        <img src={img} alt="" className="w-full h-full object-cover" />
+                        <img src={img} alt="" className="w-full h-full object-cover" loading="lazy" decoding="async" />
                       </button>
                     ))}
                   </div>
@@ -1531,6 +1534,7 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
                         src={req.avatar_url || req.creator_avatar || '/artlink_logo.svg'}
                         alt=""
                         className="w-10 h-10 rounded-full object-cover border border-white/15 shrink-0"
+                        loading="lazy" decoding="async"
                       />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5 flex-wrap">
@@ -1743,7 +1747,7 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
                   <div className="flex gap-2 pt-1">
                     {f.screenshots.map((url, idx) => (
                       <a key={idx} href={url} target="_blank" rel="noreferrer" className="w-14 h-14 rounded-xl overflow-hidden border border-white/20">
-                        <img src={url} alt="" className="w-full h-full object-cover" />
+                        <img src={url} alt="" className="w-full h-full object-cover" loading="lazy" decoding="async" />
                       </a>
                     ))}
                   </div>
@@ -1895,6 +1899,7 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
                             src={u.avatar_url || '/artlink_logo.svg'}
                             alt=""
                             className="w-10 h-10 rounded-full object-cover shrink-0"
+                            loading="lazy" decoding="async"
                           />
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-1.5 flex-wrap">
@@ -2022,7 +2027,7 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
                                       <span className="inline-flex items-center gap-1">
                                         {activeAwards.map((a) =>
                                           a.icon ? (
-                                            <img key={a.key} src={a.icon} alt={a.label} className="w-4 h-4 object-contain" />
+                                            <img key={a.key} src={a.icon} alt={a.label} className="w-4 h-4 object-contain" loading="lazy" decoding="async" />
                                           ) : (
                                             <span key={a.key} title={a.label} className="text-sky-400 text-xs font-black leading-none">
                                               ✓
@@ -2055,7 +2060,7 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
                                         >
                                           <div className="flex items-center gap-2 min-w-0">
                                             {a.icon ? (
-                                              <img src={a.icon} alt="" className="w-5 h-5 object-contain shrink-0" />
+                                              <img src={a.icon} alt="" className="w-5 h-5 object-contain shrink-0" loading="lazy" decoding="async" />
                                             ) : (
                                               <span className="w-5 h-5 rounded-full bg-sky-500/20 text-sky-400 flex items-center justify-center text-xs font-black shrink-0">
                                                 ✓

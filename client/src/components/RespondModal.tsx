@@ -15,7 +15,7 @@ export function RespondModal({ application, hasOwnApp, onClose, onSubmit, onGoCr
   const [message, setMessage] = useState('');
 
   return (
-    <div className="absolute inset-0 z-[70] bg-[#2B243A]/65 backdrop-blur-sm flex items-end justify-center">
+    <div className="absolute inset-0 z-[70] bg-[#2B243A]/88 flex items-end justify-center">
       <motion.div
         initial={{ y: '100%' }}
         animate={{ y: 0 }}
@@ -29,6 +29,7 @@ export function RespondModal({ application, hasOwnApp, onClose, onSubmit, onGoCr
               src={application.author?.avatar_url || '/artlink_logo.svg'}
               alt=""
               className="w-10 h-10 rounded-full object-cover shrink-0 border border-[#E4DAD0]"
+              loading="lazy" decoding="async"
             />
             <div className="min-w-0">
               <h3 className="font-extrabold text-[#2B243A] text-sm truncate">

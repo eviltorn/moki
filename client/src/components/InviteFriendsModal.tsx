@@ -11,7 +11,7 @@ export function InviteFriendsModal({ onShare, onOpenFeedback, onClose }: Props) 
   const feedbackSent = Boolean(localStorage.getItem('moki_feedback_sent'));
 
   return (
-    <div className="absolute inset-0 z-50 bg-[#2B243A]/65 backdrop-blur-sm flex items-center justify-center p-5">
+    <div className="absolute inset-0 z-50 bg-[#2B243A]/88 flex items-center justify-center p-5">
       <motion.div
         initial={{ scale: 0.92, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}

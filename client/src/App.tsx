@@ -1305,7 +1305,7 @@ export function App() {
 
         {/* First-launch Community Rules Banner */}
         {me && !showOnboarding && showFirstRules && me.rules && (
-          <div className="absolute inset-0 z-[80] bg-[#2B243A]/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="absolute inset-0 z-[80] bg-[#2B243A]/90 flex items-center justify-center p-4">
             <div className="w-full max-w-sm max-h-[82%] bg-[#FBF7F2] rounded-3xl p-5 shadow-2xl border border-[#EAE1D7] flex flex-col gap-3">
               <div className="text-center space-y-1">
                 <div className="text-base font-extrabold text-[#2B243A]">📜 Правила спільноти MOKI</div>

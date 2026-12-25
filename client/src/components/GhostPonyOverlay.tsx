@@ -154,6 +154,7 @@ export function GhostPonyOverlay({ poniesCaught, lastPonyCaughtAt, disabled, onC
                 filter: 'drop-shadow(0 3px 8px rgba(150, 60, 134, 0.45))',
               }}
               className="w-11 h-11 object-contain pointer-events-none"
+              loading="lazy" decoding="async"
             />
           </motion.button>
         )}
@@ -165,9 +166,9 @@ export function GhostPonyOverlay({ poniesCaught, lastPonyCaughtAt, disabled, onC
             initial={{ opacity: 0, y: -16, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -12, scale: 0.95 }}
-            className="absolute top-4 left-1/2 -translate-x-1/2 z-[90] max-w-[90%] px-3.5 py-2 rounded-2xl bg-[#2B243A]/95 text-white text-xs font-extrabold shadow-xl border border-[#E35BCB]/40 flex items-center gap-2 backdrop-blur"
+            className="absolute top-4 left-1/2 -translate-x-1/2 z-[90] max-w-[90%] px-3.5 py-2 rounded-2xl bg-[#2B243A]/95 text-white text-xs font-extrabold shadow-xl border border-[#E35BCB]/40 flex items-center gap-2"
           >
-            <img src="/badges/badge_pony.svg" alt="" className="w-5 h-5 object-contain shrink-0" />
+            <img src="/badges/badge_pony.svg" alt="" className="w-5 h-5 object-contain shrink-0" loading="lazy" decoding="async" />
             <span>{toast}</span>
           </motion.div>
         )}

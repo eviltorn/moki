@@ -53,7 +53,7 @@ export function OnboardingScreen({ onStart }: Props) {
         <p className="mt-4 text-base font-extrabold text-[#FBF7F2] tracking-wide">
           Малюй. Об'єднуйся. Колаборуй. Імпровізуй.
         </p>
-        <div className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white/10 backdrop-blur-md border border-white/15 px-4 py-1.5 text-xs font-bold text-[#F7E3D4]">
+        <div className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[#2B243A]/85 border border-white/15 px-4 py-1.5 text-xs font-bold text-[#F7E3D4]">
           <Sparkles className="w-3.5 h-3.5 text-[#FF6B4A]" />
           Твоя творча спільнота
         </div>
@@ -86,11 +86,11 @@ export function OnboardingScreen({ onStart }: Props) {
         className="relative z-10 px-6 pb-10 space-y-3.5"
       >
         <div className="space-y-2.5 text-xs text-[#EDE6F7]">
-          <div className="rounded-2xl bg-white/8 backdrop-blur-md border border-white/10 px-4 py-3 flex items-center gap-3">
+          <div className="rounded-2xl bg-[#2B243A]/85 border border-white/10 px-4 py-3 flex items-center gap-3">
             <Palette className="w-5 h-5 text-[#FF6B4A] shrink-0" />
             <span className="font-semibold">Знаходь арт-друзів, обмінюйся скетчами та роби колаби</span>
           </div>
-          <div className="rounded-2xl bg-white/8 backdrop-blur-md border border-white/10 px-4 py-3 flex items-center gap-3">
+          <div className="rounded-2xl bg-[#2B243A]/85 border border-white/10 px-4 py-3 flex items-center gap-3">
             <Users className="w-5 h-5 text-[#D7BFE8] shrink-0" />
             <span className="font-semibold">Збирай команду для коміксів, ігор, анімацій та проєктів</span>
           </div>

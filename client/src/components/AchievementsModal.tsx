@@ -88,7 +88,7 @@ export function AchievementsModal({ activeSkin = '', onSkinUpdated, onClose }: P
   };
 
   return (
-    <div className="absolute inset-0 z-50 bg-[#2B243A]/70 backdrop-blur-sm flex items-center justify-center p-3">
+    <div className="absolute inset-0 z-50 bg-[#2B243A]/90 flex items-center justify-center p-3">
       <motion.div
         initial={{ scale: 0.94, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
@@ -206,7 +206,7 @@ export function AchievementsModal({ activeSkin = '', onSkinUpdated, onClose }: P
                         </span>
                       )}
                       {unlocked ? (
-                        <img src={skin.preview} alt={skin.title} className="w-9 h-9 object-contain" />
+                        <img src={skin.preview} alt={skin.title} className="w-9 h-9 object-contain" loading="lazy" decoding="async" />
                       ) : (
                         <div className="w-8 h-8 rounded-full bg-[#F3ECE3] text-[#8C829E] flex items-center justify-center">
                           <Lock className="w-4 h-4" />
@@ -346,6 +346,7 @@ export function AchievementsModal({ activeSkin = '', onSkinUpdated, onClose }: P
                     src={selected.badge_icon}
                     alt=""
                     className={`w-5 h-5 object-contain ${selected.unlocked ? '' : 'opacity-60'}`}
+                    loading="lazy" decoding="async"
                   />
                 )}
                 <h3 className="text-sm font-extrabold text-[#5B4196]">{selected.title}</h3>

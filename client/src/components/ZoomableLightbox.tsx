@@ -218,7 +218,7 @@ export function ZoomableLightbox({ artworks, artworkMarks, initialIndex, onClose
       {/* Top bar: counter + zoom pill + close */}
       <div className="absolute top-3 inset-x-4 z-20 flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <span className="px-3 py-1 rounded-full bg-white/15 backdrop-blur text-white text-xs font-extrabold">
+          <span className="px-3 py-1 rounded-full bg-black/75 text-white text-xs font-extrabold">
             {index + 1} / {total}
           </span>
           {scale > 1.05 && (
@@ -307,7 +307,7 @@ export function ZoomableLightbox({ artworks, artworkMarks, initialIndex, onClose
                 e.stopPropagation();
                 goPrev();
               }}
-              className="absolute left-2 z-20 w-10 h-10 rounded-full bg-black/55 hover:bg-black/75 text-white flex items-center justify-center cursor-pointer backdrop-blur"
+              className="absolute left-2 z-20 w-10 h-10 rounded-full bg-black/75 hover:bg-black/90 text-white flex items-center justify-center cursor-pointer"
             >
               <ChevronLeft className="w-5 h-5" />
             </button>
@@ -316,7 +316,7 @@ export function ZoomableLightbox({ artworks, artworkMarks, initialIndex, onClose
                 e.stopPropagation();
                 goNext();
               }}
-              className="absolute right-2 z-20 w-10 h-10 rounded-full bg-black/55 hover:bg-black/75 text-white flex items-center justify-center cursor-pointer backdrop-blur"
+              className="absolute right-2 z-20 w-10 h-10 rounded-full bg-black/75 hover:bg-black/90 text-white flex items-center justify-center cursor-pointer"
             >
               <ChevronRight className="w-5 h-5" />
             </button>

@@ -82,7 +82,7 @@ export function ImageCropModal({
   };
 
   return (
-    <div className="fixed inset-0 z-[70] bg-[#1B1626]/90 backdrop-blur-sm flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[70] bg-[#1B1626]/95 flex items-center justify-center p-4">
       <div className="w-full max-w-sm rounded-3xl bg-[#2B243A] border border-white/15 p-4 space-y-4 text-[#FBF7F2] shadow-2xl">
         <div className="flex items-center justify-between">
           <div className="text-sm font-extrabold">{title}</div>

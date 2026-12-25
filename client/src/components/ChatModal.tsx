@@ -438,6 +438,7 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
                     alt=""
                     aria-hidden="true"
                     className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-[49%] -translate-y-[46%] w-[50px] h-[50px] max-w-none object-contain z-0"
+                    loading="lazy" decoding="async"
                   />
                 ) : null;
               })()}
@@ -445,6 +446,7 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
                 src={peer?.avatar_url || '/artlink_logo.svg'}
                 alt=""
                 className="relative z-10 w-9 h-9 rounded-full object-cover border border-white/20"
+                loading="lazy" decoding="async"
               />
             </div>
             <div className="min-w-0">
@@ -648,6 +650,7 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
                         alt="MOKI Sticker"
                         draggable={false}
                         className="w-28 h-28 object-contain drop-shadow-[0_4px_8px_rgba(0,0,0,0.22)]"
+                        loading="lazy" decoding="async"
                       />
                       <div className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-[#2B243A]/65 text-white/90 text-[9px] font-bold mt-0.5">
                         <span>{formatMsgTime(m.created_at)}</span>
@@ -715,6 +718,7 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
                                 ? 'w-24 h-24 object-contain mx-auto my-1'
                                 : 'rounded-xl max-h-60 w-full object-cover cursor-zoom-in'
                             }
+                            loading="lazy" decoding="async"
                           />
                         )
                       )}
@@ -745,6 +749,7 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
                                   setLightboxState({ images: imgs, index: idx });
                                 }}
                                 className="rounded-lg w-full aspect-square object-cover cursor-zoom-in"
+                                loading="lazy" decoding="async"
                               />
                             )
                           )}
@@ -871,7 +876,7 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
               {url.toLowerCase().endsWith('.webm') ? (
                 <video src={url} autoPlay loop muted playsInline className="w-full h-full object-cover" />
               ) : (
-                <img src={url} alt="" className="w-full h-full object-cover" />
+                <img src={url} alt="" className="w-full h-full object-cover" loading="lazy" decoding="async" />
               )}
               <button
                 type="button"
@@ -936,7 +941,7 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
                       title={pack.name}
                       className="relative aspect-square rounded-2xl bg-white border border-[#EAE1D7] hover:border-[#6C53A8] p-2 flex flex-col items-center justify-center active:scale-95 transition cursor-pointer"
                     >
-                      <img src={cover} alt={pack.name} className="w-11 h-11 object-contain" />
+                      <img src={cover} alt={pack.name} className="w-11 h-11 object-contain" loading="lazy" decoding="async" />
                       <span className="absolute bottom-1 right-1.5 text-[10px] font-extrabold text-[#6F6680]">
                         {items.length}
                       </span>
@@ -959,6 +964,7 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
                       src={st.url}
                       alt={st.label}
                       className="w-full h-full object-contain drop-shadow-[0_3px_5px_rgba(0,0,0,0.2)]"
+                      loading="lazy" decoding="async"
                     />
                   </button>
                 ))}
@@ -1061,7 +1067,7 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
               if (Date.now() - menuOpenedAtRef.current < 450) return;
               setActiveReactionMsgId(null);
             }}
-            className="absolute inset-0 z-40 bg-[#1B1626]/55 backdrop-blur-[2px] flex items-end justify-center p-4 pb-16 select-none"
+            className="absolute inset-0 z-40 bg-[#1B1626]/75 flex items-end justify-center p-4 pb-16 select-none"
             style={{ WebkitUserSelect: 'none', WebkitTouchCallout: 'none' }}
           >
             <div onClick={(e) => e.stopPropagation()} className="w-full max-w-[260px] space-y-2 animate-menu-pop">

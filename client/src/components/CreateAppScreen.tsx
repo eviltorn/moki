@@ -547,7 +547,7 @@ export function CreateAppScreen({
                   dragIdx === idx ? 'border-[#6C53A8] opacity-60 scale-95' : 'border-[#E4DAD0]'
                 }`}
               >
-                <img src={url} alt="" className="w-full h-full object-cover" draggable={false} />
+                <img src={url} alt="" className="w-full h-full object-cover" draggable={false} loading="lazy" decoding="async" />
                 {idx === 0 && (
                   <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded-md bg-[#6C53A8]/90 text-white text-[9px] font-extrabold">
                     #1

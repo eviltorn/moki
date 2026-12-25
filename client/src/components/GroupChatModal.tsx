@@ -606,7 +606,7 @@ export function GroupChatModal({
 
         <div className="w-10 h-10 rounded-full bg-[#EDE6F7] text-[#6C53A8] flex items-center justify-center shrink-0 overflow-hidden">
           {initialGroup.avatar_url ? (
-            <img src={initialGroup.avatar_url} alt={groupTitle} className="w-full h-full object-cover" />
+            <img src={initialGroup.avatar_url} alt={groupTitle} className="w-full h-full object-cover" loading="lazy" decoding="async" />
           ) : (
             <Users className="w-5 h-5" />
           )}
@@ -747,6 +747,7 @@ export function GroupChatModal({
                         alt=""
                         aria-hidden="true"
                         className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-[49%] -translate-y-[46%] w-[54px] h-[54px] max-w-none object-contain z-0"
+                        loading="lazy" decoding="async"
                       />
                     )}
                     <img
@@ -761,6 +762,7 @@ export function GroupChatModal({
                           ? 'border-emerald-500'
                           : 'border-[#E6DDD2] opacity-80'
                       }`}
+                      loading="lazy" decoding="async"
                     />
                     {mem.is_online && !isTypingNow && (
                       <span className="absolute bottom-0 right-0 z-20 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-white" />
@@ -788,6 +790,7 @@ export function GroupChatModal({
                   src={selectedMember.avatar_url || '/artlink_logo.svg'}
                   alt=""
                   className="w-6 h-6 rounded-full object-cover shrink-0 border border-[#E4DAD0]"
+                  loading="lazy" decoding="async"
                 />
                 <span className="text-xs font-extrabold text-[#2B243A] truncate">{selectedMember.display_name}</span>
               </div>
@@ -924,12 +927,14 @@ export function GroupChatModal({
                         alt=""
                         aria-hidden="true"
                         className="pointer-events-none absolute -left-[4px] -top-[4px] w-[28px] h-[28px] max-w-none object-contain z-0"
+                        loading="lazy" decoding="async"
                       />
                     )}
                     <img
                       src={m.sender_avatar || '/artlink_logo.svg'}
                       alt={m.sender_name}
                       className="relative z-10 w-5 h-5 rounded-full object-cover border border-[#E6DDD2]"
+                      loading="lazy" decoding="async"
                     />
                   </div>
                   <span className="text-[11px] font-extrabold text-[#5B4196]">{m.sender_name}</span>
@@ -988,6 +993,7 @@ export function GroupChatModal({
                           src={m.reply_to.sender_avatar || '/artlink_logo.svg'}
                           alt=""
                           className="w-4 h-4 rounded-full object-cover shrink-0"
+                          loading="lazy" decoding="async"
                         />
                         <span className="truncate">Відповідь для {m.reply_to.sender_name}</span>
                       </div>
@@ -1001,6 +1007,7 @@ export function GroupChatModal({
                         alt="Стікер"
                         className="w-28 h-28 object-contain"
                         style={{ filter: 'drop-shadow(0 4px 8px rgba(43, 36, 58, 0.28))' }}
+                        loading="lazy" decoding="async"
                       />
                     ) : imgs[0].toLowerCase().endsWith('.webm') ? (
                       <video
@@ -1024,6 +1031,7 @@ export function GroupChatModal({
                           setLightboxState({ images: imgs, index: 0 });
                         }}
                         className="max-w-[220px] max-h-[240px] rounded-xl object-cover mb-1.5 cursor-zoom-in"
+                        loading="lazy" decoding="async"
                       />
                     ))}
                   {imgs.length > 1 && (
@@ -1053,6 +1061,7 @@ export function GroupChatModal({
                               setLightboxState({ images: imgs, index: idx });
                             }}
                             className="w-full aspect-square rounded-lg object-cover cursor-zoom-in"
+                            loading="lazy" decoding="async"
                           />
                         )
                       )}
@@ -1232,7 +1241,7 @@ export function GroupChatModal({
                       title={pack.name}
                       className="relative aspect-square rounded-2xl bg-[#FBF7F2] border border-[#EAE1D7] hover:border-[#6C53A8] p-2 flex flex-col items-center justify-center active:scale-95 transition cursor-pointer"
                     >
-                      <img src={cover} alt={pack.name} className="w-11 h-11 object-contain" />
+                      <img src={cover} alt={pack.name} className="w-11 h-11 object-contain" loading="lazy" decoding="async" />
                       <span className="absolute bottom-1 right-1.5 text-[10px] font-extrabold text-[#6F6680]">
                         {items.length}
                       </span>
@@ -1254,6 +1263,7 @@ export function GroupChatModal({
                       alt={st.label}
                       className="w-14 h-14 object-contain"
                       style={{ filter: 'drop-shadow(0 3px 6px rgba(43, 36, 58, 0.25))' }}
+                      loading="lazy" decoding="async"
                     />
                   </button>
                 ))}
@@ -1272,6 +1282,7 @@ export function GroupChatModal({
               src={replyTo.sender_avatar || '/artlink_logo.svg'}
               alt=""
               className="w-5 h-5 rounded-full object-cover shrink-0"
+              loading="lazy" decoding="async"
             />
             <div className="min-w-0">
               <div className="text-[11px] font-extrabold truncate">Відповідь для {replyTo.sender_name}</div>
@@ -1315,7 +1326,7 @@ export function GroupChatModal({
               {url.toLowerCase().endsWith('.webm') ? (
                 <video src={url} autoPlay loop muted playsInline className="w-full h-full object-cover" />
               ) : (
-                <img src={url} alt="Прев'ю" className="w-full h-full object-cover" />
+                <img src={url} alt="Прев'ю" className="w-full h-full object-cover" loading="lazy" decoding="async" />
               )}
               <button
                 type="button"
@@ -1363,6 +1374,7 @@ export function GroupChatModal({
                     src={mem.avatar_url || '/artlink_logo.svg'}
                     alt={mem.display_name}
                     className="w-7 h-7 rounded-full object-cover border border-[#E6DDD2]"
+                    loading="lazy" decoding="async"
                   />
                   {mem.is_online && (
                     <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-white" />
@@ -1501,7 +1513,7 @@ export function GroupChatModal({
       {confirmAction && (
         <div
           onClick={() => setConfirmAction(null)}
-          className="absolute inset-0 z-50 bg-[#1B1626]/70 backdrop-blur-xs flex items-center justify-center p-5"
+          className="absolute inset-0 z-50 bg-[#1B1626]/88 flex items-center justify-center p-5"
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -1555,7 +1567,7 @@ export function GroupChatModal({
               if (Date.now() - menuOpenedAtRef.current < 450) return;
               setActiveActionMsgId(null);
             }}
-            className="absolute inset-0 z-40 bg-[#1B1626]/55 backdrop-blur-[2px] flex items-end justify-center p-4 pb-16 select-none"
+            className="absolute inset-0 z-40 bg-[#1B1626]/75 flex items-end justify-center p-4 pb-16 select-none"
             style={{ WebkitUserSelect: 'none', WebkitTouchCallout: 'none' }}
           >
             <div onClick={(e) => e.stopPropagation()} className="w-full max-w-[260px] space-y-2 animate-menu-pop">

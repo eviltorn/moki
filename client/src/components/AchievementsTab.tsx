@@ -140,12 +140,14 @@ export function AchievementsTab({ onPinnedChanged }: { onPinnedChanged?: () => v
                         src={item.icon}
                         alt={item.title}
                         className={`w-full h-full object-contain ${item.unlocked ? '' : 'grayscale opacity-45'}`}
+                        loading="lazy" decoding="async"
                       />
                       {item.unlocked && (
                         <img
                           src={item.badge_icon}
                           alt=""
                           className="w-4 h-4 object-contain absolute -bottom-1 -right-1 drop-shadow"
+                          loading="lazy" decoding="async"
                         />
                       )}
                     </div>

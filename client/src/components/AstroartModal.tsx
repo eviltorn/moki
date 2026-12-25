@@ -152,11 +152,13 @@ function StarPathMiniMap({ tier, activeTier }: { tier: number; activeTier?: 1 | 
                   src="/astroart/arrow_up.svg"
                   alt=""
                   className="w-2.5 h-2.5 object-contain brightness-0 invert"
+                  loading="lazy" decoding="async"
                 />
                 <img
                   src="/achieves/astroart.svg"
                   alt="Старт"
                   className="w-6 h-6 object-contain brightness-0 invert mt-0.5"
+                  loading="lazy" decoding="async"
                 />
               </>
             )}
@@ -176,12 +178,14 @@ function StarPathMiniMap({ tier, activeTier }: { tier: number; activeTier?: 1 | 
                       src="/achieves/astroart.svg"
                       alt="Ачівка"
                       className="w-7 h-7 object-contain brightness-0 invert drop-shadow-[0_0_8px_rgba(255,255,255,0.55)]"
+                      loading="lazy" decoding="async"
                     />
                   ) : step === 2 ? (
                     <img
                       src="/badges/badge_astroart.svg"
                       alt="Бейдж"
                       className="w-8 h-8 object-contain drop-shadow-[0_0_8px_rgba(250,204,21,0.5)]"
+                      loading="lazy" decoding="async"
                     />
                   ) : (
                     <span className="text-2xl leading-none text-white drop-shadow-[0_0_10px_rgba(250,204,21,0.85)]">
@@ -201,6 +205,7 @@ function StarPathMiniMap({ tier, activeTier }: { tier: number; activeTier?: 1 | 
                   className={`w-10 h-10 object-contain brightness-0 invert transition ${
                     isOpen ? 'opacity-100 drop-shadow-[0_0_8px_rgba(250,204,21,0.45)]' : 'opacity-60'
                   }`}
+                  loading="lazy" decoding="async"
                 />
               </div>
 
@@ -212,11 +217,13 @@ function StarPathMiniMap({ tier, activeTier }: { tier: number; activeTier?: 1 | 
                       src="/astroart/arrow_up.svg"
                       alt=""
                       className="w-2.5 h-2.5 object-contain brightness-0 invert"
+                      loading="lazy" decoding="async"
                     />
                     <img
                       src="/achieves/astroart.svg"
                       alt="Ви тут"
                       className="w-6 h-6 object-contain brightness-0 invert mt-0.5"
+                      loading="lazy" decoding="async"
                     />
                   </>
                 )}
@@ -1319,7 +1326,7 @@ export function AstroartModal({ onClose }: Props) {
         <div className="relative flex-1 flex flex-col overflow-hidden">
           {/* In-game HUD */}
           <div className="absolute top-2 left-3 right-3 z-10 flex items-center justify-between gap-2 pointer-events-none">
-            <div className="flex items-center gap-2 bg-[#1F1A2B]/85 backdrop-blur px-2.5 py-1 rounded-xl border border-[#FF4F79]/35">
+            <div className="flex items-center gap-2 bg-[#1F1A2B]/95 px-2.5 py-1 rounded-xl border border-[#FF4F79]/35">
               <span className="text-xs font-black text-[#FACC15]">{score}</span>
               <span className="text-xs">{'❤️'.repeat(Math.max(0, hp))}</span>
               {hasShield && <span className="text-xs">🛡️</span>}
@@ -1379,7 +1386,7 @@ export function AstroartModal({ onClose }: Props) {
                 initial={{ opacity: 0, y: -16 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -16 }}
-                className="absolute inset-x-4 top-16 z-30 rounded-3xl bg-[#1F1A2B]/92 backdrop-blur-md border border-[#FF4F79]/45 p-5 shadow-2xl text-center space-y-3"
+                className="absolute inset-x-4 top-16 z-30 rounded-3xl bg-[#1F1A2B]/95 border border-[#FF4F79]/45 p-5 shadow-2xl text-center space-y-3"
               >
                 <div className="text-[11px] font-extrabold uppercase tracking-widest text-[#FACC15]">
                   Шлях до зірок · Кейс {activeRewardPopup}/3
@@ -1409,7 +1416,7 @@ export function AstroartModal({ onClose }: Props) {
           </AnimatePresence>
 
           {paused && !activeRewardPopup && (
-            <div className="absolute inset-0 z-20 bg-[#191426]/80 backdrop-blur-xs flex flex-col items-center justify-center gap-3 p-6">
+            <div className="absolute inset-0 z-20 bg-[#191426]/92 flex flex-col items-center justify-center gap-3 p-6">
               <div className="text-xl font-black text-[#FF4F79]">Пауза</div>
               <button
                 type="button"
@@ -1439,6 +1446,7 @@ export function AstroartModal({ onClose }: Props) {
             src="/astroart/astroart_logo.svg"
             alt="Астроарт"
             className="w-40 h-auto object-contain drop-shadow-[0_0_20px_rgba(255,79,121,0.35)]"
+            loading="lazy" decoding="async"
           />
           <p className="text-[11px] font-bold text-[#FF5C77] mt-1 text-center">
             Досліджуй, перемагай, отримуй винагороду

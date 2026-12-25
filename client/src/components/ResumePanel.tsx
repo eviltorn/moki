@@ -218,6 +218,7 @@ export function ResumePanel({ currentUserId, onOpenResume, onOpenWorkChat, onCre
                             src={b.badge_icon}
                             alt={b.title}
                             className="w-4 h-4 object-contain shrink-0"
+                            loading="lazy" decoding="async"
                           />
                         ))}
                       </div>

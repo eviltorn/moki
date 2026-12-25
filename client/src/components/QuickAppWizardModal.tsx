@@ -85,7 +85,7 @@ export function QuickAppWizardModal({ canPreview, remainingPreview, onPreview, o
   };
 
   return (
-    <div className="absolute inset-0 z-50 bg-[#2B243A]/75 backdrop-blur-sm flex items-center justify-center p-3">
+    <div className="absolute inset-0 z-50 bg-[#2B243A]/90 flex items-center justify-center p-3">
       <motion.div
         initial={{ scale: 0.94, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
@@ -178,7 +178,7 @@ export function QuickAppWizardModal({ canPreview, remainingPreview, onPreview, o
                 </label>
                 {artwork ? (
                   <div className="relative rounded-2xl overflow-hidden border border-[#E4DAD0] h-36 bg-[#2B243A]">
-                    <img src={artwork} alt="" className="w-full h-full object-cover" />
+                    <img src={artwork} alt="" className="w-full h-full object-cover" loading="lazy" decoding="async" />
                     <button
                       type="button"
                       onClick={() => setArtwork('')}

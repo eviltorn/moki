@@ -430,7 +430,7 @@ export function ChallengesPanel({ user, onOpenUserProfile }: Props) {
 
   function renderCreateEditModal() {
     return (
-      <div className="absolute inset-0 z-50 bg-[#2B243A]/65 backdrop-blur-sm flex items-center justify-center p-4">
+      <div className="absolute inset-0 z-50 bg-[#2B243A]/88 flex items-center justify-center p-4">
         <div className="w-full max-w-sm bg-[#FBF7F2] rounded-3xl p-4 shadow-xl space-y-3 max-h-[86vh] overflow-y-auto">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-extrabold text-[#2B243A]">
@@ -572,6 +572,7 @@ export function ChallengesPanel({ user, onOpenUserProfile }: Props) {
                     objectPosition: `${newCoverPosX}% ${newCoverPosY}%`,
                     transform: `scale(${newCoverScale})`,
                   }}
+                  loading="lazy" decoding="async"
                 />
                 <span className="absolute bottom-1 left-1.5 px-1.5 py-0.5 rounded bg-black/55 text-white text-[9px] font-bold pointer-events-none">
                   Тягни X/Y · Зум: {Math.round(newCoverScale * 100)}%
@@ -609,7 +610,7 @@ export function ChallengesPanel({ user, onOpenUserProfile }: Props) {
               <div className="grid grid-cols-3 gap-1.5">
                 {newRefs.map((url, idx) => (
                   <div key={idx} className="relative h-16 rounded-xl overflow-hidden border border-[#E4DAD0]">
-                    <img src={url} alt="" className="w-full h-full object-cover" />
+                    <img src={url} alt="" className="w-full h-full object-cover" loading="lazy" decoding="async" />
                     <button
                       type="button"
                       onClick={() => setNewRefs((prev) => prev.filter((_, i) => i !== idx))}
@@ -743,8 +744,9 @@ export function ChallengesPanel({ user, onOpenUserProfile }: Props) {
                           objectPosition: `${meta.x}% ${meta.y}%`,
                           transform: `scale(${meta.scale})`,
                         }}
+                        loading="lazy" decoding="async"
                       />
-                      <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-black/65 backdrop-blur-xs text-white text-[10px] font-extrabold">
+                      <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-black/80 text-white text-[10px] font-extrabold">
                         {isDaily ? '🔥 Марафон / Дейлік' : '🏆 Конкурс'}
                       </span>
                     </div>
@@ -785,18 +787,21 @@ export function ChallengesPanel({ user, onOpenUserProfile }: Props) {
                                 src={skin.avatarFrame}
                                 alt=""
                                 className="pointer-events-none select-none absolute -inset-[20%] w-[140%] h-[140%] max-w-none object-contain z-0"
+                                loading="lazy" decoding="async"
                               />
                             )}
                             <img
                               src={ch.creator_avatar || '/artlink_logo.svg'}
                               alt={ch.creator_name}
                               className="relative z-10 w-6 h-6 rounded-full object-cover border border-[#EAE1D7]"
+                              loading="lazy" decoding="async"
                             />
                             {skin?.avatarFrame && skin.avatarLayer === 'over' && (
                               <img
                                 src={skin.avatarFrame}
                                 alt=""
                                 className="pointer-events-none select-none absolute -inset-[20%] w-[140%] h-[140%] max-w-none object-contain z-20"
+                                loading="lazy" decoding="async"
                               />
                             )}
                           </div>
@@ -845,6 +850,7 @@ export function ChallengesPanel({ user, onOpenUserProfile }: Props) {
                               className={`w-full object-cover ${
                                 ch.reference_urls!.length === 1 ? 'max-h-48 object-contain bg-black/5' : 'h-20'
                               }`}
+                              loading="lazy" decoding="async"
                             />
                           </button>
                         ))}
@@ -915,7 +921,7 @@ export function ChallengesPanel({ user, onOpenUserProfile }: Props) {
                         <div className="grid grid-cols-3 gap-1.5">
                           {promptRefs.map((url, idx) => (
                             <div key={idx} className="relative h-14 rounded-lg overflow-hidden border border-[#EAE1D7]">
-                              <img src={url} alt="" className="w-full h-full object-cover" />
+                              <img src={url} alt="" className="w-full h-full object-cover" loading="lazy" decoding="async" />
                               <button
                                 type="button"
                                 onClick={() => setPromptRefs((p) => p.filter((_, i) => i !== idx))}
@@ -994,6 +1000,7 @@ export function ChallengesPanel({ user, onOpenUserProfile }: Props) {
                                     ? 'max-h-48 object-contain bg-black/5'
                                     : 'h-20'
                                 }`}
+                                loading="lazy" decoding="async"
                               />
                             </button>
                           ))}
@@ -1043,7 +1050,7 @@ export function ChallengesPanel({ user, onOpenUserProfile }: Props) {
                                           onClick={() => openLightbox(p.reference_urls, idx)}
                                           className="h-14 rounded-lg overflow-hidden border border-[#EAE1D7] cursor-pointer"
                                         >
-                                          <img src={url} alt="" className="w-full h-full object-cover" />
+                                          <img src={url} alt="" className="w-full h-full object-cover" loading="lazy" decoding="async" />
                                         </button>
                                       ))}
                                     </div>
@@ -1067,7 +1074,7 @@ export function ChallengesPanel({ user, onOpenUserProfile }: Props) {
                                           }
                                           className="relative aspect-square rounded-lg overflow-hidden border border-[#EAE1D7] cursor-pointer group"
                                         >
-                                          <img src={pe.image_url} alt="" className="w-full h-full object-cover" />
+                                          <img src={pe.image_url} alt="" className="w-full h-full object-cover" loading="lazy" decoding="async" />
                                           <span className="absolute bottom-0.5 left-0.5 right-0.5 px-1 py-0.5 rounded bg-black/60 text-white text-[8px] font-bold truncate">
                                             {pe.author?.display_name ?? 'Митець'}
                                           </span>
@@ -1104,6 +1111,7 @@ export function ChallengesPanel({ user, onOpenUserProfile }: Props) {
                           alt=""
                           onClick={() => openLightbox([myEntry.image_url], 0)}
                           className="w-full max-h-56 object-contain bg-black/5 cursor-pointer"
+                          loading="lazy" decoding="async"
                         />
                         <button
                           type="button"
@@ -1175,6 +1183,7 @@ export function ChallengesPanel({ user, onOpenUserProfile }: Props) {
                             src={entry.author?.avatar_url || '/artlink_logo.svg'}
                             alt=""
                             className="w-7 h-7 rounded-full object-cover shrink-0"
+                            loading="lazy" decoding="async"
                           />
                           <span className="text-xs font-extrabold truncate">
                             {entry.author?.display_name ?? 'Митець'}
@@ -1256,6 +1265,7 @@ export function ChallengesPanel({ user, onOpenUserProfile }: Props) {
                                 alt=""
                                 onClick={() => openLightbox(visibleEntries.map((e) => e.image_url), idx)}
                                 className="w-full h-full object-cover cursor-pointer"
+                                loading="lazy" decoding="async"
                               />
                               {/* Medals ONLY for revealed Contests, NEVER for Daily */}
                               {!isDaily && isRevealed && idx < 3 && entry.votes_count > 0 && (
@@ -1291,6 +1301,7 @@ export function ChallengesPanel({ user, onOpenUserProfile }: Props) {
                                     src={entry.author?.avatar_url || '/artlink_logo.svg'}
                                     alt=""
                                     className="w-5 h-5 rounded-full object-cover shrink-0"
+                                    loading="lazy" decoding="async"
                                   />
                                   <span className="text-[11px] font-extrabold text-[#2B243A] truncate">
                                     {entry.author?.display_name ?? 'Митець'}
@@ -1333,7 +1344,7 @@ export function ChallengesPanel({ user, onOpenUserProfile }: Props) {
         {/* Submit Entry Modal Overlay */}
         {showSubmit && ch && ch.status === 'active' && (
           <div
-            className="absolute inset-0 z-50 bg-[#2B243A]/65 backdrop-blur-sm flex items-center justify-center p-4"
+            className="absolute inset-0 z-50 bg-[#2B243A]/88 flex items-center justify-center p-4"
             onClick={() => setShowSubmit(false)}
           >
             <div
@@ -1376,7 +1387,7 @@ export function ChallengesPanel({ user, onOpenUserProfile }: Props) {
 
               {entryImage ? (
                 <div className="relative rounded-2xl overflow-hidden border border-[#E4DAD0]">
-                  <img src={entryImage} alt="" className="w-full max-h-56 object-contain bg-black/5" />
+                  <img src={entryImage} alt="" className="w-full max-h-56 object-contain bg-black/5" loading="lazy" decoding="async" />
                   <button
                     type="button"
                     onClick={() => setEntryImage('')}
@@ -1510,8 +1521,9 @@ export function ChallengesPanel({ user, onOpenUserProfile }: Props) {
                         objectPosition: `${meta.x}% ${meta.y}%`,
                         transform: `scale(${meta.scale})`,
                       }}
+                      loading="lazy" decoding="async"
                     />
-                    <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-black/65 backdrop-blur-xs text-white text-[10px] font-extrabold">
+                    <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-black/80 text-white text-[10px] font-extrabold">
                       {isDaily ? '🔥 Марафон' : '🏆 Конкурс'}
                     </span>
                   </div>

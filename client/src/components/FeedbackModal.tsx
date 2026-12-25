@@ -104,7 +104,7 @@ export function FeedbackModal({ onClose, onSubmitted }: Props) {
   };
 
   return (
-    <div className="absolute inset-0 z-[60] bg-[#1B1626]/70 backdrop-blur-sm flex items-center justify-center p-3">
+    <div className="absolute inset-0 z-[60] bg-[#1B1626]/88 flex items-center justify-center p-3">
       <motion.div
         initial={{ scale: 0.94, opacity: 0, y: 16 }}
         animate={{ scale: 1, opacity: 1, y: 0 }}
@@ -128,7 +128,7 @@ export function FeedbackModal({ onClose, onSubmitted }: Props) {
         {/* Scrollable body */}
         <div className="flex-1 overflow-y-auto px-4 pb-4 space-y-3.5">
           <div className="text-center space-y-1">
-            <img src="/moki_logo_big.svg" alt="MOKI" className="h-9 mx-auto object-contain" />
+            <img src="/moki_logo_big.svg" alt="MOKI" className="h-9 mx-auto object-contain" loading="lazy" decoding="async" />
             <p className="text-xs font-semibold text-[#6F6680]">
               Ідея, помилка чи просто оцінка - ми читаємо все.
             </p>
@@ -238,7 +238,7 @@ export function FeedbackModal({ onClose, onSubmitted }: Props) {
               )}
               {screenshots.map((url, idx) => (
                 <div key={idx} className="relative w-12 h-12 rounded-xl overflow-hidden border border-[#E6DDD2]">
-                  <img src={url} alt="" className="w-full h-full object-cover" />
+                  <img src={url} alt="" className="w-full h-full object-cover" loading="lazy" decoding="async" />
                   <button
                     type="button"
                     onClick={() => setScreenshots((prev) => prev.filter((_, i) => i !== idx))}

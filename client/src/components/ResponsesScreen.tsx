@@ -411,7 +411,7 @@ export function ResponsesScreen({
                   <div className="flex items-center gap-2.5">
                     <div className="relative w-11 h-11 rounded-full bg-[#EDE6F7] text-[#6C53A8] flex items-center justify-center shrink-0 overflow-hidden border border-[#E4DAD0]">
                       {newGroupAvatar ? (
-                        <img src={newGroupAvatar} alt="" className="w-full h-full object-cover" />
+                        <img src={newGroupAvatar} alt="" className="w-full h-full object-cover" loading="lazy" decoding="async" />
                       ) : (
                         <Users className="w-5 h-5" />
                       )}
@@ -538,6 +538,7 @@ export function ResponsesScreen({
                         src={g.avatar_url}
                         alt={g.title}
                         className="w-12 h-12 rounded-full object-cover border border-[#E6DDD2]"
+                        loading="lazy" decoding="async"
                       />
                     ) : (
                       <Users className="w-6 h-6" />
@@ -662,6 +663,7 @@ export function ResponsesScreen({
                       src={peer?.avatar_url || '/artlink_logo.svg'}
                       alt={peer?.display_name}
                       className="w-12 h-12 rounded-full object-cover border border-[#E6DDD2]"
+                      loading="lazy" decoding="async"
                     />
                     {resp.status === 'pending' && direction === 'incoming' && (
                       <span className="absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-[#6C53A8] border-2 border-white" />

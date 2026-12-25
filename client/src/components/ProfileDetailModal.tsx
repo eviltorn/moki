@@ -200,6 +200,7 @@ export function ProfileDetailModal({
               src={author?.cover_url || '/uploads/covers/cover_3.png'}
               alt="Cover"
               className="w-full h-full object-cover opacity-90"
+              loading="lazy" decoding="async"
             />
             <div className="absolute inset-0 bg-gradient-to-b from-[#2B243A]/55 via-transparent to-[#2B243A]/45 pointer-events-none" />
           </div>
@@ -229,14 +230,14 @@ export function ProfileDetailModal({
 
           <button
             onClick={onClose}
-            className="absolute top-3 left-3 z-20 w-9 h-9 rounded-full bg-[#2B243A]/65 backdrop-blur text-white flex items-center justify-center cursor-pointer"
+            className="absolute top-3 left-3 z-20 w-9 h-9 rounded-full bg-[#2B243A]/85 text-white flex items-center justify-center cursor-pointer"
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
 
           <button
             onClick={() => setShowReport(true)}
-            className="absolute top-3 right-3 z-20 w-9 h-9 rounded-full bg-[#2B243A]/65 backdrop-blur text-white flex items-center justify-center cursor-pointer"
+            className="absolute top-3 right-3 z-20 w-9 h-9 rounded-full bg-[#2B243A]/85 text-white flex items-center justify-center cursor-pointer"
             title="Поскаржитися"
           >
             <Flag className="w-4 h-4" />
@@ -254,6 +255,7 @@ export function ProfileDetailModal({
                   aria-hidden="true"
                   className="pointer-events-none select-none absolute -left-[15px] -top-[13px] w-[110px] h-[110px] max-w-none object-contain z-0"
                   style={{ filter: activeSkin.shadow }}
+                  loading="lazy" decoding="async"
                 />
               )}
               <div
@@ -265,6 +267,7 @@ export function ProfileDetailModal({
                   src={author?.avatar_url || '/artlink_logo.svg'}
                   alt={author?.display_name}
                   className="w-full h-full object-cover"
+                  loading="lazy" decoding="async"
                 />
               </div>
               {activeSkin?.avatarFrame && activeSkin.avatarLayer === 'over' && (
@@ -274,6 +277,7 @@ export function ProfileDetailModal({
                   aria-hidden="true"
                   className="pointer-events-none select-none absolute -left-[15px] -top-[13px] w-[110px] h-[110px] max-w-none object-contain z-20"
                   style={{ filter: activeSkin.shadow }}
+                  loading="lazy" decoding="async"
                 />
               )}
             </div>
@@ -401,6 +405,7 @@ export function ProfileDetailModal({
                             src={b.badge_icon}
                             alt={b.title}
                             className="w-7 h-7 object-contain drop-shadow-[0_1px_2px_rgba(43,36,58,0.22)]"
+                            loading="lazy" decoding="async"
                           />
                         </button>
                       );
@@ -415,7 +420,7 @@ export function ProfileDetailModal({
                         onClick={() => setActiveBadgeId(null)}
                         className="absolute left-0 top-full mt-1.5 z-40 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#2B243A] text-white text-[11px] font-bold shadow-lg border border-white/10 whitespace-nowrap cursor-pointer"
                       >
-                        <img src={activeBadge.badge_icon} alt="" className="w-3.5 h-3.5 object-contain" />
+                        <img src={activeBadge.badge_icon} alt="" className="w-3.5 h-3.5 object-contain" loading="lazy" decoding="async" />
                         <span>{activeBadge.title}</span>
                       </button>
                     );
@@ -803,6 +808,7 @@ export function ProfileDetailModal({
                     className={`w-full h-full object-cover transition ${
                       isBlurred ? 'blur-xl scale-110 opacity-70' : 'hover:scale-105'
                     }`}
+                    loading="lazy" decoding="async"
                   />
                   {isBlurred && (
                     <span className="absolute inset-0 flex items-center justify-center text-white text-xs font-extrabold">
@@ -842,7 +848,7 @@ export function ProfileDetailModal({
 
       {/* Moderator Send-to-Revision Dialog */}
       {showRevision && (
-        <div className="absolute inset-0 z-50 bg-[#2B243A]/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="absolute inset-0 z-50 bg-[#2B243A]/90 flex items-center justify-center p-4">
           <div className="w-full max-w-sm bg-[#FBF7F2] rounded-3xl p-5 shadow-xl space-y-3">
             <div className="flex items-center gap-2 text-amber-700">
               <AlertTriangle className="w-5 h-5 shrink-0" />
@@ -903,7 +909,7 @@ export function ProfileDetailModal({
 
       {/* Report Dialog */}
       {showReport && (
-        <div className="absolute inset-0 z-50 bg-[#2B243A]/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="absolute inset-0 z-50 bg-[#2B243A]/88 flex items-center justify-center p-4">
           <div className="w-full max-w-sm bg-[#FBF7F2] rounded-3xl p-5 shadow-xl space-y-3">
             <h3 className="text-base font-extrabold text-[#2B243A]">Поскаржитися на анкету</h3>
             <textarea

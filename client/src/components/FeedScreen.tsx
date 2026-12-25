@@ -579,7 +579,7 @@ function SwipeableLeafCard({
         {matchPct !== null && (
           <div
             title={`Спільних інтересів: ${commonCount}`}
-            className="absolute top-5 right-3 z-10 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#2B243A]/75 backdrop-blur-sm text-white text-[11px] font-extrabold shadow border border-white/15"
+            className="absolute top-5 right-3 z-10 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#2B243A]/90 text-white text-[11px] font-extrabold shadow border border-white/15"
           >
             <Puzzle className="w-3.5 h-3.5 text-[#D7BFE8]" />
             <span>{matchPct}%</span>
@@ -591,7 +591,7 @@ function SwipeableLeafCard({
           <div className="absolute inset-0 z-20 flex flex-col items-center justify-center text-white bg-[#2B243A]/40 px-6 text-center">
             <div className="text-2xl mb-1">🔞</div>
             <div className="font-extrabold text-sm">Контент 18+</div>
-            <div className="mt-2 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/20 backdrop-blur text-xs font-bold">
+            <div className="mt-2 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#2B243A]/80 text-xs font-bold">
               <Eye className="w-3.5 h-3.5" /> Натисніть, щоб переглянути
             </div>
           </div>
@@ -606,11 +606,11 @@ function SwipeableLeafCard({
                 haptic('light');
                 setPhotoIndex((i) => (i - 1 + artworks.length) % artworks.length);
               }}
-              className="absolute left-2.5 bottom-3 w-8 h-8 rounded-full bg-[#2B243A]/65 backdrop-blur text-white flex items-center justify-center hover:bg-[#2B243A]/85 cursor-pointer"
+              className="absolute left-2.5 bottom-3 w-8 h-8 rounded-full bg-[#2B243A]/85 text-white flex items-center justify-center hover:bg-[#2B243A]/95 cursor-pointer"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
-            <div className="absolute bottom-3.5 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full bg-[#2B243A]/65 backdrop-blur text-white text-xs font-bold">
+            <div className="absolute bottom-3.5 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full bg-[#2B243A]/85 text-white text-xs font-bold">
               {safePhotoIndex + 1} / {artworks.length}
             </div>
             <button
@@ -619,7 +619,7 @@ function SwipeableLeafCard({
                 haptic('light');
                 setPhotoIndex((i) => (i + 1) % artworks.length);
               }}
-              className="absolute right-2.5 bottom-3 w-8 h-8 rounded-full bg-[#2B243A]/65 backdrop-blur text-white flex items-center justify-center hover:bg-[#2B243A]/85 cursor-pointer"
+              className="absolute right-2.5 bottom-3 w-8 h-8 rounded-full bg-[#2B243A]/85 text-white flex items-center justify-center hover:bg-[#2B243A]/95 cursor-pointer"
             >
               <ChevronRight className="w-4 h-4" />
             </button>
@@ -655,6 +655,7 @@ function SwipeableLeafCard({
                       alt={b.title}
                       title={b.title}
                       className="w-5 h-5 object-contain drop-shadow-[0_1px_2px_rgba(43,36,58,0.22)]"
+                      loading="lazy" decoding="async"
                     />
                   ))}
                 </div>

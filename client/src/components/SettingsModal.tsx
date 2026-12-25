@@ -237,8 +237,9 @@ export function SettingsModal({
                 src={user.cover_url || '/uploads/covers/cover_3.png'}
                 alt="Cover"
                 className="w-full h-full object-cover"
+                loading="lazy" decoding="async"
               />
-              <label className="absolute right-2.5 bottom-2.5 px-2.5 py-1 rounded-xl bg-[#2B243A]/75 backdrop-blur text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer">
+              <label className="absolute right-2.5 bottom-2.5 px-2.5 py-1 rounded-xl bg-[#2B243A]/90 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer">
                 <ImagePlus className="w-3.5 h-3.5" />
                 {uploadingCover ? 'Завантаження...' : 'Змінити шапку (3:1)'}
                 <input type="file" accept="image/*" onChange={handleUploadCover} className="sr-only" />
@@ -275,7 +276,7 @@ export function SettingsModal({
                     user.cover_url === preset ? 'border-[#6C53A8] scale-[1.02]' : 'border-transparent opacity-85 hover:opacity-100'
                   }`}
                 >
-                  <img src={preset} alt="" className="w-full h-full object-cover" />
+                  <img src={preset} alt="" className="w-full h-full object-cover" loading="lazy" decoding="async" />
                 </button>
               ))}
             </div>
@@ -429,12 +430,12 @@ export function SettingsModal({
 
       {/* Patch Notes Modal */}
       {showChangelog && (
-        <div className="absolute inset-0 z-50 bg-[#1B1626]/70 backdrop-blur-sm flex items-center justify-center p-3">
+        <div className="absolute inset-0 z-50 bg-[#1B1626]/88 flex items-center justify-center p-3">
           <div className="w-full max-w-sm h-[86%] max-h-[88%] bg-[#FBF7F2] rounded-3xl border border-[#EAE1D7] shadow-2xl flex flex-col overflow-hidden">
             <div className="px-4 pt-3.5 pb-2.5 border-b border-[#EAE1D7] flex items-start justify-between gap-2 shrink-0">
               <div className="flex flex-col gap-1">
                 <div className="flex items-center gap-2">
-                  <img src="/moki_logo_big.svg" alt="MOKI" className="h-6 object-contain" />
+                  <img src="/moki_logo_big.svg" alt="MOKI" className="h-6 object-contain" loading="lazy" decoding="async" />
                   <span className="text-[11px] font-extrabold text-[#6C53A8]">Твоя творча спільнота</span>
                 </div>
                 <div className="flex items-center gap-1.5 font-extrabold text-xs text-[#2B243A]">

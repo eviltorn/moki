@@ -22,7 +22,7 @@ export function BirthdayCelebrationOverlay({ displayName, avatarUrl, onClose }: 
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       onClick={onClose}
-      className="absolute inset-0 z-[90] bg-[#1A1328]/85 backdrop-blur-md flex items-center justify-center p-5 overflow-hidden"
+      className="absolute inset-0 z-[90] bg-[#1A1328]/94 flex items-center justify-center p-5 overflow-hidden"
     >
       {/* Falling Confetti */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -57,6 +57,7 @@ export function BirthdayCelebrationOverlay({ displayName, avatarUrl, onClose }: 
             src={avatarUrl || '/artlink_logo.svg'}
             alt={displayName}
             className="relative w-24 h-24 rounded-full object-cover border-4 border-[#F3B76B] shadow-lg"
+            loading="lazy" decoding="async"
           />
           <span className="absolute -bottom-1 -right-1 text-3xl drop-shadow">🎂</span>
         </div>

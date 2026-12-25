@@ -32,7 +32,7 @@ export function SuperMatchOverlay({ me, peer, matchResponse, onOpenChat, onClose
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       onClick={onClose}
-      className="absolute inset-0 z-[90] bg-[#1F1A2B]/85 backdrop-blur-md flex items-center justify-center p-5 overflow-hidden"
+      className="absolute inset-0 z-[90] bg-[#1F1A2B]/94 flex items-center justify-center p-5 overflow-hidden"
     >
       <motion.div
         initial={{ scale: 0.85, opacity: 0 }}

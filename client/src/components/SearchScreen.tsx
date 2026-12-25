@@ -270,6 +270,7 @@ export function SearchScreen({ onSelectApp, onOpenFilters, onOpenAstroart }: Pro
                       src="/astroart/astroart_logo.svg"
                       alt="Астроарт"
                       className="w-full h-full object-contain group-hover:scale-110 transition duration-300 drop-shadow-[0_0_10px_rgba(255,79,121,0.5)]"
+                      loading="lazy" decoding="async"
                     />
                     <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-md bg-[#FF4F79] text-[9px] font-extrabold text-white">
                       🚀 Гра

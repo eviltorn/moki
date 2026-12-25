@@ -205,6 +205,7 @@ export function MyProfileScreen({
                     src={me.user.cover_url || '/uploads/covers/cover_3.png'}
                     alt="Обкладинка профілю"
                     className="w-full h-full object-cover group-hover:scale-[1.02] transition duration-300"
+                    loading="lazy" decoding="async"
                   />
                   <div className="absolute inset-0 rounded-2xl bg-gradient-to-t from-[#2B243A]/45 via-transparent to-transparent pointer-events-none" />
                 </div>
@@ -347,6 +348,7 @@ export function MyProfileScreen({
                           src={b.badge_icon}
                           alt={b.title}
                           className="w-6.5 h-6.5 object-contain drop-shadow-[0_1px_2px_rgba(43,36,58,0.22)]"
+                          loading="lazy" decoding="async"
                         />
                       </button>
                     );
@@ -361,7 +363,7 @@ export function MyProfileScreen({
                       onClick={() => setActiveBadgeId(null)}
                       className="absolute left-0 top-full mt-1.5 z-40 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#2B243A] text-white text-[11px] font-bold shadow-lg border border-white/10 whitespace-nowrap cursor-pointer"
                     >
-                      <img src={activeBadge.badge_icon} alt="" className="w-3.5 h-3.5 object-contain" />
+                      <img src={activeBadge.badge_icon} alt="" className="w-3.5 h-3.5 object-contain" loading="lazy" decoding="async" />
                       <span>{activeBadge.title}</span>
                     </button>
                   );
@@ -462,6 +464,7 @@ export function MyProfileScreen({
                     src={app.artworks[0] || '/uploads/covers/cover_3.png'}
                     alt={app.title}
                     className="w-16 h-16 rounded-xl object-cover shrink-0"
+                    loading="lazy" decoding="async"
                   />
                   <div className="flex-1 min-w-0">
                     <h3 className="font-extrabold text-sm text-[#2B243A] truncate">{app.title}</h3>
@@ -600,6 +603,7 @@ export function MyProfileScreen({
                         src={c.user.avatar_url || '/artlink_logo.svg'}
                         alt={c.user.display_name}
                         className="w-12 h-12 rounded-full object-cover shrink-0 border border-[#E6DDD2]"
+                        loading="lazy" decoding="async"
                       />
                       <div className="min-w-0">
                         <div className="font-extrabold text-sm text-[#2B243A] truncate">
@@ -955,10 +959,10 @@ export function MyProfileScreen({
       {showRules && (
         <div
           onClick={() => setShowRules(false)}
-          className="absolute inset-0 z-50 bg-[#1B1626]/75 backdrop-blur-sm flex flex-col items-center justify-center p-4 gap-3"
+          className="absolute inset-0 z-50 bg-[#1B1626]/90 flex flex-col items-center justify-center p-4 gap-3"
         >
           <div className="flex flex-col items-center gap-1 shrink-0 pointer-events-none">
-            <img src="/moki_logo_big.svg" alt="MOKI" className="h-11 object-contain drop-shadow" />
+            <img src="/moki_logo_big.svg" alt="MOKI" className="h-11 object-contain drop-shadow" loading="lazy" decoding="async" />
             <span className="text-xs font-extrabold text-[#D7BFE8] tracking-wide">Твоя творча спільнота</span>
           </div>
           <div

@@ -62,6 +62,7 @@ export function BirthdayBanner({ birthdays, currentUserId, onWish, onOpenUserPro
             src={person.avatar_url || '/artlink_logo.svg'}
             alt={person.display_name}
             className="w-7 h-7 rounded-full object-cover border border-[#F3B76B] shrink-0"
+            loading="lazy" decoding="async"
           />
           <div className="min-w-0 flex items-center gap-1.5 flex-wrap">
             <span className="text-[11px] font-extrabold truncate max-w-[140px]">
