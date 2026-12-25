@@ -1000,20 +1000,59 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
           </>
         ) : section === 'patch_notes' ? (
           <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="text-sm font-extrabold">✨ Редактор патчноутів</div>
+            <div className="sticky top-0 z-20 bg-[#262034] py-2 -mx-1 px-1 border-b border-white/10 space-y-2">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="text-sm font-extrabold">✨ Редактор патчноутів</div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPatchNotesDraft(PATCH_NOTES.map((p) => ({ ...p, items: [...p.items] })));
+                      setPatchNotesSavedMsg('Підтягнуто актуальні версії з релізу. Натисни "Зберегти".');
+                    }}
+                    className="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-white/85 text-[11px] font-bold cursor-pointer"
+                  >
+                    ↻ З релізу
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPatchNotesDraft((prev) => [
+                        { version: 'v0.7.1', date: 'Сьогодні', title: 'Нове оновлення', items: [''] },
+                        ...prev,
+                      ])
+                    }
+                    className="px-2.5 py-1.5 rounded-xl bg-[#6C53A8] text-white text-[11px] font-extrabold cursor-pointer"
+                  >
+                    + Версія
+                  </button>
+                </div>
+              </div>
               <button
                 type="button"
-                onClick={() =>
-                  setPatchNotesDraft((prev) => [
-                    { version: 'v0.6.1', date: 'Сьогодні', title: 'Нове оновлення', items: [''] },
-                    ...prev,
-                  ])
-                }
-                className="px-3 py-1.5 rounded-xl bg-[#6C53A8] text-white text-xs font-extrabold cursor-pointer"
+                disabled={savingPatchNotes}
+                onClick={async () => {
+                  setSavingPatchNotes(true);
+                  setPatchNotesSavedMsg('');
+                  try {
+                    const res = await api.saveAdminPatchNotes(patchNotesDraft);
+                    setPatchNotesDraft(res.notes);
+                    setPatchNotesSavedMsg('Збережено! Користувачі вже бачать оновлений патчноут.');
+                  } catch (err) {
+                    setPatchNotesSavedMsg(err instanceof Error ? err.message : 'Помилка збереження');
+                  } finally {
+                    setSavingPatchNotes(false);
+                  }
+                }}
+                className="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 disabled:opacity-50 text-white font-extrabold text-xs cursor-pointer"
               >
-                + Додати версію
+                {savingPatchNotes ? 'Збереження...' : '💾 Зберегти патчноути'}
               </button>
+              {patchNotesSavedMsg && (
+                <div className="rounded-xl bg-emerald-500/15 border border-emerald-400/30 p-2 text-[11px] font-bold text-emerald-200">
+                  {patchNotesSavedMsg}
+                </div>
+              )}
             </div>
             {patchNotesDraft.map((patch, idx) => (
               <div key={idx} className="rounded-2xl bg-[#342C47] p-3.5 border border-white/10 space-y-2 text-xs">
