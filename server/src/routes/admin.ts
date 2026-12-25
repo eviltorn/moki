@@ -12,7 +12,7 @@ import {
   mapUser,
   setSetting,
 } from '../db.js';
-import { notifyUser } from '../bot.js';
+import { isBotRunning, notifyUser, sendBotMessage } from '../bot.js';
 import { DATA_DIR, detectRealImageExt, optimizeImageFileInPlace, uploadMediaBuffer, UPLOADS_DIR } from '../storage.js';
 import type { ApiRouter, RouteContext } from './shared.js';
 
@@ -508,6 +508,77 @@ export function registerAdminRoutes(api: ApiRouter, ctx: RouteContext): void {
       await notifyUser(target.telegram_id, msg, process.env.WEBAPP_URL);
     }
     return c.json({ awarded: Boolean(nextVal) });
+  });
+
+  api.post('/admin/users/:id/premium', async (c) => {
+    const admin = c.get('user');
+    if (admin.role !== 'owner') {
+      return c.json({ error: 'Лише головний адмін може керувати преміум-статусом' }, 403);
+    }
+    const id = Number(c.req.param('id'));
+    const body = await c.req.json();
+    const mode = String(body.mode ?? '');
+    if (!['+7', '+30', 'forever', 'revoke'].includes(mode)) {
+      return c.json({ error: 'Невідомий режим преміуму' }, 400);
+    }
+
+    const row = db
+      .prepare('SELECT id, telegram_id, display_name, role, is_verified, premium_until, notifications_enabled FROM users WHERE id = ?')
+      .get(id) as
+      | {
+          id: number;
+          telegram_id: string;
+          display_name: string;
+          role: string;
+          is_verified: number;
+          premium_until: string | null;
+          notifications_enabled: number;
+        }
+      | undefined;
+    if (!row) return c.json({ error: 'Користувача не знайдено' }, 404);
+
+    let nextUntil: string | null = null;
+    let nextVerified = 0;
+    let logAction = 'Знято преміум';
+
+    if (mode === '+7' || mode === '+30') {
+      const days = mode === '+7' ? 7 : 30;
+      const nowMs = Date.now();
+      let baseMs = nowMs;
+      if (row.premium_until && row.premium_until < '2099-12-31') {
+        const curMs = Date.parse(row.premium_until.length === 10 ? `${row.premium_until}T23:59:59Z` : row.premium_until);
+        if (Number.isFinite(curMs) && curMs > nowMs) baseMs = curMs;
+      }
+      nextUntil = new Date(baseMs + days * 24 * 60 * 60 * 1000).toISOString();
+      nextVerified = 1;
+      logAction = `Преміум ${mode} дн. (до ${nextUntil.slice(0, 10)})`;
+    } else if (mode === 'forever') {
+      nextUntil = '2099-12-31';
+      nextVerified = 1;
+      logAction = 'Преміум: Назавжди';
+    } else {
+      nextUntil = null;
+      nextVerified = 0;
+      logAction = 'Знято преміум';
+    }
+
+    db.prepare('UPDATE users SET premium_until = ?, is_verified = ? WHERE id = ?').run(nextUntil, nextVerified, id);
+    addModerationLog(admin.id, admin.display_name, logAction, row.display_name);
+
+    if (nextVerified === 1 && row.notifications_enabled) {
+      const untilLabel = nextUntil === '2099-12-31' ? 'назавжди' : `до ${nextUntil?.slice(0, 10)}`;
+      await notifyUser(
+        row.telegram_id,
+        `⭐ <b>Ваш Преміум-статус у MOKI активовано (${untilLabel})!</b>\nВідкрито створення блогів, челенджів та слот посилання у профілі.`,
+        process.env.WEBAPP_URL
+      );
+    }
+
+    return c.json({
+      premium_until: nextUntil,
+      is_verified: Boolean(nextVerified),
+      is_premium_active: Boolean(nextVerified),
+    });
   });
 
   api.post('/admin/users/:id/birthday', async (c) => {
@@ -1124,6 +1195,126 @@ export function registerAdminRoutes(api: ApiRouter, ctx: RouteContext): void {
     }
     addModerationLog(admin.id, admin.display_name, 'Видалив арт стартового екрана', target?.author ?? aid);
     return c.json({ items: next });
+  });
+
+  api.post('/admin/fund-progress', async (c) => {
+    const admin = c.get('user');
+    const body = await c.req.json();
+    const rawCurrent = Number(body.fund_current);
+    const rawGoal = Number(body.fund_goal);
+    if (!Number.isFinite(rawCurrent) || rawCurrent < 0 || !Number.isFinite(rawGoal) || rawGoal <= 0) {
+      return c.json({ error: 'Некоректні значення збору' }, 400);
+    }
+    const fund_current = Math.round(rawCurrent);
+    const fund_goal = Math.round(rawGoal);
+    const fund_goal_text =
+      typeof body.fund_goal_text === 'string' && body.fund_goal_text.trim()
+        ? body.fund_goal_text.trim().slice(0, 140)
+        : getSetting('fund_goal_text', 'реклама та сервер Мокі');
+
+    setSetting('fund_current', String(fund_current));
+    setSetting('fund_goal', String(fund_goal));
+    setSetting('fund_goal_text', fund_goal_text);
+
+    let savedTiers: { amount: number; desc: string }[] | undefined;
+    if (Array.isArray(body.fund_tiers) && body.fund_tiers.length > 0) {
+      const cleaned = body.fund_tiers
+        .slice(0, 5)
+        .map((t: { amount?: unknown; desc?: unknown }) => ({
+          amount: Math.max(1, Math.round(Number(t.amount) || 50)),
+          desc: String(t.desc ?? '').trim().slice(0, 220),
+        }))
+        .filter((t: { amount: number; desc: string }) => t.desc.length > 0);
+      if (cleaned.length > 0) {
+        savedTiers = cleaned;
+        setSetting('fund_tiers', JSON.stringify(cleaned));
+      }
+    }
+
+    addModerationLog(admin.id, admin.display_name, 'Оновив збір Monobank', `${fund_current} / ${fund_goal} грн`);
+    return c.json({ fund_current, fund_goal, fund_goal_text, ...(savedTiers ? { fund_tiers: savedTiers } : {}) });
+  });
+
+  api.get('/admin/broadcast/preview', (c) => {
+    const admin = c.get('user');
+    if (admin.role !== 'owner') {
+      return c.json({ error: 'Лише головний адмін може робити розсилку' }, 403);
+    }
+    const eligible = (
+      db
+        .prepare(
+          "SELECT COUNT(*) as c FROM users WHERE notify_news = 1 AND bot_blocked = 0 AND is_banned = 0 AND telegram_id != '' AND telegram_id NOT LIKE '10000%'"
+        )
+        .get() as { c: number }
+    ).c;
+    const blocked = (
+      db.prepare('SELECT COUNT(*) as c FROM users WHERE bot_blocked = 1').get() as { c: number }
+    ).c;
+    return c.json({ recipients_count: eligible, blocked_count: blocked, bot_running: isBotRunning() });
+  });
+
+  api.post('/admin/broadcast', async (c) => {
+    const admin = c.get('user');
+    if (admin.role !== 'owner') {
+      return c.json({ error: 'Лише головний адмін може робити розсилку' }, 403);
+    }
+    const body = await c.req.json();
+    const text = String(body.text ?? '').trim().slice(0, 3800);
+    const buttonText = String(body.button_text ?? '').trim().slice(0, 64);
+    if (!text) {
+      return c.json({ error: 'Введіть текст повідомлення для розсилки' }, 400);
+    }
+
+    const recipients = db
+      .prepare(
+        "SELECT id, telegram_id FROM users WHERE notify_news = 1 AND bot_blocked = 0 AND is_banned = 0 AND telegram_id != '' AND telegram_id NOT LIKE '10000%'"
+      )
+      .all() as { id: number; telegram_id: string }[];
+
+    let sent = 0;
+    let blocked = 0;
+    let failed = 0;
+    let skipped = 0;
+
+    const markBlockedStmt = db.prepare('UPDATE users SET bot_blocked = 1 WHERE id = ?');
+
+    for (let i = 0; i < recipients.length; i++) {
+      const u = recipients[i];
+      const res = await sendBotMessage(u.telegram_id, text, {
+        webAppUrl: process.env.WEBAPP_URL,
+        buttonText: buttonText || '✨ Відкрити MOKI',
+      });
+      if (res === 'sent') {
+        sent += 1;
+      } else if (res === 'blocked') {
+        blocked += 1;
+        markBlockedStmt.run(u.id);
+      } else if (res === 'skipped') {
+        skipped += 1;
+      } else {
+        failed += 1;
+      }
+      // ~25 msg/sec throttle to respect Telegram rate limits
+      if (i < recipients.length - 1) {
+        await new Promise((r) => setTimeout(r, 40));
+      }
+    }
+
+    addModerationLog(
+      admin.id,
+      admin.display_name,
+      'Розсилка в бот',
+      `Надіслано: ${sent}, помилок: ${failed}, заблоковано: ${blocked}`
+    );
+
+    return c.json({
+      total: recipients.length,
+      sent,
+      blocked,
+      failed,
+      skipped,
+      bot_running: isBotRunning(),
+    });
   });
 
 }

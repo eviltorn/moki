@@ -232,6 +232,8 @@ ensureColumn('users', 'gender', "TEXT NOT NULL DEFAULT 'unspecified'");
 ensureColumn('users', 'show_nsfw', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('users', 'notifications_enabled', 'INTEGER NOT NULL DEFAULT 1');
 ensureColumn('users', 'group_notifications_enabled', 'INTEGER NOT NULL DEFAULT 1');
+ensureColumn('users', 'notify_news', 'INTEGER NOT NULL DEFAULT 1');
+ensureColumn('users', 'bot_blocked', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('users', 'role', "TEXT NOT NULL DEFAULT 'user'");
 ensureColumn('users', 'last_visit_date', "TEXT NOT NULL DEFAULT ''");
 ensureColumn('users', 'visit_streak', 'INTEGER NOT NULL DEFAULT 0');
@@ -266,13 +268,16 @@ db.exec(`
 ensureColumn('users', 'badge_changes_count', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('users', 'initial_age', 'INTEGER DEFAULT NULL');
 ensureColumn('users', 'is_verified', 'INTEGER NOT NULL DEFAULT 0');
+ensureColumn('users', 'premium_until', 'TEXT DEFAULT NULL');
 ensureColumn('users', 'links_blocked', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('users', 'last_active_at', "TEXT NOT NULL DEFAULT ''");
 ensureColumn('users', 'last_ip', "TEXT NOT NULL DEFAULT ''");
 ensureColumn('users', 'active_skin', "TEXT NOT NULL DEFAULT ''");
 ensureColumn('group_chats', 'is_news', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('group_chats', 'pinned_msg_id', 'INTEGER DEFAULT NULL');
+ensureColumn('group_chats', 'pinned_msg_ids', "TEXT NOT NULL DEFAULT '[]'");
 ensureColumn('responses', 'pinned_msg_id', 'INTEGER DEFAULT NULL');
+ensureColumn('responses', 'pinned_msg_ids', "TEXT NOT NULL DEFAULT '[]'");
 ensureColumn('applications', 'artwork_marks', "TEXT NOT NULL DEFAULT '{}'");
 
 // Repair avatars/covers that accidentally point to WebM videos (cannot render in <img>)
@@ -483,6 +488,23 @@ db.exec(`
 // Backfill initial_age for existing users
 db.exec('UPDATE users SET initial_age = age WHERE initial_age IS NULL AND age IS NOT NULL');
 
+export const PREMIUM_FOREVER_DATE = '2099-12-31';
+
+export function isPremiumActive(row: {
+  role?: unknown;
+  is_verified?: unknown;
+  premium_until?: unknown;
+}): boolean {
+  if (String(row.role ?? '') === 'owner') return true;
+  const until = row.premium_until ? String(row.premium_until).trim() : '';
+  if (until) {
+    if (until >= PREMIUM_FOREVER_DATE) return true;
+    const ts = Date.parse(until.length === 10 ? `${until}T23:59:59Z` : until);
+    return Number.isFinite(ts) && ts > Date.now();
+  }
+  return Boolean(row.is_verified);
+}
+
 export function mapUser(row: Record<string, unknown>): User {
   const role = (row.role as User['role']) || (row.is_admin ? 'owner' : 'user');
   const lastSeenRaw = String(row.last_seen_at ?? '');
@@ -505,6 +527,8 @@ export function mapUser(row: Record<string, unknown>): User {
     notifications_enabled: row.notifications_enabled === undefined ? true : Boolean(row.notifications_enabled),
     group_notifications_enabled:
       row.group_notifications_enabled === undefined ? true : Boolean(row.group_notifications_enabled),
+    notify_news: row.notify_news === undefined ? true : Boolean(row.notify_news),
+    bot_blocked: Boolean(row.bot_blocked),
     bio: String(row.bio ?? ''),
     avatar_url: String(row.avatar_url ?? ''),
     cover_url: String(row.cover_url ?? ''),
@@ -521,7 +545,9 @@ export function mapUser(row: Record<string, unknown>): User {
     is_patron: Boolean(row.is_patron),
     is_bug_hunter: Boolean(row.is_bug_hunter),
     is_idea_maker: Boolean(row.is_idea_maker),
-    is_verified: Boolean(row.is_verified),
+    is_verified: isPremiumActive(row),
+    premium_until: row.premium_until ? String(row.premium_until) : null,
+    is_premium_active: isPremiumActive(row),
     links_blocked: Boolean(row.links_blocked),
     last_active_at: String(row.last_active_at ?? ''),
     last_ip: String(row.last_ip ?? ''),

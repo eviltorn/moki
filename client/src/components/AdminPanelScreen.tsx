@@ -184,6 +184,104 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
   const [onboardingArtError, setOnboardingArtError] = useState('');
   const [previewOnboarding, setPreviewOnboarding] = useState(false);
 
+  // Monobank fund progress state
+  const [fundCurrent, setFundCurrent] = useState<number>(1500);
+  const [fundGoal, setFundGoal] = useState<number>(7000);
+  const [fundGoalText, setFundGoalText] = useState<string>('реклама та сервер Мокі');
+  const [fundTiers, setFundTiers] = useState<{ amount: number; desc: string }[]>([
+    { amount: 50, desc: 'бейджик "Меценат" + унікальний скін профілю (назавжди)' },
+    { amount: 150, desc: 'всі попередні нагороди + Преміум-статус на 1 місяць (блог, посилання, челенджі)' },
+    { amount: 500, desc: 'всі попередні нагороди + ротація твого арту на головній сторінці Мокі з підписом автора (посиланням на профіль/ТГК автора)' },
+  ]);
+  const [showFundDetails, setShowFundDetails] = useState(false);
+  const [savingFund, setSavingFund] = useState(false);
+  const [fundSavedMsg, setFundSavedMsg] = useState('');
+
+  // Bot news broadcast state (owner-only)
+  const [broadcastText, setBroadcastText] = useState('');
+  const [broadcastBtnText, setBroadcastBtnText] = useState('');
+  const [broadcastPreview, setBroadcastPreview] = useState<{
+    recipients_count: number;
+    blocked_count: number;
+    bot_running: boolean;
+  } | null>(null);
+  const [broadcastConfirmOpen, setBroadcastConfirmOpen] = useState(false);
+  const [sendingBroadcast, setSendingBroadcast] = useState(false);
+  const [broadcastResult, setBroadcastResult] = useState<{
+    total: number;
+    sent: number;
+    blocked: number;
+    failed: number;
+    skipped: number;
+    bot_running: boolean;
+  } | null>(null);
+  const [broadcastError, setBroadcastError] = useState('');
+
+  const handleOpenBroadcastConfirm = async () => {
+    if (!broadcastText.trim()) return;
+    setBroadcastError('');
+    setBroadcastResult(null);
+    try {
+      const prev = await api.getAdminBroadcastPreview();
+      setBroadcastPreview(prev);
+      setBroadcastConfirmOpen(true);
+    } catch (e) {
+      setBroadcastError(e instanceof Error ? e.message : 'Не вдалося перевірити отримувачів');
+    }
+  };
+
+  const handleConfirmBroadcast = async () => {
+    if (!broadcastText.trim() || sendingBroadcast) return;
+    setSendingBroadcast(true);
+    setBroadcastError('');
+    try {
+      const res = await api.sendAdminBroadcast(broadcastText.trim(), broadcastBtnText.trim() || undefined);
+      setBroadcastResult(res);
+      setBroadcastConfirmOpen(false);
+      setBroadcastText('');
+      setBroadcastBtnText('');
+    } catch (e) {
+      setBroadcastError(e instanceof Error ? e.message : 'Помилка розсилки');
+    } finally {
+      setSendingBroadcast(false);
+    }
+  };
+
+  useEffect(() => {
+    api
+      .getFundProgress()
+      .then((res) => {
+        setFundCurrent(res.fund_current);
+        setFundGoal(res.fund_goal);
+        if (res.fund_goal_text) setFundGoalText(res.fund_goal_text);
+        if (res.fund_tiers && res.fund_tiers.length > 0) setFundTiers(res.fund_tiers);
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleSaveFund = async (nextCurrent = fundCurrent, nextGoal = fundGoal) => {
+    setSavingFund(true);
+    setFundSavedMsg('');
+    try {
+      const res = await api.updateAdminFundProgress({
+        fund_current: nextCurrent,
+        fund_goal: nextGoal,
+        fund_goal_text: fundGoalText,
+        fund_tiers: fundTiers,
+      });
+      setFundCurrent(res.fund_current);
+      setFundGoal(res.fund_goal);
+      if (res.fund_goal_text) setFundGoalText(res.fund_goal_text);
+      if (res.fund_tiers && res.fund_tiers.length > 0) setFundTiers(res.fund_tiers);
+      setFundSavedMsg('Збережено!');
+      window.setTimeout(() => setFundSavedMsg(''), 2000);
+    } catch {
+      setFundSavedMsg('Помилка збереження');
+    } finally {
+      setSavingFund(false);
+    }
+  };
+
   const loadOnboardingArts = async () => {
     try {
       const res = await api.getOnboardingArts();
@@ -235,6 +333,51 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
     } catch {
       // Ignore
     }
+  };
+
+  const handleSetUserPremium = async (userId: number, mode: '+7' | '+30' | 'forever' | 'revoke') => {
+    try {
+      const res = await api.setAdminUserPremium(userId, mode);
+      setData((prev) =>
+        prev
+          ? {
+              ...prev,
+              users: prev.users.map((u) =>
+                u.id === userId
+                  ? {
+                      ...u,
+                      premium_until: res.premium_until,
+                      is_verified: res.is_verified,
+                      is_premium_active: res.is_premium_active,
+                    }
+                  : u
+              ),
+            }
+          : prev
+      );
+    } catch {
+      // Ignore
+    }
+  };
+
+  const getPremiumBadge = (u: User): { label: string; cls: string } | null => {
+    if (u.role === 'owner') return null;
+    if (u.premium_until) {
+      if (u.premium_until >= '2099-12-31') {
+        return { label: '⭐ Преміум: Назавжди', cls: 'bg-sky-400/20 text-sky-300' };
+      }
+      const ts = Date.parse(u.premium_until.length === 10 ? `${u.premium_until}T23:59:59Z` : u.premium_until);
+      const msLeft = Number.isFinite(ts) ? ts - Date.now() : -1;
+      if (msLeft > 0) {
+        const days = Math.max(1, Math.ceil(msLeft / (24 * 60 * 60 * 1000)));
+        return { label: `⭐ Преміум: ${days} дн.`, cls: 'bg-emerald-400/20 text-emerald-300' };
+      }
+      return { label: 'Преміум: Закінчився', cls: 'bg-rose-400/20 text-rose-300' };
+    }
+    if (u.is_verified) {
+      return { label: '⭐ Преміум: Назавжди', cls: 'bg-sky-400/20 text-sky-300' };
+    }
+    return null;
   };
 
   const formatMb = (bytes: number) => `${(bytes / (1024 * 1024)).toFixed(1)} МБ`;
@@ -484,6 +627,195 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
                     </div>
                   );
                 })()}
+              </div>
+            )}
+
+            {/* Monobank Fund Progress Control */}
+            <div className="rounded-2xl bg-[#342C47] border border-white/10 p-3.5 space-y-2.5 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <div className="font-extrabold text-sm text-[#FBF7F2]">Збір Monobank</div>
+                <div className="text-[11px] font-extrabold text-[#F3B76B]">
+                  {fundCurrent.toLocaleString('uk-UA')} / {fundGoal.toLocaleString('uk-UA')} грн
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <label className="space-y-1">
+                  <span className="text-[10px] font-bold text-white/60">Зібрано (грн)</span>
+                  <input
+                    type="number"
+                    min={0}
+                    value={fundCurrent}
+                    onChange={(e) => setFundCurrent(Math.max(0, Number(e.target.value) || 0))}
+                    className="w-full px-2.5 py-1.5 rounded-xl bg-[#262034] border border-white/15 text-xs font-bold text-white"
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="text-[10px] font-bold text-white/60">Ціль (грн)</span>
+                  <input
+                    type="number"
+                    min={1}
+                    value={fundGoal}
+                    onChange={(e) => setFundGoal(Math.max(1, Number(e.target.value) || 1))}
+                    className="w-full px-2.5 py-1.5 rounded-xl bg-[#262034] border border-white/15 text-xs font-bold text-white"
+                  />
+                </label>
+              </div>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {fundTiers.map((tier, idx) => (
+                  <button
+                    key={`${tier.amount}-${idx}`}
+                    type="button"
+                    disabled={savingFund}
+                    onClick={() => {
+                      const next = fundCurrent + tier.amount;
+                      setFundCurrent(next);
+                      handleSaveFund(next, fundGoal);
+                    }}
+                    className="px-2.5 py-1.5 rounded-xl bg-[#6C53A8]/35 hover:bg-[#6C53A8]/55 border border-[#D7BFE8]/25 text-[#FBF7F2] font-extrabold text-[11px] cursor-pointer disabled:opacity-50"
+                  >
+                    +{tier.amount}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => setShowFundDetails((v) => !v)}
+                  className="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-white/80 font-bold text-[11px] cursor-pointer"
+                >
+                  {showFundDetails ? 'Сховати опис' : 'Ціль і позиції'}
+                </button>
+                <button
+                  type="button"
+                  disabled={savingFund}
+                  onClick={() => handleSaveFund()}
+                  className="ml-auto px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-[11px] cursor-pointer disabled:opacity-50"
+                >
+                  {savingFund ? '...' : 'Зберегти'}
+                </button>
+              </div>
+              {showFundDetails && (
+                <div className="pt-2 border-t border-white/10 space-y-2.5">
+                  <label className="block space-y-1">
+                    <span className="text-[10px] font-bold text-white/60">Текст цілі збору</span>
+                    <input
+                      type="text"
+                      value={fundGoalText}
+                      onChange={(e) => setFundGoalText(e.target.value)}
+                      placeholder="реклама та сервер Мокі"
+                      className="w-full px-2.5 py-1.5 rounded-xl bg-[#262034] border border-white/15 text-xs text-white"
+                    />
+                  </label>
+                  <div className="space-y-2">
+                    <div className="text-[10px] font-bold text-white/60">Позиції підтримки (ціна та опис)</div>
+                    {fundTiers.map((tier, idx) => (
+                      <div key={idx} className="flex gap-1.5 items-start">
+                        <input
+                          type="number"
+                          min={1}
+                          value={tier.amount}
+                          onChange={(e) => {
+                            const val = Math.max(1, Number(e.target.value) || 1);
+                            setFundTiers((prev) => prev.map((t, i) => (i === idx ? { ...t, amount: val } : t)));
+                          }}
+                          className="w-18 shrink-0 px-2 py-1.5 rounded-xl bg-[#262034] border border-white/15 text-xs font-bold text-[#F3B76B]"
+                        />
+                        <textarea
+                          rows={2}
+                          value={tier.desc}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setFundTiers((prev) => prev.map((t, i) => (i === idx ? { ...t, desc: val } : t)));
+                          }}
+                          className="flex-1 px-2.5 py-1.5 rounded-xl bg-[#262034] border border-white/15 text-[11px] text-white resize-none"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {fundSavedMsg && (
+                <div className="text-[11px] font-bold text-emerald-300">{fundSavedMsg}</div>
+              )}
+            </div>
+
+            {/* Bot Broadcast Form (Owner only) */}
+            {currentUser.role === 'owner' && (
+              <div className="rounded-2xl bg-[#342C47] border border-white/10 p-3.5 space-y-2.5 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="font-extrabold text-sm text-[#FBF7F2]">📢 Розсилка в бот</div>
+                  <span className="text-[10px] font-bold text-white/55">notify_news = 1</span>
+                </div>
+                <textarea
+                  rows={3}
+                  value={broadcastText}
+                  onChange={(e) => {
+                    setBroadcastText(e.target.value);
+                    setBroadcastConfirmOpen(false);
+                  }}
+                  placeholder="Текст новини або оновлення (підтримує <b>жирний</b>, <i>курсив</i>)..."
+                  className="w-full px-3 py-2 rounded-xl bg-[#262034] border border-white/15 text-xs text-white placeholder:text-white/40 resize-none"
+                />
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={broadcastBtnText}
+                    onChange={(e) => setBroadcastBtnText(e.target.value)}
+                    placeholder="Текст кнопки (за замовч. ✨ Відкрити MOKI)"
+                    className="flex-1 px-3 py-2 rounded-xl bg-[#262034] border border-white/15 text-[11px] text-white placeholder:text-white/40"
+                  />
+                  <button
+                    type="button"
+                    disabled={!broadcastText.trim() || sendingBroadcast}
+                    onClick={handleOpenBroadcastConfirm}
+                    className="px-3.5 py-2 rounded-xl bg-[#6C53A8] hover:bg-[#7A5EB8] text-white font-extrabold text-[11px] cursor-pointer disabled:opacity-45 shrink-0"
+                  >
+                    Надіслати
+                  </button>
+                </div>
+
+                {broadcastConfirmOpen && broadcastPreview && (
+                  <div className="rounded-xl bg-[#262034] border border-amber-400/35 p-2.5 space-y-2">
+                    <div className="text-[11px] font-bold text-[#FBF7F2]">
+                      Надіслати повідомлення <span className="text-[#F3B76B]">{broadcastPreview.recipients_count}</span> користувачам?
+                      {broadcastPreview.blocked_count > 0 && (
+                        <span className="text-white/55"> (заблокували бота: {broadcastPreview.blocked_count})</span>
+                      )}
+                    </div>
+                    {!broadcastPreview.bot_running && (
+                      <div className="text-[10px] font-bold text-amber-300">
+                        Увага: локально бот вимкнений (BOT_TOKEN порожній), повідомлення будуть пропущені.
+                      </div>
+                    )}
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={sendingBroadcast}
+                        onClick={() => setBroadcastConfirmOpen(false)}
+                        className="flex-1 py-1.5 rounded-lg bg-white/10 text-white/80 font-bold text-[11px] cursor-pointer"
+                      >
+                        Скасувати
+                      </button>
+                      <button
+                        type="button"
+                        disabled={sendingBroadcast}
+                        onClick={handleConfirmBroadcast}
+                        className="flex-1 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-[11px] cursor-pointer disabled:opacity-50"
+                      >
+                        {sendingBroadcast ? 'Надсилання...' : 'Підтвердити'}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {broadcastError && (
+                  <div className="text-[11px] font-bold text-rose-300">{broadcastError}</div>
+                )}
+
+                {broadcastResult && (
+                  <div className="rounded-xl bg-emerald-500/15 border border-emerald-400/30 px-3 py-2 text-[11px] font-bold text-emerald-200">
+                    Підсумок: надіслано {broadcastResult.sent} / {broadcastResult.total} · помилок: {broadcastResult.failed} · заблоковано: {broadcastResult.blocked}
+                    {broadcastResult.skipped > 0 ? ` · пропущено (бот офлайн): ${broadcastResult.skipped}` : ''}
+                  </div>
+                )}
               </div>
             )}
 
@@ -1917,6 +2249,14 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
                                   🛡️ Модер
                                 </span>
                               )}
+                              {(() => {
+                                const pb = getPremiumBadge(u);
+                                return pb ? (
+                                  <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-extrabold shrink-0 ${pb.cls}`}>
+                                    {pb.label}
+                                  </span>
+                                ) : null;
+                              })()}
                             </div>
                             <div className="text-xs text-white/60 truncate">
                               {currentUser.role === 'owner' ? `@${u.username || 'немає'}` : `ID ${u.id}`}
@@ -2010,6 +2350,40 @@ export function AdminPanelScreen({ currentUser, onRespondApp, onAdminDirectChat,
                               </>
                             )}
                           </div>
+
+                          {currentUser.role === 'owner' && (
+                            <div className="flex items-center gap-1 flex-wrap rounded-xl bg-[#2B243A] border border-white/10 p-1.5">
+                              <span className="text-[10px] font-extrabold text-white/60 px-1">⭐ Преміум:</span>
+                              <button
+                                type="button"
+                                onClick={() => handleSetUserPremium(u.id, '+7')}
+                                className="px-2 py-1 rounded-lg bg-[#6C53A8]/40 hover:bg-[#6C53A8]/60 text-[10px] font-extrabold text-white cursor-pointer"
+                              >
+                                +7 дн.
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleSetUserPremium(u.id, '+30')}
+                                className="px-2 py-1 rounded-lg bg-emerald-500/25 hover:bg-emerald-500/40 text-[10px] font-extrabold text-emerald-200 cursor-pointer"
+                              >
+                                +30 дн.
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleSetUserPremium(u.id, 'forever')}
+                                className="px-2 py-1 rounded-lg bg-sky-500/25 hover:bg-sky-500/40 text-[10px] font-extrabold text-sky-200 cursor-pointer"
+                              >
+                                Назавжди
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleSetUserPremium(u.id, 'revoke')}
+                                className="ml-auto px-2 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 text-[10px] font-extrabold text-rose-300 cursor-pointer"
+                              >
+                                Зняти
+                              </button>
+                            </div>
+                          )}
 
                           {currentUser.role === 'owner' && (() => {
                             const activeAwards = OWNER_AWARDS.filter((a) => Boolean(u[a.field]));

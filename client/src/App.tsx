@@ -5,6 +5,7 @@ import { api } from './api';
 import { haptic, hapticSuccess, initTelegramApp, openTelegramChat, shareAppInvite } from './telegram';
 import type { AppCategory, Application, AppResponse, BirthdayPerson, CommunityPoll, ContactItem, FilterState, GroupChat, MePayload, User } from './types';
 import { OnboardingScreen } from './components/OnboardingScreen';
+import { DailySplashOverlay } from './components/DailySplashOverlay';
 import { FeedScreen } from './components/FeedScreen';
 import { SearchScreen } from './components/SearchScreen';
 import { CreateAppScreen } from './components/CreateAppScreen';
@@ -1334,6 +1335,9 @@ export function App() {
             </div>
           </div>
         )}
+
+        {/* Daily Cover Art Splash for returning users */}
+        {me && !showOnboarding && <DailySplashOverlay />}
 
         {/* Winter Snowfall Overlay */}
         {snowEnabled && <SnowOverlay theme={theme} />}

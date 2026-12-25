@@ -45,18 +45,38 @@ export function startBot(token: string, webAppUrl: string): Bot {
   return bot;
 }
 
-export async function notifyUser(telegramId: string, text: string, webAppUrl?: string): Promise<void> {
-  if (!botInstance || !telegramId || telegramId.startsWith('10000')) return;
+export function isBotRunning(): boolean {
+  return botInstance !== null;
+}
+
+export async function sendBotMessage(
+  telegramId: string,
+  text: string,
+  opts?: { webAppUrl?: string; buttonText?: string }
+): Promise<'sent' | 'blocked' | 'skipped' | 'error'> {
+  if (!botInstance || !telegramId || telegramId.startsWith('10000')) return 'skipped';
   try {
+    const webAppUrl = opts?.webAppUrl;
     const kb = new InlineKeyboard();
     if (webAppUrl && webAppUrl.startsWith('https://')) {
-      kb.webApp('Відкрити MOKI', webAppUrl);
+      kb.webApp(opts?.buttonText?.trim() || '✨ Відкрити MOKI', webAppUrl);
     }
     await botInstance.api.sendMessage(Number(telegramId), text, {
       parse_mode: 'HTML',
       reply_markup: webAppUrl?.startsWith('https://') ? kb : undefined,
     });
-  } catch (err) {
-    console.warn('[MOKI Bot] Не вдалося надіслати сповіщення:', err);
+    return 'sent';
+  } catch (err: unknown) {
+    const e = err as { error_code?: number; description?: string; message?: string };
+    const desc = `${e?.description ?? ''} ${e?.message ?? ''}`.toLowerCase();
+    if (e?.error_code === 403 || desc.includes('403') || desc.includes('blocked by the user') || desc.includes('user is deactivated')) {
+      return 'blocked';
+    }
+    console.warn('[MOKI Bot] Не вдалося надіслати сповіщення:', e?.message ?? err);
+    return 'error';
   }
+}
+
+export async function notifyUser(telegramId: string, text: string, webAppUrl?: string): Promise<void> {
+  await sendBotMessage(telegramId, text, { webAppUrl, buttonText: 'Відкрити MOKI' });
 }

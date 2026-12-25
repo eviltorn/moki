@@ -166,9 +166,10 @@ export const api = {
       peer_typing?: boolean;
       peer_last_read_msg_id?: number;
       pinned_msg_id?: number | null;
+      pinned_msg_ids?: number[];
     }>(`/chats/${responseId}/messages`),
   pinChatMessage: (responseId: number, msg_id: number | null) =>
-    request<{ pinned_msg_id: number | null }>(`/chats/${responseId}/pin`, {
+    request<{ pinned_msg_id: number | null; pinned_msg_ids: number[] }>(`/chats/${responseId}/pin`, {
       method: 'POST',
       body: JSON.stringify({ msg_id }),
     }),
@@ -246,6 +247,7 @@ export const api = {
         description: string;
         is_news?: boolean;
         pinned_msg_id?: number | null;
+        pinned_msg_ids?: number[];
         member_count: number;
         message_count?: number;
       };
@@ -255,7 +257,7 @@ export const api = {
       messages: GroupChatMessage[];
     }>(`/groups/${groupId}/messages`),
   pinGroupMessage: (groupId: number, msg_id: number | null) =>
-    request<{ pinned_msg_id: number | null }>(`/groups/${groupId}/pin`, {
+    request<{ pinned_msg_id: number | null; pinned_msg_ids: number[] }>(`/groups/${groupId}/pin-message`, {
       method: 'POST',
       body: JSON.stringify({ msg_id }),
     }),
@@ -524,6 +526,14 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ award }),
     }),
+  setAdminUserPremium: (id: number, mode: '+7' | '+30' | 'forever' | 'revoke') =>
+    request<{ premium_until: string | null; is_verified: boolean; is_premium_active: boolean }>(
+      `/admin/users/${id}/premium`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ mode }),
+      }
+    ),
 
   // Community Polls
   getAstroartLeaderboard: () =>
@@ -678,6 +688,42 @@ export const api = {
   deleteAdminOnboardingArt: (id: string) =>
     request<{ items: { id: string; url: string; author: string }[] }>(`/admin/onboarding-art/${id}`, {
       method: 'DELETE',
+    }),
+  getFundProgress: () =>
+    request<{
+      fund_current: number;
+      fund_goal: number;
+      fund_goal_text?: string;
+      fund_tiers?: { amount: number; desc: string }[];
+    }>('/fund-progress'),
+  updateAdminFundProgress: (payload: {
+    fund_current: number;
+    fund_goal: number;
+    fund_goal_text?: string;
+    fund_tiers?: { amount: number; desc: string }[];
+  }) =>
+    request<{
+      fund_current: number;
+      fund_goal: number;
+      fund_goal_text?: string;
+      fund_tiers?: { amount: number; desc: string }[];
+    }>('/admin/fund-progress', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  getAdminBroadcastPreview: () =>
+    request<{ recipients_count: number; blocked_count: number; bot_running: boolean }>('/admin/broadcast/preview'),
+  sendAdminBroadcast: (text: string, button_text?: string) =>
+    request<{
+      total: number;
+      sent: number;
+      blocked: number;
+      failed: number;
+      skipped: number;
+      bot_running: boolean;
+    }>('/admin/broadcast', {
+      method: 'POST',
+      body: JSON.stringify({ text, button_text }),
     }),
   getBlogs: (params?: { filter?: 'all' | 'following' | 'mine'; tag?: string; author_id?: number; q?: string }) => {
     const qs = new URLSearchParams();

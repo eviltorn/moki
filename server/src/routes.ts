@@ -322,6 +322,14 @@ export function createApiRoutes(): Hono<Env> {
         : user.group_notifications_enabled === false
         ? 0
         : 1;
+    const notifyNews =
+      typeof body.notify_news === 'boolean'
+        ? body.notify_news
+          ? 1
+          : 0
+        : user.notify_news === false
+        ? 0
+        : 1;
     const bio = typeof body.bio === 'string' ? body.bio.trim().slice(0, 500) : user.bio;
     if (containsLinksOrMentions(displayName) || containsLinksOrMentions(bio)) {
       return c.json(
@@ -374,7 +382,7 @@ export function createApiRoutes(): Hono<Env> {
 
     db.prepare(
       `UPDATE users
-       SET display_name = ?, username = ?, age = ?, initial_age = ?, gender = ?, show_nsfw = ?, notifications_enabled = ?, group_notifications_enabled = ?, bio = ?, tags = ?, experience = ?, timezone = ?, portfolio_url = ?, profile_link = ?, birthday = ?, country = ?, city = ?, avatar_url = ?, cover_url = ?, is_online = ?
+       SET display_name = ?, username = ?, age = ?, initial_age = ?, gender = ?, show_nsfw = ?, notifications_enabled = ?, group_notifications_enabled = ?, notify_news = ?, bio = ?, tags = ?, experience = ?, timezone = ?, portfolio_url = ?, profile_link = ?, birthday = ?, country = ?, city = ?, avatar_url = ?, cover_url = ?, is_online = ?
        WHERE id = ?`
     ).run(
       displayName || user.display_name,
@@ -385,6 +393,7 @@ export function createApiRoutes(): Hono<Env> {
       showNsfw,
       notificationsEnabled,
       groupNotificationsEnabled,
+      notifyNews,
       bio,
       JSON.stringify(tags),
       experience,
@@ -1382,6 +1391,38 @@ export function createApiRoutes(): Hono<Env> {
       items = [];
     }
     return c.json({ items });
+  });
+
+  api.get('/fund-progress', (c) => {
+    const rawCurrent = Number(getSetting('fund_current', '1500'));
+    const rawGoal = Number(getSetting('fund_goal', '7000'));
+    const fund_current = Number.isFinite(rawCurrent) && rawCurrent >= 0 ? Math.round(rawCurrent) : 1500;
+    const fund_goal = Number.isFinite(rawGoal) && rawGoal > 0 ? Math.round(rawGoal) : 7000;
+    const fund_goal_text = getSetting('fund_goal_text', 'реклама та сервер Мокі') || 'реклама та сервер Мокі';
+    const defaultTiers = [
+      { amount: 50, desc: 'бейджик "Меценат" + унікальний скін профілю (назавжди)' },
+      { amount: 150, desc: 'всі попередні нагороди + Преміум-статус на 1 місяць (блог, посилання, челенджі)' },
+      { amount: 500, desc: 'всі попередні нагороди + ротація твого арту на головній сторінці Мокі з підписом автора (посиланням на профіль/ТГК автора)' },
+    ];
+    let fund_tiers = defaultTiers;
+    try {
+      const rawTiers = getSetting('fund_tiers', '');
+      if (rawTiers) {
+        const parsed = JSON.parse(rawTiers);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          fund_tiers = parsed
+            .map((t: { amount?: unknown; desc?: unknown }) => ({
+              amount: Math.max(1, Math.round(Number(t.amount) || 50)),
+              desc: String(t.desc ?? '').trim(),
+            }))
+            .filter((t) => t.desc.length > 0);
+          if (fund_tiers.length === 0) fund_tiers = defaultTiers;
+        }
+      }
+    } catch {
+      fund_tiers = defaultTiers;
+    }
+    return c.json({ fund_current, fund_goal, fund_goal_text, fund_tiers });
   });
 
   api.post('/me/skin', async (c) => {

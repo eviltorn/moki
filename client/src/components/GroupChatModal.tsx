@@ -48,7 +48,10 @@ export function GroupChatModal({
   const [groupTitle, setGroupTitle] = useState(initialGroup.title);
   const [groupDesc, setGroupDesc] = useState(initialGroup.description);
   const [isNews, setIsNews] = useState(Boolean(initialGroup.is_news));
-  const [pinnedMsgId, setPinnedMsgId] = useState<number | null>(initialGroup.pinned_msg_id ?? null);
+  const [pinnedMsgIds, setPinnedMsgIds] = useState<number[]>(
+    initialGroup.pinned_msg_id ? [initialGroup.pinned_msg_id] : []
+  );
+  const [activePinIdx, setActivePinIdx] = useState(0);
   const [isMuted, setIsMuted] = useState(Boolean(initialGroup.is_muted));
   const [muting, setMuting] = useState(false);
   const [memberCount, setMemberCount] = useState(initialGroup.member_count);
@@ -113,6 +116,8 @@ export function GroupChatModal({
   const canRecordVoice = isAdmin && Boolean(initialGroup.is_admin_only);
   const [error, setError] = useState('');
   const [activeActionMsgId, setActiveActionMsgId] = useState<number | null>(null);
+  const [confirmDeleteMsgId, setConfirmDeleteMsgId] = useState<number | null>(null);
+  const [showPinnedList, setShowPinnedList] = useState(false);
   const [keyboardPad, setKeyboardPad] = useState(0);
 
   const modalRef = useRef<HTMLDivElement | null>(null);
@@ -129,6 +134,9 @@ export function GroupChatModal({
   const lastTapRef = useRef<{ msgId: number; time: number }>({ msgId: 0, time: 0 });
   const didLongPress = useRef(false);
   const menuOpenedAtRef = useRef(0);
+  const menuAnchorRef = useRef<{ x: number; y: number } | null>(null);
+
+  const isMenuGhostClick = () => Date.now() - menuOpenedAtRef.current < 400;
 
   const clearLongPress = () => {
     if (longPressTimer.current !== null) {
@@ -137,34 +145,103 @@ export function GroupChatModal({
     }
   };
 
-  const handleMsgPointerDown = (msgId: number) => {
+  useEffect(() => {
+    const onGlobalEnd = () => clearLongPress();
+    window.addEventListener('pointerup', onGlobalEnd);
+    window.addEventListener('pointercancel', onGlobalEnd);
+    return () => {
+      clearLongPress();
+      window.removeEventListener('pointerup', onGlobalEnd);
+      window.removeEventListener('pointercancel', onGlobalEnd);
+    };
+  }, []);
+
+  const handleMsgPointerDown = (msgId: number, e: React.PointerEvent) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
     didLongPress.current = false;
+    menuAnchorRef.current = { x: e.clientX, y: e.clientY };
     clearLongPress();
     longPressTimer.current = window.setTimeout(() => {
       didLongPress.current = true;
       menuOpenedAtRef.current = Date.now();
       haptic('medium');
       setActiveActionMsgId(msgId);
-    }, 650);
+    }, 600);
+  };
+
+  const handleMsgPointerMove = (e: React.PointerEvent) => {
+    if (longPressTimer.current === null || !menuAnchorRef.current) return;
+    if (Math.hypot(e.clientX - menuAnchorRef.current.x, e.clientY - menuAnchorRef.current.y) > 8) {
+      clearLongPress();
+    }
+  };
+
+  const getMenuPositionStyle = (actionCount: number): React.CSSProperties => {
+    const rect = modalRef.current?.getBoundingClientRect();
+    const containerW = rect ? rect.width : window.innerWidth;
+    const containerH = rect ? rect.height : window.innerHeight;
+    const menuW = Math.min(260, Math.max(200, containerW - 24));
+    const estH = 56 + actionCount * 44;
+    const sidePad = 12;
+    const topPad = 76;
+    const bottomPad = 16;
+    const anchor = menuAnchorRef.current;
+    const relX = anchor ? anchor.x - (rect?.left ?? 0) : containerW / 2;
+    const relY = anchor ? anchor.y - (rect?.top ?? 0) : containerH * 0.65;
+    const left = Math.max(sidePad, Math.min(relX - menuW / 2, containerW - menuW - sidePad));
+    const top = Math.max(topPad, Math.min(relY - estH - 16, containerH - estH - bottomPad));
+    return { position: 'absolute', left, top, width: menuW };
+  };
+
+  const lastReadKey = `moki_last_read_group_${initialGroup.id}`;
+  const initialLastReadIdRef = useRef<number>(
+    (() => {
+      try {
+        const val = Number(localStorage.getItem(lastReadKey) || 0);
+        return Number.isFinite(val) && val > 0 ? val : 0;
+      } catch {
+        return 0;
+      }
+    })()
+  );
+  const savedLastReadRef = useRef<number>(initialLastReadIdRef.current);
+  const [unreadDividerMsgId, setUnreadDividerMsgId] = useState<number | null>(null);
+  const [showScrollDown, setShowScrollDown] = useState(false);
+  const unreadBannerRef = useRef<HTMLDivElement | null>(null);
+
+  const saveLastRead = (msgId: number) => {
+    if (msgId <= 0 || msgId <= savedLastReadRef.current) return;
+    savedLastReadRef.current = msgId;
+    try {
+      localStorage.setItem(lastReadKey, String(msgId));
+    } catch {
+      // Ignore storage errors
+    }
   };
 
   const isNearBottom = () => {
     const el = listRef.current;
     if (!el) return true;
-    return el.scrollHeight - el.scrollTop - el.clientHeight < 150;
+    return el.scrollHeight - el.scrollTop - el.clientHeight < 140;
   };
 
   const initialScrolledRef = useRef(false);
 
   useLayoutEffect(() => {
     if (!initialScrolledRef.current && messages.length > 0 && listRef.current) {
-      listRef.current.scrollTop = listRef.current.scrollHeight;
+      const savedRead = initialLastReadIdRef.current;
+      const hasUnread = savedRead > 0 && messages.some((m) => m.id > savedRead && m.sender_id !== currentUserId);
+      if (!hasUnread) {
+        listRef.current.scrollTop = listRef.current.scrollHeight;
+      }
       initialScrolledRef.current = true;
     }
-  }, [messages.length]);
+  }, [messages.length, currentUserId]);
 
   const scrollToBottom = (smooth = false) => {
     setNewBelowCount(0);
+    setShowScrollDown(false);
+    if (lastMsgIdRef.current > 0) saveLastRead(lastMsgIdRef.current);
     if (!smooth && listRef.current) {
       listRef.current.scrollTop = listRef.current.scrollHeight;
       return;
@@ -185,7 +262,12 @@ export function GroupChatModal({
       setGroupTitle(data.group.title);
       setGroupDesc(data.group.description);
       setIsNews(Boolean(data.group.is_news));
-      setPinnedMsgId(data.group.pinned_msg_id ?? null);
+      const nextPins = Array.isArray(data.group.pinned_msg_ids)
+        ? data.group.pinned_msg_ids
+        : data.group.pinned_msg_id
+        ? [data.group.pinned_msg_id]
+        : [];
+      setPinnedMsgIds(nextPins);
       setMemberCount(data.group.member_count);
       if (typeof data.group.message_count === 'number') {
         setMessageCount(data.group.message_count);
@@ -201,14 +283,44 @@ export function GroupChatModal({
       const prevLastId = lastMsgIdRef.current;
       if (initial) {
         lastMsgIdRef.current = nextLastId;
-        scrollToBottom(false);
+        const savedRead = initialLastReadIdRef.current;
+        const firstUnreadIdx =
+          savedRead > 0 ? data.messages.findIndex((m) => m.id > savedRead && m.sender_id !== currentUserId) : -1;
+        if (firstUnreadIdx !== -1) {
+          const firstUnread = data.messages[firstUnreadIdx];
+          const neededVisible = data.messages.length - firstUnreadIdx + 6;
+          if (neededVisible > visibleCount) {
+            setVisibleCount(neededVisible);
+          }
+          setUnreadDividerMsgId(firstUnread.id);
+          const unreadCnt = data.messages.filter((m) => m.id > savedRead && m.sender_id !== currentUserId).length;
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+              if (unreadBannerRef.current && listRef.current) {
+                listRef.current.scrollTop = Math.max(0, unreadBannerRef.current.offsetTop - 12);
+              }
+              const near = isNearBottom();
+              setShowScrollDown(!near);
+              if (near) {
+                if (nextLastId > 0) saveLastRead(nextLastId);
+              } else if (unreadCnt > 0) {
+                setNewBelowCount(unreadCnt);
+              }
+            });
+          });
+        } else {
+          scrollToBottom(false);
+          if (nextLastId > 0) saveLastRead(nextLastId);
+        }
       } else if (nextLastId > prevLastId) {
         const addedCount = data.messages.filter((m) => m.id > prevLastId).length;
         lastMsgIdRef.current = nextLastId;
         if (wasNearBottom) {
           scrollToBottom(true);
+          saveLastRead(nextLastId);
         } else if (addedCount > 0) {
           setNewBelowCount((c) => c + addedCount);
+          setShowScrollDown(true);
         }
       }
     } catch (err) {
@@ -418,6 +530,7 @@ export function GroupChatModal({
   };
 
   const handleBubbleClick = (msgId: number) => {
+    clearLongPress();
     if (didLongPress.current) {
       didLongPress.current = false;
       return;
@@ -662,44 +775,6 @@ export function GroupChatModal({
         )}
       </div>
 
-      {/* Pinned Message Banner */}
-      {(() => {
-        const pinnedMsg = pinnedMsgId ? messages.find((m) => m.id === pinnedMsgId) : null;
-        if (!pinnedMsg) return null;
-        return (
-          <div className="px-3.5 py-2 bg-[#EDE6F7] border-b border-[#E4DAD0] flex items-center justify-between gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => jumpToMessage(pinnedMsg.id)}
-              className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer"
-            >
-              <Pin className="w-3.5 h-3.5 text-[#6C53A8] shrink-0" />
-              <div className="min-w-0">
-                <div className="text-[10px] font-extrabold text-[#5B4196] leading-tight">
-                  Закріплено · {pinnedMsg.sender_name}
-                </div>
-                <div className="text-[11px] text-[#3B3250] truncate">
-                  {pinnedMsg.text || (pinnedMsg.voice_url ? '🎤 Голосове' : '🖼️ Медіа')}
-                </div>
-              </div>
-            </button>
-            {(isAdmin || initialGroup.creator_id === currentUserId) && (
-              <button
-                type="button"
-                onClick={async () => {
-                  const res = await api.pinGroupMessage(initialGroup.id, null);
-                  setPinnedMsgId(res.pinned_msg_id);
-                }}
-                title="Відкріпити"
-                className="p-1 text-[#6F6680] hover:text-rose-500 cursor-pointer shrink-0"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            )}
-          </div>
-        );
-      })()}
-
       {/* Active Participants Bubble Strip (Zoom-style, fixed min-height to prevent layout jump on load) */}
       {(members.length > 0 || memberCount > 0) && (
         <div className="relative z-10 bg-white border-b border-[#EAE1D7] shrink-0 min-h-[76px]">
@@ -833,16 +908,126 @@ export function GroupChatModal({
         </div>
       )}
 
-      {/* Info Banner */}
-      <div className="px-3.5 py-1.5 bg-[#EFE8F6] text-[10px] font-bold text-[#5B4196] text-center shrink-0">
-        {groupDesc ? `${groupDesc} · ` : ''}Натисни на повідомлення, щоб відповісти або поставити реакцію
-      </div>
+      {/* Pinned Messages Bar (replaces info banner when messages are pinned) */}
+      {(() => {
+        const pinnedMsgs = pinnedMsgIds
+          .map((pid) => messages.find((m) => m.id === pid))
+          .filter((m): m is GroupChatMessage => Boolean(m));
+        if (pinnedMsgs.length === 0) {
+          return (
+            <div className="px-3.5 py-1.5 bg-[#EFE8F6] text-[10px] font-bold text-[#5B4196] text-center shrink-0">
+              {groupDesc ? `${groupDesc} · ` : ''}Затисни повідомлення, щоб відповісти або поставити реакцію
+            </div>
+          );
+        }
+        const safeIdx = activePinIdx % pinnedMsgs.length;
+        const currentPinned = pinnedMsgs[safeIdx];
+        const visibleDots = pinnedMsgs.slice(-5);
+        return (
+          <div className="relative bg-[#EFE8F6] border-b border-[#E4DAD0] shrink-0">
+            <div className="px-2.5 py-1.5 flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  jumpToMessage(currentPinned.id);
+                  if (pinnedMsgs.length > 1) {
+                    setActivePinIdx((i) => (i + 1) % pinnedMsgs.length);
+                  }
+                }}
+                className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer"
+              >
+                {/* Vertical dots indicator on the left */}
+                <div className="flex flex-col items-center justify-center gap-0.5 shrink-0 w-2">
+                  {visibleDots.map((pm) => (
+                    <span
+                      key={pm.id}
+                      className={`w-1.5 rounded-full transition-all ${
+                        pm.id === currentPinned.id ? 'h-2.5 bg-[#6C53A8]' : 'h-1 bg-[#6C53A8]/35'
+                      }`}
+                    />
+                  ))}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-[10px] font-extrabold text-[#5B4196] leading-tight truncate">
+                    Закріплено{pinnedMsgs.length > 1 ? ` ${safeIdx + 1}/${pinnedMsgs.length}` : ''} · {currentPinned.sender_name}
+                  </div>
+                  <div className="text-[11px] font-semibold text-[#3B3250] truncate">
+                    {currentPinned.text || (currentPinned.voice_url ? '🎤 Голосове' : '🖼️ Медіа')}
+                  </div>
+                </div>
+              </button>
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (pinnedMsgs.length > 1) {
+                      setShowPinnedList((v) => !v);
+                    } else {
+                      jumpToMessage(currentPinned.id);
+                    }
+                  }}
+                  title={pinnedMsgs.length > 1 ? 'Список закріплених повідомлень' : 'Перейти до закріпленого'}
+                  className={`w-7 h-7 rounded-full flex items-center justify-center cursor-pointer transition ${
+                    showPinnedList ? 'bg-[#6C53A8] text-white' : 'bg-[#6C53A8]/15 text-[#6C53A8] hover:bg-[#6C53A8]/25'
+                  }`}
+                >
+                  <Pin className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+            {showPinnedList && pinnedMsgs.length > 1 && (
+              <div className="max-h-44 overflow-y-auto border-t border-[#E4DAD0] divide-y divide-[#E4DAD0]/70 bg-[#F6F1FB]">
+                {pinnedMsgs.map((pm, idx) => (
+                  <div key={pm.id} className="flex items-center justify-between gap-2 px-3 py-2 hover:bg-[#EDE6F7]">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActivePinIdx(idx);
+                        jumpToMessage(pm.id);
+                        setShowPinnedList(false);
+                      }}
+                      className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer"
+                    >
+                      <Pin className="w-3 h-3 text-[#6C53A8] shrink-0" />
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[10px] font-extrabold text-[#5B4196] truncate">{pm.sender_name}</div>
+                        <div className="text-[11px] text-[#3B3250] truncate">
+                          {pm.text || (pm.voice_url ? '🎤 Голосове' : '🖼️ Медіа')}
+                        </div>
+                      </div>
+                    </button>
+                    {(isAdmin || initialGroup.creator_id === currentUserId) && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const res = await api.pinGroupMessage(initialGroup.id, pm.id);
+                          setPinnedMsgIds(res.pinned_msg_ids ?? []);
+                          if ((res.pinned_msg_ids ?? []).length <= 1) setShowPinnedList(false);
+                        }}
+                        title="Відкріпити"
+                        className="p-1 text-[#6F6680] hover:text-rose-500 cursor-pointer shrink-0"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {/* Messages */}
       <div
         ref={listRef}
         onScroll={(e) => {
-          if (newBelowCount > 0 && isNearBottom()) setNewBelowCount(0);
+          const nearBottom = isNearBottom();
+          setShowScrollDown(!nearBottom);
+          if (nearBottom) {
+            if (newBelowCount > 0) setNewBelowCount(0);
+            if (lastMsgIdRef.current > 0) saveLastRead(lastMsgIdRef.current);
+          }
           const el = e.currentTarget;
           if (el.scrollTop < 100 && messages.length > visibleCount) {
             const prevHeight = el.scrollHeight;
@@ -899,7 +1084,6 @@ export function GroupChatModal({
             return acc;
           }, {});
           const myReaction = reactions[String(currentUserId)];
-          const showMenu = activeActionMsgId === m.id;
 
           return (
             <div
@@ -909,6 +1093,15 @@ export function GroupChatModal({
                 isHighlighted ? 'ring-2 ring-[#F3B76B] bg-[#F3B76B]/15 p-1 -m-1' : ''
               }`}
             >
+              {unreadDividerMsgId === m.id && (
+                <div ref={unreadBannerRef} className="w-full flex items-center gap-2 py-1.5 mb-2">
+                  <div className="flex-1 h-px bg-[#6C53A8]/30" />
+                  <span className="px-3 py-1 rounded-full bg-[#EDE6F7] border border-[#6C53A8]/25 text-[11px] font-extrabold text-[#5B4196]">
+                    Непрочитані повідомлення
+                  </span>
+                  <div className="flex-1 h-px bg-[#6C53A8]/30" />
+                </div>
+              )}
               {!isMe && (
                 <button
                   type="button"
@@ -952,17 +1145,31 @@ export function GroupChatModal({
               )}
 
               <div className="relative max-w-[82%]">
+                {pinnedMsgIds.includes(m.id) && (
+                  <span
+                    title="Закріплене повідомлення"
+                    className="pointer-events-none absolute -top-2 -right-2 z-10 w-5 h-5 rounded-full bg-[#F3B76B] text-[#2B243A] shadow flex items-center justify-center border border-white/80"
+                  >
+                    <Pin className="w-2.5 h-2.5" />
+                  </span>
+                )}
 
                 <div
                   onClick={(e) => {
                     e.stopPropagation();
                     handleBubbleClick(m.id);
                   }}
-                  onPointerDown={() => handleMsgPointerDown(m.id)}
+                  onPointerDown={(e) => handleMsgPointerDown(m.id, e)}
+                  onPointerMove={handleMsgPointerMove}
                   onPointerUp={clearLongPress}
+                  onPointerCancel={clearLongPress}
                   onPointerLeave={clearLongPress}
                   onContextMenu={(e) => {
                     e.preventDefault();
+                    clearLongPress();
+                    menuAnchorRef.current = { x: e.clientX, y: e.clientY };
+                    menuOpenedAtRef.current = Date.now();
+                    haptic('medium');
                     setActiveActionMsgId(m.id);
                   }}
                   className={
@@ -1159,13 +1366,19 @@ export function GroupChatModal({
         <div ref={bottomRef} />
       </div>
 
-      {newBelowCount > 0 && (
+      {(showScrollDown || newBelowCount > 0) && (
         <button
           type="button"
           onClick={() => scrollToBottom(true)}
-          className="self-end mr-4 -mt-10 mb-2 z-20 px-3 py-1.5 rounded-full bg-[#6C53A8] text-white text-xs font-extrabold shadow-lg cursor-pointer active:scale-95 transition"
+          aria-label="Прокрутити вниз"
+          className="relative self-end mr-3.5 -mt-12 mb-2 z-20 w-10 h-10 rounded-full bg-[#6C53A8] hover:bg-[#5B4394] text-white shadow-lg flex items-center justify-center cursor-pointer active:scale-95 transition shrink-0"
         >
-          ↓ Нові ({newBelowCount})
+          <span className="text-base font-extrabold leading-none">↓</span>
+          {newBelowCount > 0 && (
+            <span className="absolute -top-1.5 -right-1 min-w-[20px] h-5 px-1 rounded-full bg-[#FF3D77] text-white text-[10px] font-extrabold flex items-center justify-center shadow">
+              {newBelowCount > 99 ? '99+' : newBelowCount}
+            </span>
+          )}
         </button>
       )}
 
@@ -1547,6 +1760,43 @@ export function GroupChatModal({
         </div>
       )}
 
+      {confirmDeleteMsgId !== null && (
+        <div
+          onClick={() => setConfirmDeleteMsgId(null)}
+          className="absolute inset-0 z-50 bg-[#1B1626]/88 flex items-center justify-center p-5"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-xs rounded-3xl bg-[#FBF7F2] border border-[#EAE1D7] p-5 shadow-2xl space-y-3 text-center"
+          >
+            <div className="text-base font-extrabold text-[#2B243A]">Видалити повідомлення?</div>
+            <p className="text-xs text-[#6F6680] leading-relaxed">
+              Повідомлення буде видалено з групового чату без можливості відновлення.
+            </p>
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteMsgId(null)}
+                className="py-2.5 rounded-xl border border-[#E4DAD0] text-xs font-extrabold text-[#6F6680] cursor-pointer"
+              >
+                Скасувати
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const id = confirmDeleteMsgId;
+                  setConfirmDeleteMsgId(null);
+                  handleDeleteMsg(id);
+                }}
+                className="py-2.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-xs font-extrabold cursor-pointer"
+              >
+                Видалити
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {lightboxState && (
         <ZoomableLightbox
           artworks={lightboxState.images}
@@ -1561,16 +1811,34 @@ export function GroupChatModal({
         if (!activeMsg) return null;
         const activeIsMe = activeMsg.sender_id === currentUserId;
         const activeMyReaction = (activeMsg.reactions ?? {})[String(currentUserId)];
+        const canPin = isAdmin || initialGroup.creator_id === currentUserId;
+        const canDelete = activeIsMe || isAdmin;
+        const actionCount =
+          1 +
+          (activeMsg.text ? 1 : 0) +
+          (activeIsMe && activeMsg.text ? 1 : 0) +
+          (canPin ? 1 : 0) +
+          (canDelete ? 1 : 0);
         return (
           <div
             onClick={() => {
-              if (Date.now() - menuOpenedAtRef.current < 450) return;
+              if (isMenuGhostClick()) return;
               setActiveActionMsgId(null);
             }}
-            className="absolute inset-0 z-40 bg-[#1B1626]/75 flex items-end justify-center p-4 pb-16 select-none"
+            className="absolute inset-0 z-40 bg-[#1B1626]/75 select-none"
             style={{ WebkitUserSelect: 'none', WebkitTouchCallout: 'none' }}
           >
-            <div onClick={(e) => e.stopPropagation()} className="w-full max-w-[260px] space-y-2 animate-menu-pop">
+            <div
+              onClickCapture={(e) => {
+                if (isMenuGhostClick()) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                }
+              }}
+              onClick={(e) => e.stopPropagation()}
+              style={getMenuPositionStyle(actionCount)}
+              className="space-y-2 animate-menu-pop"
+            >
               <div className="flex items-center justify-between px-2.5 py-1.5 rounded-full bg-[#2B243A] border border-white/15 shadow-2xl">
                 {REACTION_EMOJIS.map((em) => (
                   <button
@@ -1632,22 +1900,26 @@ export function GroupChatModal({
                   <button
                     type="button"
                     onClick={async () => {
-                      const nextPin = pinnedMsgId === activeMsg.id ? null : activeMsg.id;
                       setActiveActionMsgId(null);
-                      const res = await api.pinGroupMessage(initialGroup.id, nextPin);
-                      setPinnedMsgId(res.pinned_msg_id);
+                      const res = await api.pinGroupMessage(initialGroup.id, activeMsg.id);
+                      const nextIds = res.pinned_msg_ids ?? (res.pinned_msg_id ? [res.pinned_msg_id] : []);
+                      setPinnedMsgIds(nextIds);
+                      setActivePinIdx(Math.max(0, nextIds.length - 1));
                     }}
                     className="w-full px-4 py-3 flex items-center gap-3 hover:bg-white/10 text-left cursor-pointer"
                   >
                     <Pin className="w-4 h-4 text-[#F3B76B]" />
-                    <span>{pinnedMsgId === activeMsg.id ? 'Відкріпити' : 'Закріпити'}</span>
+                    <span>{pinnedMsgIds.includes(activeMsg.id) ? 'Відкріпити' : 'Закріпити'}</span>
                   </button>
                 )}
                 {(activeIsMe || isAdmin) && (
                   <button
                     type="button"
-                    onClick={() => handleDeleteMsg(activeMsg.id)}
-                    className="w-full px-4 py-3 flex items-center gap-3 hover:bg-rose-500/20 text-rose-300 text-left cursor-pointer"
+                    onClick={() => {
+                      setActiveActionMsgId(null);
+                      setConfirmDeleteMsgId(activeMsg.id);
+                    }}
+                    className="w-full px-4 py-3 flex items-center gap-3 hover:bg-rose-500/20 text-rose-300 text-left cursor-pointer border-t-2 border-white/15"
                   >
                     <Trash2 className="w-4 h-4" />
                     <span>Видалити</span>

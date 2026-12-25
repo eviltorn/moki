@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react';
+﻿import { useEffect, useRef, useState } from 'react';
 import { BionicText } from './BionicText';
 import {
   AnimatePresence,
@@ -30,6 +30,7 @@ import { CATEGORY_META, GENDER_OPTIONS } from '../constants';
 import { haptic } from '../telegram';
 import type { Application, CommunityPoll, User } from '../types';
 import { ChallengesPanel } from './ChallengesPanel';
+import { MonobankSupportCard, isFundCardHidden } from './MonobankSupportCard';
 import { ResumePanel } from './ResumePanel';
 
 interface Props {
@@ -92,8 +93,25 @@ export function FeedScreen({
     onChangeHomeMode?.(m);
   };
   const [flyDirection, setFlyDirection] = useState<'left' | 'right' | null>(null);
+  const swipesSinceFundRef = useRef(0);
+  const [showFundCard, setShowFundCard] = useState(false);
+
+  useEffect(() => {
+    const onShow = () => setShowFundCard(true);
+    window.addEventListener('moki:show-fund', onShow);
+    return () => window.removeEventListener('moki:show-fund', onShow);
+  }, []);
   const current = applications[0];
   const nextCard = applications[1];
+
+  const countSwipeForFund = () => {
+    if (user.is_patron || isFundCardHidden()) return;
+    swipesSinceFundRef.current += 1;
+    if (swipesSinceFundRef.current >= 25) {
+      swipesSinceFundRef.current = 0;
+      setShowFundCard(true);
+    }
+  };
 
   // Preload upcoming artworks in background so swipes & carousel taps are instant (0ms)
   useEffect(() => {
@@ -112,6 +130,7 @@ export function FeedScreen({
     if (!current) return;
     haptic('light');
     setFlyDirection('left');
+    countSwipeForFund();
     onSkip(current);
   };
 
@@ -119,6 +138,7 @@ export function FeedScreen({
     if (!current) return;
     haptic('medium');
     setFlyDirection('right');
+    countSwipeForFund();
     onRespond(current);
   };
 
@@ -290,6 +310,29 @@ export function FeedScreen({
                   </button>
                 </div>
               </motion.div>
+            ) : showFundCard ? (
+              <motion.div
+                key="monobank-fund-card"
+                initial={{ opacity: 0, scale: 0.94, y: 12 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.94, y: -12 }}
+                className="w-full max-w-[360px] max-h-full overflow-y-auto z-20 space-y-2.5"
+              >
+                <MonobankSupportCard
+                  user={user}
+                  dismissible
+                  compact
+                  showLogo
+                  onDismiss={() => setShowFundCard(false)}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowFundCard(false)}
+                  className="w-full py-2.5 rounded-full bg-[#6C53A8] text-white text-xs font-extrabold shadow-sm cursor-pointer active:scale-[0.98] transition"
+                >
+                  Продовжити перегляд анкет →
+                </button>
+              </motion.div>
             ) : current ? (
               applications
                 .slice(0, 2)
@@ -307,10 +350,12 @@ export function FeedScreen({
                       onToggleFavorite={() => onToggleFavorite(app)}
                       onSwipeLeft={() => {
                         setFlyDirection('left');
+                        countSwipeForFund();
                         onSkip(app);
                       }}
                       onSwipeRight={() => {
                         setFlyDirection('right');
+                        countSwipeForFund();
                         onRespond(app);
                       }}
                     />
@@ -366,7 +411,7 @@ export function FeedScreen({
         <div className="flex items-center justify-center gap-3.5 pt-3 shrink-0">
           <button
             onClick={() => onUndoSkip?.()}
-            disabled={!canUndo}
+            disabled={!canUndo || showFundCard}
             className="w-11 h-11 rounded-full bg-white border border-[#E4DAD0] text-[#5B4196] shadow-[0_4px_12px_rgba(43,36,58,0.1)] flex items-center justify-center hover:border-[#6C53A8] active:scale-90 disabled:opacity-40 transition cursor-pointer shrink-0"
             title="Повернути попередню анкету"
           >
@@ -375,7 +420,7 @@ export function FeedScreen({
 
           <button
             onClick={triggerSkip}
-            disabled={!current}
+            disabled={!current || showFundCard}
             className="w-14 h-14 rounded-full bg-[#E47982] text-white shadow-[0_6px_16px_rgba(228,121,130,0.4)] flex items-center justify-center hover:brightness-105 active:scale-90 disabled:opacity-40 transition cursor-pointer shrink-0"
             title="Далі"
           >
@@ -384,11 +429,11 @@ export function FeedScreen({
 
           <button
             onClick={() => {
-              if (!current) return;
+              if (!current || showFundCard) return;
               haptic('light');
               onToggleFavorite(current);
             }}
-            disabled={!current}
+            disabled={!current || showFundCard}
             className={`w-12 h-12 rounded-full shadow-[0_6px_16px_rgba(243,183,107,0.4)] flex items-center justify-center hover:brightness-105 active:scale-90 disabled:opacity-40 transition cursor-pointer shrink-0 ${
               current?.is_favorited ? 'bg-[#F3B76B] text-white' : 'bg-[#F8E7CE] text-[#D28A2E]'
             }`}
@@ -399,7 +444,7 @@ export function FeedScreen({
 
           <button
             onClick={triggerRespond}
-            disabled={!current}
+            disabled={!current || showFundCard}
             className="w-14 h-14 rounded-full bg-[#7A5EB8] text-white shadow-[0_6px_16px_rgba(122,94,184,0.45)] flex items-center justify-center hover:brightness-105 active:scale-90 disabled:opacity-40 transition cursor-pointer shrink-0"
             title="Відгукнутися"
           >

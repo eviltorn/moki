@@ -30,6 +30,8 @@ export interface User {
   show_nsfw: boolean;
   notifications_enabled: boolean;
   group_notifications_enabled?: boolean;
+  notify_news?: boolean;
+  bot_blocked?: boolean;
   bio: string;
   avatar_url: string;
   cover_url: string;
@@ -47,6 +49,8 @@ export interface User {
   is_bug_hunter?: boolean;
   is_idea_maker?: boolean;
   is_verified?: boolean;
+  premium_until?: string | null;
+  is_premium_active?: boolean;
   links_blocked?: boolean;
   last_active_at?: string;
   last_ip?: string;

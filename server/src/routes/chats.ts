@@ -367,12 +367,25 @@ export function registerChatRoutes(api: ApiRouter, ctx: RouteContext): void {
         ? Number(respRow.to_last_read_msg_id ?? 0)
         : Number(respRow.from_last_read_msg_id ?? 0);
 
+    const rawPinnedId = respRow.pinned_msg_id ? Number(respRow.pinned_msg_id) : null;
+    let pinnedMsgIds: number[] = [];
+    try {
+      const parsed = JSON.parse(String(respRow.pinned_msg_ids ?? '[]'));
+      if (Array.isArray(parsed)) {
+        pinnedMsgIds = parsed.map((n) => Number(n)).filter((n) => Number.isFinite(n) && n > 0);
+      }
+    } catch {
+      pinnedMsgIds = [];
+    }
+    if (pinnedMsgIds.length === 0 && rawPinnedId) pinnedMsgIds = [rawPinnedId];
+
     return c.json({
       response: enrichResponse(respRow, me.id),
       messages,
       peer_typing: peerTyping,
       peer_last_read_msg_id: peerLastReadMsgId,
-      pinned_msg_id: respRow.pinned_msg_id ? Number(respRow.pinned_msg_id) : null,
+      pinned_msg_id: pinnedMsgIds.length > 0 ? pinnedMsgIds[pinnedMsgIds.length - 1] : null,
+      pinned_msg_ids: pinnedMsgIds,
     });
   });
 
@@ -381,14 +394,40 @@ export function registerChatRoutes(api: ApiRouter, ctx: RouteContext): void {
     const responseId = Number(c.req.param('responseId'));
     const body = await c.req.json();
     const msgId = body.msg_id ? Number(body.msg_id) : null;
-    const respRow = db.prepare('SELECT from_user_id, to_user_id FROM responses WHERE id = ?').get(responseId) as
-      | { from_user_id: number; to_user_id: number }
+    const respRow = db
+      .prepare('SELECT from_user_id, to_user_id, pinned_msg_id, pinned_msg_ids FROM responses WHERE id = ?')
+      .get(responseId) as
+      | { from_user_id: number; to_user_id: number; pinned_msg_id: number | null; pinned_msg_ids: string | null }
       | undefined;
     if (!respRow || (respRow.from_user_id !== me.id && respRow.to_user_id !== me.id)) {
       return c.json({ error: 'Немає доступу' }, 403);
     }
-    db.prepare('UPDATE responses SET pinned_msg_id = ? WHERE id = ?').run(msgId, responseId);
-    return c.json({ pinned_msg_id: msgId });
+    let currentIds: number[] = [];
+    try {
+      const parsed = JSON.parse(String(respRow.pinned_msg_ids ?? '[]'));
+      if (Array.isArray(parsed)) {
+        currentIds = parsed.map((n) => Number(n)).filter((n) => Number.isFinite(n) && n > 0);
+      }
+    } catch {
+      currentIds = [];
+    }
+    if (currentIds.length === 0 && respRow.pinned_msg_id) currentIds = [Number(respRow.pinned_msg_id)];
+
+    let nextIds: number[];
+    if (msgId === null) {
+      nextIds = [];
+    } else if (currentIds.includes(msgId)) {
+      nextIds = currentIds.filter((id) => id !== msgId);
+    } else {
+      nextIds = [...currentIds, msgId].slice(-20);
+    }
+    const nextLatest = nextIds.length > 0 ? nextIds[nextIds.length - 1] : null;
+    db.prepare('UPDATE responses SET pinned_msg_id = ?, pinned_msg_ids = ? WHERE id = ?').run(
+      nextLatest,
+      JSON.stringify(nextIds),
+      responseId
+    );
+    return c.json({ pinned_msg_id: nextLatest, pinned_msg_ids: nextIds });
   });
 
   api.post('/chats/:responseId/typing', (c) => {

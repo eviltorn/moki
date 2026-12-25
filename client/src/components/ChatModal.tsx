@@ -88,11 +88,16 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
   const [newBelowCount, setNewBelowCount] = useState(0);
   const [peerTyping, setPeerTyping] = useState(false);
   const [peerLastReadMsgId, setPeerLastReadMsgId] = useState(0);
-  const [pinnedMsgId, setPinnedMsgId] = useState<number | null>(null);
+  const [pinnedMsgIds, setPinnedMsgIds] = useState<number[]>([]);
+  const [activePinIdx, setActivePinIdx] = useState(0);
+  const [showPinnedList, setShowPinnedList] = useState(false);
   const longPressTimer = useRef<number | null>(null);
   const lastTapRef = useRef<{ msgId: number; time: number }>({ msgId: 0, time: 0 });
   const didLongPress = useRef(false);
   const menuOpenedAtRef = useRef(0);
+  const menuAnchorRef = useRef<{ x: number; y: number } | null>(null);
+
+  const isMenuGhostClick = () => Date.now() - menuOpenedAtRef.current < 400;
 
   const clearLongPress = () => {
     if (longPressTimer.current !== null) {
@@ -101,15 +106,52 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
     }
   };
 
-  const handleMsgPointerDown = (msgId: number) => {
+  useEffect(() => {
+    const onGlobalEnd = () => clearLongPress();
+    window.addEventListener('pointerup', onGlobalEnd);
+    window.addEventListener('pointercancel', onGlobalEnd);
+    return () => {
+      clearLongPress();
+      window.removeEventListener('pointerup', onGlobalEnd);
+      window.removeEventListener('pointercancel', onGlobalEnd);
+    };
+  }, []);
+
+  const handleMsgPointerDown = (msgId: number, e: React.PointerEvent) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
     didLongPress.current = false;
+    menuAnchorRef.current = { x: e.clientX, y: e.clientY };
     clearLongPress();
     longPressTimer.current = window.setTimeout(() => {
       didLongPress.current = true;
       menuOpenedAtRef.current = Date.now();
       haptic('medium');
       setActiveReactionMsgId(msgId);
-    }, 650);
+    }, 600);
+  };
+
+  const handleMsgPointerMove = (e: React.PointerEvent) => {
+    if (longPressTimer.current === null || !menuAnchorRef.current) return;
+    if (Math.hypot(e.clientX - menuAnchorRef.current.x, e.clientY - menuAnchorRef.current.y) > 8) {
+      clearLongPress();
+    }
+  };
+
+  const getMenuPositionStyle = (actionCount: number): React.CSSProperties => {
+    const rect = modalRef.current?.getBoundingClientRect();
+    const containerW = rect ? rect.width : window.innerWidth;
+    const containerH = rect ? rect.height : window.innerHeight;
+    const menuW = Math.min(260, Math.max(200, containerW - 24));
+    const estH = 56 + actionCount * 44;
+    const sidePad = 12;
+    const topPad = 76;
+    const bottomPad = 16;
+    const anchor = menuAnchorRef.current;
+    const relX = anchor ? anchor.x - (rect?.left ?? 0) : containerW / 2;
+    const relY = anchor ? anchor.y - (rect?.top ?? 0) : containerH * 0.65;
+    const left = Math.max(sidePad, Math.min(relX - menuW / 2, containerW - menuW - sidePad));
+    const top = Math.max(topPad, Math.min(relY - estH - 16, containerH - estH - bottomPad));
+    return { position: 'absolute', left, top, width: menuW };
   };
 
   const handleMsgTap = (msgId: number) => {
@@ -132,23 +174,55 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
   const iSharedTg = isFromMe ? resp.from_shared_tg : resp.to_shared_tg;
   const peerSharedTg = isFromMe ? resp.to_shared_tg : resp.from_shared_tg;
 
+  const lastReadKey = `moki_last_read_chat_${resp.id}`;
+  const initialLastReadIdRef = useRef<number>(
+    (() => {
+      try {
+        const val = Number(localStorage.getItem(lastReadKey) || 0);
+        return Number.isFinite(val) && val > 0 ? val : 0;
+      } catch {
+        return 0;
+      }
+    })()
+  );
+  const savedLastReadRef = useRef<number>(initialLastReadIdRef.current);
+  const [unreadDividerMsgId, setUnreadDividerMsgId] = useState<number | null>(null);
+  const [showScrollDown, setShowScrollDown] = useState(false);
+  const unreadBannerRef = useRef<HTMLDivElement | null>(null);
+
+  const saveLastRead = (msgId: number) => {
+    if (msgId <= 0 || msgId <= savedLastReadRef.current) return;
+    savedLastReadRef.current = msgId;
+    try {
+      localStorage.setItem(lastReadKey, String(msgId));
+    } catch {
+      // Ignore storage errors
+    }
+  };
+
   const isNearBottom = () => {
     const el = listRef.current;
     if (!el) return true;
-    return el.scrollHeight - el.scrollTop - el.clientHeight < 150;
+    return el.scrollHeight - el.scrollTop - el.clientHeight < 140;
   };
 
   const initialScrolledRef = useRef(false);
 
   useLayoutEffect(() => {
     if (!initialScrolledRef.current && messages.length > 0 && listRef.current) {
-      listRef.current.scrollTop = listRef.current.scrollHeight;
+      const savedRead = initialLastReadIdRef.current;
+      const hasUnread = savedRead > 0 && messages.some((m) => m.id > savedRead && m.sender_id !== currentUser.id);
+      if (!hasUnread) {
+        listRef.current.scrollTop = listRef.current.scrollHeight;
+      }
       initialScrolledRef.current = true;
     }
-  }, [messages.length]);
+  }, [messages.length, currentUser.id]);
 
   const scrollToBottom = (smooth = true) => {
     setNewBelowCount(0);
+    setShowScrollDown(false);
+    if (lastMsgIdRef.current > 0) saveLastRead(lastMsgIdRef.current);
     if (!smooth && listRef.current) {
       listRef.current.scrollTop = listRef.current.scrollHeight;
       return;
@@ -170,7 +244,12 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
       setResp(data.response);
       setMessages(data.messages);
       setPeerTyping(Boolean(data.peer_typing));
-      setPinnedMsgId(data.pinned_msg_id ?? null);
+      const nextPins = Array.isArray(data.pinned_msg_ids)
+        ? data.pinned_msg_ids
+        : data.pinned_msg_id
+        ? [data.pinned_msg_id]
+        : [];
+      setPinnedMsgIds(nextPins);
       if (typeof data.peer_last_read_msg_id === 'number') {
         setPeerLastReadMsgId(data.peer_last_read_msg_id);
       }
@@ -179,14 +258,39 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
       const prevLastId = lastMsgIdRef.current;
       if (initial) {
         lastMsgIdRef.current = nextLastId;
-        scrollToBottom(false);
+        const savedRead = initialLastReadIdRef.current;
+        const firstUnread =
+          savedRead > 0 ? data.messages.find((m) => m.id > savedRead && m.sender_id !== currentUser.id) : undefined;
+        if (firstUnread) {
+          setUnreadDividerMsgId(firstUnread.id);
+          const unreadCnt = data.messages.filter((m) => m.id > savedRead && m.sender_id !== currentUser.id).length;
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+              if (unreadBannerRef.current && listRef.current) {
+                listRef.current.scrollTop = Math.max(0, unreadBannerRef.current.offsetTop - 12);
+              }
+              const near = isNearBottom();
+              setShowScrollDown(!near);
+              if (near) {
+                if (nextLastId > 0) saveLastRead(nextLastId);
+              } else if (unreadCnt > 0) {
+                setNewBelowCount(unreadCnt);
+              }
+            });
+          });
+        } else {
+          scrollToBottom(false);
+          if (nextLastId > 0) saveLastRead(nextLastId);
+        }
       } else if (nextLastId > prevLastId) {
         const addedCount = data.messages.filter((m) => m.id > prevLastId).length;
         lastMsgIdRef.current = nextLastId;
         if (wasNearBottom) {
           scrollToBottom(true);
+          saveLastRead(nextLastId);
         } else if (addedCount > 0) {
           setNewBelowCount((c) => c + addedCount);
+          setShowScrollDown(true);
         }
       }
     } catch {
@@ -529,36 +633,98 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
         Дабл-тап - ❤️ · Затисніть повідомлення - усі реакції · "Дати TG" зверху
       </div>
 
-      {/* Pinned Message Banner */}
+      {/* Pinned Message Banner (vertical dots on left, pin icon on right) */}
       {(() => {
-        const pinnedMsg = pinnedMsgId ? messages.find((m) => m.id === pinnedMsgId) : null;
-        if (!pinnedMsg) return null;
+        const pinnedMsgs = pinnedMsgIds
+          .map((pid) => messages.find((m) => m.id === pid))
+          .filter((m): m is ChatMessage => Boolean(m));
+        if (pinnedMsgs.length === 0) return null;
+        const safeIdx = activePinIdx % pinnedMsgs.length;
+        const currentPinned = pinnedMsgs[safeIdx];
+        const visibleDots = pinnedMsgs.slice(-5);
         return (
-          <div className="px-3.5 py-2 bg-[#EDE6F7] border-b border-[#E4DAD0] flex items-center justify-between gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => jumpToMessage(pinnedMsg.id)}
-              className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer"
-            >
-              <Pin className="w-3.5 h-3.5 text-[#6C53A8] shrink-0" />
-              <div className="min-w-0">
-                <div className="text-[10px] font-extrabold text-[#5B4196] leading-tight">Закріплене повідомлення</div>
-                <div className="text-[11px] text-[#3B3250] truncate">
-                  {pinnedMsg.text || '🖼️ Медіа'}
+          <div className="relative bg-[#EDE6F7] border-b border-[#E4DAD0] shrink-0">
+            <div className="px-2.5 py-1.5 flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  jumpToMessage(currentPinned.id);
+                  if (pinnedMsgs.length > 1) {
+                    setActivePinIdx((i) => (i + 1) % pinnedMsgs.length);
+                  }
+                }}
+                className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer"
+              >
+                <div className="flex flex-col items-center justify-center gap-0.5 shrink-0 w-2">
+                  {visibleDots.map((pm) => (
+                    <span
+                      key={pm.id}
+                      className={`w-1.5 rounded-full transition-all ${
+                        pm.id === currentPinned.id ? 'h-2.5 bg-[#6C53A8]' : 'h-1 bg-[#6C53A8]/35'
+                      }`}
+                    />
+                  ))}
                 </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-[10px] font-extrabold text-[#5B4196] leading-tight">
+                    Закріплене повідомлення{pinnedMsgs.length > 1 ? ` ${safeIdx + 1}/${pinnedMsgs.length}` : ''}
+                  </div>
+                  <div className="text-[11px] font-semibold text-[#3B3250] truncate">
+                    {currentPinned.text || '🖼️ Медіа'}
+                  </div>
+                </div>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (pinnedMsgs.length > 1) {
+                    setShowPinnedList((v) => !v);
+                  } else {
+                    jumpToMessage(currentPinned.id);
+                  }
+                }}
+                title={pinnedMsgs.length > 1 ? 'Список закріплених повідомлень' : 'Перейти до закріпленого'}
+                className={`w-7 h-7 rounded-full flex items-center justify-center cursor-pointer transition shrink-0 ${
+                  showPinnedList ? 'bg-[#6C53A8] text-white' : 'bg-[#6C53A8]/15 text-[#6C53A8] hover:bg-[#6C53A8]/25'
+                }`}
+              >
+                <Pin className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            {showPinnedList && pinnedMsgs.length > 1 && (
+              <div className="max-h-44 overflow-y-auto border-t border-[#E4DAD0] divide-y divide-[#E4DAD0]/70 bg-[#F6F1FB]">
+                {pinnedMsgs.map((pm, idx) => (
+                  <div key={pm.id} className="flex items-center justify-between gap-2 px-3 py-2 hover:bg-[#EDE6F7]">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActivePinIdx(idx);
+                        jumpToMessage(pm.id);
+                        setShowPinnedList(false);
+                      }}
+                      className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer"
+                    >
+                      <Pin className="w-3 h-3 text-[#6C53A8] shrink-0" />
+                      <div className="min-w-0 flex-1 text-[11px] text-[#3B3250] truncate">
+                        {pm.text || '🖼️ Медіа'}
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const res = await api.pinChatMessage(resp.id, pm.id);
+                        setPinnedMsgIds(res.pinned_msg_ids ?? []);
+                        if ((res.pinned_msg_ids ?? []).length <= 1) setShowPinnedList(false);
+                      }}
+                      title="Відкріпити"
+                      className="p-1 text-[#6F6680] hover:text-rose-500 cursor-pointer shrink-0"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
               </div>
-            </button>
-            <button
-              type="button"
-              onClick={async () => {
-                const res = await api.pinChatMessage(resp.id, null);
-                setPinnedMsgId(res.pinned_msg_id);
-              }}
-              title="Відкріпити"
-              className="p-1 text-[#6F6680] hover:text-rose-500 cursor-pointer shrink-0"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
+            )}
           </div>
         );
       })()}
@@ -567,10 +733,15 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
       <div
         ref={listRef}
         onScroll={() => {
-          if (newBelowCount > 0 && isNearBottom()) setNewBelowCount(0);
+          const nearBottom = isNearBottom();
+          setShowScrollDown(!nearBottom);
+          if (nearBottom) {
+            if (newBelowCount > 0) setNewBelowCount(0);
+            if (lastMsgIdRef.current > 0) saveLastRead(lastMsgIdRef.current);
+          }
         }}
         onClick={() => setActiveReactionMsgId(null)}
-        className="flex-1 overflow-y-auto px-3.5 py-3 space-y-2.5"
+        className="flex-1 overflow-y-auto px-3.5 py-3 space-y-2.5 relative"
       >
         {resp.message && (
           <div className="mx-auto max-w-[90%] rounded-2xl bg-[#EFE8F6] px-3.5 py-2 text-center text-xs text-[#4E3B7D]">
@@ -604,8 +775,6 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
               groupedReactions[emoji].count += 1;
               if (Number(uid) === currentUser.id) groupedReactions[emoji].mine = true;
             }
-            const showPicker = activeReactionMsgId === m.id;
-
             const imgs = m.image_urls && m.image_urls.length > 0 ? m.image_urls : m.image_url ? [m.image_url] : [];
             const isStickerUrl = (u?: string) => Boolean(u && (u.startsWith('/stickers/') || u.startsWith('/uploads/stickers/')));
             const isStickerOnly = imgs.length === 1 && isStickerUrl(imgs[0]) && !m.text && !m.reply_to;
@@ -619,30 +788,53 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
                   isHighlighted ? 'ring-2 ring-[#F3B76B] bg-[#F3B76B]/15 p-1 -m-1' : ''
                 }`}
               >
-                <div
-                  onPointerDown={() => handleMsgPointerDown(m.id)}
-                  onPointerUp={() => handleMsgTap(m.id)}
-                  onPointerCancel={clearLongPress}
-                  onPointerMove={clearLongPress}
-                  onContextMenu={(e) => {
-                    e.preventDefault();
-                    clearLongPress();
-                    haptic('medium');
-                    setActiveReactionMsgId(m.id);
-                  }}
-                  onClick={(e) => e.stopPropagation()}
-                  className={
-                    isStickerOnly
-                      ? 'select-none cursor-pointer transition active:scale-95'
-                      : `max-w-[82%] select-none text-left rounded-2xl text-sm leading-snug break-words cursor-pointer transition active:scale-[0.98] overflow-hidden ${
-                          imgs.length > 0 ? 'p-1.5' : 'px-3.5 py-2'
-                        } ${
-                          mine
-                            ? 'bg-[#6C53A8] text-white rounded-br-md'
-                            : 'bg-white border border-[#E6DDD2] text-[#2B243A] rounded-bl-md'
-                        }`
-                  }
-                >
+                {unreadDividerMsgId === m.id && (
+                  <div ref={unreadBannerRef} className="w-full flex items-center gap-2 py-1.5 mb-2">
+                    <div className="flex-1 h-px bg-[#6C53A8]/30" />
+                    <span className="px-3 py-1 rounded-full bg-[#EDE6F7] border border-[#6C53A8]/25 text-[11px] font-extrabold text-[#5B4196]">
+                      Непрочитані повідомлення
+                    </span>
+                    <div className="flex-1 h-px bg-[#6C53A8]/30" />
+                  </div>
+                )}
+                <div className="relative max-w-[82%]">
+                  {pinnedMsgIds.includes(m.id) && (
+                    <span
+                      title="Закріплене повідомлення"
+                      className="pointer-events-none absolute -top-2 -right-2 z-10 w-5 h-5 rounded-full bg-[#F3B76B] text-[#2B243A] shadow flex items-center justify-center border border-white/80"
+                    >
+                      <Pin className="w-2.5 h-2.5" />
+                    </span>
+                  )}
+                  <div
+                    onPointerDown={(e) => handleMsgPointerDown(m.id, e)}
+                    onPointerUp={() => handleMsgTap(m.id)}
+                    onPointerCancel={clearLongPress}
+                    onPointerMove={handleMsgPointerMove}
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      clearLongPress();
+                      menuAnchorRef.current = { x: e.clientX, y: e.clientY };
+                      menuOpenedAtRef.current = Date.now();
+                      haptic('medium');
+                      setActiveReactionMsgId(m.id);
+                    }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      clearLongPress();
+                    }}
+                    className={
+                      isStickerOnly
+                        ? 'select-none cursor-pointer transition active:scale-95'
+                        : `select-none text-left rounded-2xl text-sm leading-snug break-words cursor-pointer transition active:scale-[0.98] overflow-hidden ${
+                            imgs.length > 0 ? 'p-1.5' : 'px-3.5 py-2'
+                          } ${
+                            mine
+                              ? 'bg-[#6C53A8] text-white rounded-br-md'
+                              : 'bg-white border border-[#E6DDD2] text-[#2B243A] rounded-bl-md'
+                          }`
+                    }
+                  >
                   {isStickerOnly ? (
                     <div className="flex flex-col items-end">
                       <img
@@ -776,6 +968,7 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
                       </div>
                     </>
                   )}
+                  </div>
                 </div>
 
                 {/* Active Reaction Pills */}
@@ -808,13 +1001,19 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
         <div ref={bottomRef} />
       </div>
 
-      {newBelowCount > 0 && (
+      {(showScrollDown || newBelowCount > 0) && (
         <button
           type="button"
           onClick={() => scrollToBottom(true)}
-          className="self-end mr-4 -mt-10 mb-2 z-20 px-3 py-1.5 rounded-full bg-[#6C53A8] text-white text-xs font-extrabold shadow-lg cursor-pointer active:scale-95 transition"
+          aria-label="Прокрутити вниз"
+          className="relative self-end mr-3.5 -mt-12 mb-2 z-20 w-10 h-10 rounded-full bg-[#6C53A8] hover:bg-[#5B4394] text-white shadow-lg flex items-center justify-center cursor-pointer active:scale-95 transition shrink-0"
         >
-          ↓ Нові ({newBelowCount})
+          <span className="text-base font-extrabold leading-none">↓</span>
+          {newBelowCount > 0 && (
+            <span className="absolute -top-1.5 -right-1 min-w-[20px] h-5 px-1 rounded-full bg-[#FF3D77] text-white text-[10px] font-extrabold flex items-center justify-center shadow">
+              {newBelowCount > 99 ? '99+' : newBelowCount}
+            </span>
+          )}
         </button>
       )}
 
@@ -1061,16 +1260,27 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
         const activeMsg = messages.find((msg) => msg.id === activeReactionMsgId);
         if (!activeMsg) return null;
         const activeMine = activeMsg.sender_id === currentUser.id;
+        const actionCount = 2 + (activeMsg.text ? 1 : 0) + (activeMine && activeMsg.text ? 1 : 0);
         return (
           <div
             onClick={() => {
-              if (Date.now() - menuOpenedAtRef.current < 450) return;
+              if (isMenuGhostClick()) return;
               setActiveReactionMsgId(null);
             }}
-            className="absolute inset-0 z-40 bg-[#1B1626]/75 flex items-end justify-center p-4 pb-16 select-none"
+            className="absolute inset-0 z-40 bg-[#1B1626]/75 select-none"
             style={{ WebkitUserSelect: 'none', WebkitTouchCallout: 'none' }}
           >
-            <div onClick={(e) => e.stopPropagation()} className="w-full max-w-[260px] space-y-2 animate-menu-pop">
+            <div
+              onClickCapture={(e) => {
+                if (isMenuGhostClick()) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                }
+              }}
+              onClick={(e) => e.stopPropagation()}
+              style={getMenuPositionStyle(actionCount)}
+              className="space-y-2 animate-menu-pop"
+            >
               <div className="flex items-center justify-between px-2.5 py-1.5 rounded-full bg-[#2B243A] border border-white/15 shadow-2xl">
                 {REACTION_EMOJIS.map((emoji) => (
                   <button
@@ -1131,15 +1341,16 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
                 <button
                   type="button"
                   onClick={async () => {
-                    const nextPin = pinnedMsgId === activeMsg.id ? null : activeMsg.id;
                     setActiveReactionMsgId(null);
-                    const res = await api.pinChatMessage(resp.id, nextPin);
-                    setPinnedMsgId(res.pinned_msg_id);
+                    const res = await api.pinChatMessage(resp.id, activeMsg.id);
+                    const nextIds = res.pinned_msg_ids ?? (res.pinned_msg_id ? [res.pinned_msg_id] : []);
+                    setPinnedMsgIds(nextIds);
+                    setActivePinIdx(Math.max(0, nextIds.length - 1));
                   }}
                   className="w-full px-4 py-3 flex items-center gap-3 hover:bg-white/10 text-left cursor-pointer"
                 >
                   <Pin className="w-4 h-4 text-[#F3B76B]" />
-                  <span>{pinnedMsgId === activeMsg.id ? 'Відкріпити' : 'Закріпити'}</span>
+                  <span>{pinnedMsgIds.includes(activeMsg.id) ? 'Відкріпити' : 'Закріпити'}</span>
                 </button>
               </div>
             </div>

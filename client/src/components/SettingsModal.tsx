@@ -1,12 +1,13 @@
 ﻿import { useEffect, useState } from 'react';
 import { ImageCropModal } from './ImageCropModal';
 import { motion } from 'framer-motion';
-import { BookOpen, Coffee, ExternalLink, ImagePlus, MessageSquareHeart, Moon, Share2, Snowflake, Sparkles, Sun, X } from 'lucide-react';
+import { BookOpen, ExternalLink, ImagePlus, MessageSquareHeart, Moon, Share2, Snowflake, Sparkles, Sun, X } from 'lucide-react';
 import { api } from '../api';
-import { PATCH_NOTES, SUPPORT_JAR_URL } from '../constants';
-import { openExternalLink, openTelegramChat } from '../telegram';
+import { PATCH_NOTES } from '../constants';
+import { openTelegramChat } from '../telegram';
 import type { User } from '../types';
 import { BionicText, setBionicReading, useBionicReading } from './BionicText';
+import { MonobankSupportCard } from './MonobankSupportCard';
 
 interface Props {
   user: User;
@@ -49,6 +50,7 @@ export function SettingsModal({
   const [groupNotificationsEnabled, setGroupNotificationsEnabled] = useState(
     user.group_notifications_enabled ?? true
   );
+  const [notifyNews, setNotifyNews] = useState(user.notify_news !== false);
   const [showChangelog, setShowChangelog] = useState(false);
   const [patchNotes, setPatchNotes] = useState<{ version: string; date: string; title?: string; items: string[] }[]>(
     () => PATCH_NOTES.map((p) => ({ ...p, items: [...p.items] }))
@@ -317,6 +319,21 @@ export function SettingsModal({
               />
             </label>
           )}
+          <label className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-white border border-[#E4DAD0] cursor-pointer">
+            <div>
+              <div className="text-xs font-extrabold text-[#2B243A]">Отримувати новини та оновлення в боті Moki</div>
+              <div className="text-[10px] text-[#6F6680]">Важливі анонси, нові фічі та патчноути спільноти</div>
+            </div>
+            <input
+              type="checkbox"
+              checked={notifyNews}
+              onChange={(e) => {
+                setNotifyNews(e.target.checked);
+                onUpdateUser({ notify_news: e.target.checked });
+              }}
+              className="w-4 h-4 accent-[#6C53A8] shrink-0"
+            />
+          </label>
           <label className="flex items-center justify-between p-3.5 rounded-2xl bg-white border border-[#E4DAD0] cursor-pointer">
             <span className="text-xs font-extrabold text-[#2B243A]">Показувати статус "Онлайн"</span>
             <input
@@ -406,25 +423,7 @@ export function SettingsModal({
           </button>
 
           {/* Support Project (Monobank Jar) */}
-          <button
-            type="button"
-            onClick={() => openExternalLink(SUPPORT_JAR_URL)}
-            className="w-full p-3.5 rounded-2xl bg-white border border-[#E4DAD0] hover:border-[#6C53A8]/60 text-left space-y-2.5 transition cursor-pointer"
-          >
-            <div className="flex items-start gap-2.5">
-              <Coffee className="w-4 h-4 text-[#FF5468] shrink-0 mt-0.5" />
-              <div className="text-xs">
-                <div className="font-extrabold text-[#2B243A]">Підтримка проєкту MOKI</div>
-                <p className="text-[#6F6680] mt-0.5 leading-snug">
-                  MOKI працює безкоштовно і без реклами. Донати на банку йдуть на оплату сервера та розвиток спільноти.
-                </p>
-              </div>
-            </div>
-            <div className="w-full py-2.5 rounded-xl bg-[#2B243A] text-white font-extrabold text-xs flex items-center justify-center gap-1.5">
-              <span>Підтримати на Monobank</span>
-              <ExternalLink className="w-3.5 h-3.5 text-[#F3B76B]" />
-            </div>
-          </button>
+          <MonobankSupportCard user={user} />
         </div>
       </div>
 

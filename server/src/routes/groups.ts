@@ -543,15 +543,28 @@ export function registerGroupRoutes(api: ApiRouter, ctx: RouteContext): void {
         .get(gid, me.id) as { mid: number }
     ).mid;
 
+    const rawPinnedId = (g as Record<string, unknown>).pinned_msg_id
+      ? Number((g as Record<string, unknown>).pinned_msg_id)
+      : null;
+    let pinnedMsgIds: number[] = [];
+    try {
+      const parsed = JSON.parse(String((g as Record<string, unknown>).pinned_msg_ids ?? '[]'));
+      if (Array.isArray(parsed)) {
+        pinnedMsgIds = parsed.map((n) => Number(n)).filter((n) => Number.isFinite(n) && n > 0);
+      }
+    } catch {
+      pinnedMsgIds = [];
+    }
+    if (pinnedMsgIds.length === 0 && rawPinnedId) pinnedMsgIds = [rawPinnedId];
+
     return c.json({
       group: {
         id: gid,
         title: String(g.title ?? ''),
         description: String(g.description ?? ''),
         is_news: Boolean((g as Record<string, unknown>).is_news),
-        pinned_msg_id: (g as Record<string, unknown>).pinned_msg_id
-          ? Number((g as Record<string, unknown>).pinned_msg_id)
-          : null,
+        pinned_msg_id: pinnedMsgIds.length > 0 ? pinnedMsgIds[pinnedMsgIds.length - 1] : null,
+        pinned_msg_ids: pinnedMsgIds,
         member_count: members.length,
         message_count: totalMessageCount,
       },
@@ -562,20 +575,44 @@ export function registerGroupRoutes(api: ApiRouter, ctx: RouteContext): void {
     });
   });
 
-  api.post('/groups/:id/pin', async (c) => {
+  api.post('/groups/:id/pin-message', async (c) => {
     const me = c.get('user');
     const gid = Number(c.req.param('id'));
     const body = await c.req.json();
     const msgId = body.msg_id ? Number(body.msg_id) : null;
-    const g = db.prepare('SELECT id, creator_id FROM group_chats WHERE id = ?').get(gid) as
-      | { id: number; creator_id: number }
+    const g = db.prepare('SELECT id, creator_id, pinned_msg_id, pinned_msg_ids FROM group_chats WHERE id = ?').get(gid) as
+      | { id: number; creator_id: number; pinned_msg_id: number | null; pinned_msg_ids: string | null }
       | undefined;
     if (!g) return c.json({ error: 'Групу не знайдено' }, 404);
     if (!me.is_admin && g.creator_id !== me.id) {
       return c.json({ error: 'Закріплювати повідомлення можуть лише адміни або творець чату' }, 403);
     }
-    db.prepare('UPDATE group_chats SET pinned_msg_id = ? WHERE id = ?').run(msgId, gid);
-    return c.json({ pinned_msg_id: msgId });
+    let currentIds: number[] = [];
+    try {
+      const parsed = JSON.parse(String(g.pinned_msg_ids ?? '[]'));
+      if (Array.isArray(parsed)) {
+        currentIds = parsed.map((n) => Number(n)).filter((n) => Number.isFinite(n) && n > 0);
+      }
+    } catch {
+      currentIds = [];
+    }
+    if (currentIds.length === 0 && g.pinned_msg_id) currentIds = [Number(g.pinned_msg_id)];
+
+    let nextIds: number[];
+    if (msgId === null) {
+      nextIds = [];
+    } else if (currentIds.includes(msgId)) {
+      nextIds = currentIds.filter((id) => id !== msgId);
+    } else {
+      nextIds = [...currentIds, msgId].slice(-20);
+    }
+    const nextLatest = nextIds.length > 0 ? nextIds[nextIds.length - 1] : null;
+    db.prepare('UPDATE group_chats SET pinned_msg_id = ?, pinned_msg_ids = ? WHERE id = ?').run(
+      nextLatest,
+      JSON.stringify(nextIds),
+      gid
+    );
+    return c.json({ pinned_msg_id: nextLatest, pinned_msg_ids: nextIds });
   });
 
   api.post('/groups/:id/typing', (c) => {
