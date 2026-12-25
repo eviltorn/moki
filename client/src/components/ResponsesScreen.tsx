@@ -1,4 +1,4 @@
-﻿import { useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import { BellOff, Briefcase, Check, ImagePlus, Lock, MessageCircle, Pin, Plus, Shield, Star, User as UserIcon, Users, X } from 'lucide-react';
 import { api } from '../api';
 import type { AppResponse, GroupChat, User } from '../types';
@@ -96,6 +96,45 @@ export function ResponsesScreen({
   const [tab, setTab] = useState<'chats' | 'groups' | 'blogs' | 'requests'>(() =>
     totalUnread > 0 ? 'chats' : pendingCount > 0 ? 'requests' : chats.length > 0 ? 'chats' : 'requests'
   );
+  const [blogsCount, setBlogsCount] = useState(0);
+  const [newBlogsCount, setNewBlogsCount] = useState(0);
+  const [latestBlogId, setLatestBlogId] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    api
+      .getBlogs({ filter: 'all' })
+      .then((res) => {
+        if (!active) return;
+        const list = res.posts ?? [];
+        setBlogsCount(list.length);
+        const maxId = list.reduce((mx, p) => (p.id > mx ? p.id : mx), 0);
+        setLatestBlogId(maxId);
+        let lastSeen = 0;
+        try {
+          lastSeen = Number(localStorage.getItem('moki_blogs_last_seen_id') || 0);
+        } catch {
+          lastSeen = 0;
+        }
+        if (tab === 'blogs') {
+          if (maxId > 0) {
+            try {
+              localStorage.setItem('moki_blogs_last_seen_id', String(maxId));
+            } catch {
+              // Ignore
+            }
+          }
+          setNewBlogsCount(0);
+        } else {
+          const unseen = list.filter((p) => p.id > lastSeen && p.author_id !== currentUser.id).length;
+          setNewBlogsCount(unseen);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [currentUser.id, tab]);
   const [showCreateGroup, setShowCreateGroup] = useState(false);
   const [newGroupTitle, setNewGroupTitle] = useState('');
   const [newGroupDesc, setNewGroupDesc] = useState('');
@@ -201,12 +240,37 @@ export function ResponsesScreen({
           </button>
 
           <button
-            onClick={() => setTab('blogs')}
+            onClick={() => {
+              setTab('blogs');
+              setNewBlogsCount(0);
+              if (latestBlogId > 0) {
+                try {
+                  localStorage.setItem('moki_blogs_last_seen_id', String(latestBlogId));
+                } catch {
+                  // Ignore
+                }
+              }
+            }}
             className={`py-2 rounded-xl text-[11px] font-extrabold transition flex items-center justify-center gap-1 cursor-pointer ${
               tab === 'blogs' ? 'bg-[#6C53A8] text-white shadow-sm' : 'text-[#5B4196]'
             }`}
           >
             <span>Блоги</span>
+            {newBlogsCount > 0 ? (
+              <span className="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-[#FF4F79] text-white">
+                {newBlogsCount > 9 ? '9+' : `+${newBlogsCount}`}
+              </span>
+            ) : (
+              blogsCount > 0 && (
+                <span
+                  className={`px-1.5 py-0.5 rounded-full text-[9px] font-extrabold ${
+                    tab === 'blogs' ? 'bg-white/25 text-white' : 'bg-[#6C53A8] text-white'
+                  }`}
+                >
+                  {blogsCount}
+                </span>
+              )
+            )}
           </button>
 
           <button

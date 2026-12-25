@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   BadgeCheck,
@@ -22,6 +22,7 @@ import type { ArtChallenge, ChallengeEntry, ChallengePrompt, User } from '../typ
 import { getActiveProfileSkin } from '../utils/profileSkins';
 import { BionicText } from './BionicText';
 import { ZoomableLightbox } from './ZoomableLightbox';
+import { RichText, RichTextToolbar } from './RichText';
 
 interface Props {
   user: User;
@@ -133,6 +134,8 @@ export function ChallengesPanel({ user, onOpenUserProfile }: Props) {
   const [newIsBlind, setNewIsBlind] = useState(true);
   const [newTitle, setNewTitle] = useState('');
   const [newDesc, setNewDesc] = useState('');
+  const challengeDescRef = useRef<HTMLTextAreaElement | null>(null);
+  const promptDescRef = useRef<HTMLTextAreaElement | null>(null);
   const [newTag, setNewTag] = useState('');
   const [newEndsAt, setNewEndsAt] = useState('7');
   const [newCover, setNewCover] = useState('');
@@ -495,7 +498,14 @@ export function ChallengesPanel({ user, onOpenUserProfile }: Props) {
             className="w-full px-3 py-2 rounded-xl bg-white border border-[#E4DAD0] text-xs font-bold focus:outline-none focus:border-[#6C53A8]"
           />
 
+          <RichTextToolbar
+            textareaRef={challengeDescRef}
+            value={newDesc}
+            onChange={setNewDesc}
+            maxLength={800}
+          />
           <textarea
+            ref={challengeDescRef}
             value={newDesc}
             onChange={(e) => setNewDesc(e.target.value)}
             placeholder={
@@ -824,7 +834,7 @@ export function ChallengesPanel({ user, onOpenUserProfile }: Props) {
 
                   {ch.description && (
                     <p className="text-xs text-[#4A415D] leading-relaxed whitespace-pre-line">
-                      <BionicText text={ch.description} />
+                      <RichText text={ch.description} />
                     </p>
                   )}
 
@@ -909,7 +919,14 @@ export function ChallengesPanel({ user, onOpenUserProfile }: Props) {
                         maxLength={100}
                         className="w-full px-3 py-2 rounded-xl bg-white border border-[#EAE1D7] text-xs font-bold"
                       />
+                      <RichTextToolbar
+                        textareaRef={promptDescRef}
+                        value={promptDesc}
+                        onChange={setPromptDesc}
+                        maxLength={600}
+                      />
                       <textarea
+                        ref={promptDescRef}
                         value={promptDesc}
                         onChange={(e) => setPromptDesc(e.target.value)}
                         placeholder="Короткий опис або підказка..."
@@ -977,7 +994,9 @@ export function ChallengesPanel({ user, onOpenUserProfile }: Props) {
                         <span className="text-xs font-extrabold text-[#2B243A]">{activePrompt.title}</span>
                       </div>
                       {activePrompt.description && (
-                        <p className="text-xs text-[#4A415D] whitespace-pre-line">{activePrompt.description}</p>
+                        <p className="text-xs text-[#4A415D] whitespace-pre-line">
+                          <RichText text={activePrompt.description} />
+                        </p>
                       )}
                       {activePrompt.reference_urls.length > 0 && (
                         <div
@@ -1038,7 +1057,7 @@ export function ChallengesPanel({ user, onOpenUserProfile }: Props) {
                                     🎨 {promptEntries.length}
                                   </span>
                                 </div>
-                                {p.description && <p className="text-[11px] text-[#5E5470]">{p.description}</p>}
+                                {p.description && <p className="text-[11px] text-[#5E5470]"><RichText text={p.description} /></p>}
                                 {p.reference_urls.length > 0 && (
                                   <div className="space-y-1">
                                     <div className="text-[9px] font-extrabold uppercase text-[#8C829E]">Референси</div>
@@ -1556,7 +1575,7 @@ export function ChallengesPanel({ user, onOpenUserProfile }: Props) {
                   <h3 className="text-sm font-extrabold text-[#2B243A]">{ch.title}</h3>
                   {ch.description && (
                     <p className="text-xs text-[#5E5470] line-clamp-2">
-                      <BionicText text={ch.description} />
+                      <RichText text={ch.description} plainPreview />
                     </p>
                   )}
 

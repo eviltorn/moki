@@ -330,3 +330,48 @@ h1 {
 .animate-menu-pop {
   animation: menu-pop 0.16s cubic-bezier(0.2, 0.9, 0.3, 1);
 }
+
+/* RichText color presets (light + dark theme readable) */
+.moki-rt-yellow { color: #B45309 !important; }
+.moki-rt-red { color: #DC2626 !important; }
+.moki-rt-blue { color: #0284C7 !important; }
+.moki-rt-lime { color: #16A34A !important; }
+.moki-rt-pink { color: #DB2777 !important; }
+
+.theme-dark .moki-rt-yellow { color: #FDE047 !important; }
+.theme-dark .moki-rt-red { color: #FB7185 !important; }
+.theme-dark .moki-rt-blue { color: #38BDF8 !important; }
+.theme-dark .moki-rt-lime { color: #84CC16 !important; }
+.theme-dark .moki-rt-pink { color: #F472B6 !important; }
+
+@keyframes moki-wave-char {
+  0%, 72%, 100% {
+    transform: translateY(0) scale(1);
+  }
+  18% {
+    transform: translateY(-2.5px) scale(1.18);
+  }
+  36% {
+    transform: translateY(0) scale(1);
+  }
+}
+
+.moki-wave-char {
+  display: inline-block;
+  animation: moki-wave-char 2.2s ease-in-out infinite;
+  will-change: transform;
+}
+
+.moki-rt-quote {
+  display: block;
+  margin: 6px 0;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border-left: 3px solid #6C53A8;
+  background-color: #EFE8F6;
+}
+
+.theme-dark .moki-rt-quote {
+  border-left-color: #9A7FE0 !important;
+  background-color: #2B243A !important;
+}
