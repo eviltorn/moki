@@ -75,6 +75,9 @@ function enrichBlogPosts(rows: Record<string, unknown>[], currentUserId: number)
     const followRow = db
       .prepare('SELECT 1 FROM user_follows WHERE follower_id = ? AND following_id = ?')
       .get(currentUserId, authorId);
+    const viewsRow = db
+      .prepare('SELECT COUNT(*) AS cnt FROM blog_post_views WHERE post_id = ?')
+      .get(postId) as { cnt: number } | undefined;
 
     const images = parseImagesJson(r.images, r.image_url);
 
@@ -94,6 +97,7 @@ function enrichBlogPosts(rows: Record<string, unknown>[], currentUserId: number)
       created_at: String(r.created_at ?? ''),
       updated_at: String(r.updated_at ?? ''),
       comments_count: Number(commentsCountRow?.cnt ?? 0),
+      views_count: Number(viewsRow?.cnt ?? 0),
       is_following_author: Boolean(followRow),
       reactions: reactionRows.map((rr) => ({
         emoji: rr.emoji,
@@ -157,6 +161,7 @@ export function registerBlogRoutes(api: ApiRouter): void {
     const row = db.prepare('SELECT * FROM blog_posts WHERE id = ?').get(postId) as Record<string, unknown> | undefined;
     if (!row) return c.json({ error: 'Пост не знайдено' }, 404);
 
+    db.prepare('INSERT OR IGNORE INTO blog_post_views (post_id, user_id) VALUES (?, ?)').run(postId, user.id);
     const [post] = enrichBlogPosts([row], user.id);
 
     const commentRows = db

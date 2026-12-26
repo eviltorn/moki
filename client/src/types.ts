@@ -212,6 +212,7 @@ export interface GroupChatMember {
   is_online: boolean;
   is_typing?: boolean;
   is_admin: boolean;
+  is_verified?: boolean;
   active_skin?: string;
 }
 
@@ -222,6 +223,7 @@ export interface GroupChatMessage {
   sender_name: string;
   sender_avatar: string;
   sender_is_admin: boolean;
+  sender_verified?: boolean;
   sender_active_skin?: string;
   text: string;
   image_url?: string;
@@ -434,6 +436,7 @@ export interface BlogPost {
   created_at: string;
   updated_at: string;
   comments_count: number;
+  views_count?: number;
   is_following_author: boolean;
   reactions: { emoji: string; count: number; reacted: boolean }[];
 }

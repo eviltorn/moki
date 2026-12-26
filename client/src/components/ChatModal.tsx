@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowLeft, Check, CheckCheck, ExternalLink, ImagePlus, Lock, Pencil, Pin, Reply, Send, Share2, Smile, Trash2, X } from 'lucide-react';
+import { ArrowLeft, BadgeCheck, Check, CheckCheck, ExternalLink, ImagePlus, Lock, Pencil, Pin, Reply, Send, Share2, Smile, Trash2, X } from 'lucide-react';
 import { api } from '../api';
 import { haptic, hapticSuccess, openTelegramChat } from '../telegram';
 import type { AppResponse, ChatMessage, User } from '../types';
@@ -554,7 +554,10 @@ export function ChatModal({ response: initialResponse, currentUser, zClass = 'z-
               />
             </div>
             <div className="min-w-0">
-              <div className="text-sm font-extrabold truncate">{peer?.display_name ?? 'Митець'}</div>
+              <div className="flex items-center gap-1 min-w-0">
+                <span className="text-sm font-extrabold truncate">{peer?.display_name ?? 'Митець'}</span>
+                {peer?.is_verified && <BadgeCheck className="w-4 h-4 text-sky-400 shrink-0" />}
+              </div>
               <div className="text-[10px] text-white/75 truncate">
                 {peerTyping ? (
                   <span className="text-emerald-300 font-extrabold animate-pulse">друкує...</span>

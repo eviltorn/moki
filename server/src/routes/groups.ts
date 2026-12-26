@@ -3,6 +3,7 @@ import {
   db,
   getKyivTodayParts,
   getUserById,
+  isPremiumActive,
 } from '../db.js';
 import { notifyUser } from '../bot.js';
 import { containsLinksOrMentions } from '../moderation.js';
@@ -419,7 +420,7 @@ export function registerGroupRoutes(api: ApiRouter, ctx: RouteContext): void {
     const rows = db
       .prepare(
         `SELECT * FROM (
-           SELECT m.*, u.display_name as sender_name, u.avatar_url as sender_avatar, u.role as sender_role, u.is_admin as sender_is_admin, u.active_skin as sender_active_skin, u.pinned_badges as sender_pinned_badges, u.ach_astroart as sender_ach_astroart
+           SELECT m.*, u.display_name as sender_name, u.avatar_url as sender_avatar, u.role as sender_role, u.is_admin as sender_is_admin, u.is_verified as sender_verified, u.premium_until as sender_premium_until, u.active_skin as sender_active_skin, u.pinned_badges as sender_pinned_badges, u.ach_astroart as sender_ach_astroart
            FROM group_chat_messages m
            LEFT JOIN users u ON u.id = m.sender_id
            WHERE m.group_id = ?
@@ -460,6 +461,13 @@ export function registerGroupRoutes(api: ApiRouter, ctx: RouteContext): void {
         sender_avatar: isBot ? '/artlink_logo.svg' : String(m.sender_avatar ?? '/artlink_logo.svg'),
         sender_is_admin:
           isBot || Boolean(m.sender_is_admin) || String(m.sender_role) === 'owner' || String(m.sender_role) === 'moderator',
+        sender_verified:
+          !isBot &&
+          isPremiumActive({
+            role: m.sender_role,
+            is_verified: m.sender_verified,
+            premium_until: m.sender_premium_until,
+          }),
         sender_active_skin: isBot
           ? ''
           : resolveChatSkin(m.sender_active_skin, m.sender_pinned_badges, m.sender_ach_astroart),
@@ -485,7 +493,7 @@ export function registerGroupRoutes(api: ApiRouter, ctx: RouteContext): void {
 
     const memberRows = db
       .prepare(
-        `SELECT u.id, u.display_name, u.avatar_url, u.last_seen_at, u.role, u.is_admin, u.active_skin, u.pinned_badges, u.ach_astroart
+        `SELECT u.id, u.display_name, u.avatar_url, u.last_seen_at, u.role, u.is_admin, u.is_verified, u.premium_until, u.active_skin, u.pinned_badges, u.ach_astroart
          FROM group_chat_members gm
          JOIN users u ON u.id = gm.user_id
          WHERE gm.group_id = ? AND u.is_banned = 0`
@@ -522,6 +530,7 @@ export function registerGroupRoutes(api: ApiRouter, ctx: RouteContext): void {
           is_online: isOnline,
           is_typing: typingSet.has(uid),
           is_admin: Boolean(u.is_admin) || String(u.role) === 'owner' || String(u.role) === 'moderator',
+          is_verified: isPremiumActive(u),
           active_skin: resolveChatSkin(u.active_skin, u.pinned_badges, u.ach_astroart),
         };
       })

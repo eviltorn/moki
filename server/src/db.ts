@@ -399,6 +399,12 @@ db.exec(`
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     PRIMARY KEY (post_id, user_id, emoji)
   );
+  CREATE TABLE IF NOT EXISTS blog_post_views (
+    post_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (post_id, user_id)
+  );
   CREATE TABLE IF NOT EXISTS user_follows (
     follower_id INTEGER NOT NULL,
     following_id INTEGER NOT NULL,

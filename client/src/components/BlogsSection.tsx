@@ -3,6 +3,7 @@ import {
   BadgeCheck,
   ChevronDown,
   ChevronUp,
+  Eye,
   ImagePlus,
   MessageCircle,
   Pencil,
@@ -136,6 +137,9 @@ export function BlogsSection({ currentUser, onOpenUserProfile }: Props) {
     try {
       const res = await api.getBlogPost(postId);
       setActivePost(res.post);
+      setPosts((prev) =>
+        prev.map((p) => (p.id === res.post.id ? { ...p, views_count: res.post.views_count } : p))
+      );
       setComments(res.comments);
       setMoreFromAuthor(res.more_from_author);
       setAuthorStats(res.author_stats);
@@ -499,10 +503,16 @@ export function BlogsSection({ currentUser, onOpenUserProfile }: Props) {
                       </button>
                     ))}
                   </div>
-                  <span className="inline-flex items-center gap-1 font-bold">
-                    <MessageCircle className="w-3.5 h-3.5" />
-                    {post.comments_count}
-                  </span>
+                  <div className="inline-flex items-center gap-3 font-bold shrink-0">
+                    <span className="inline-flex items-center gap-1" title="Перегляди">
+                      <Eye className="w-3.5 h-3.5" />
+                      {post.views_count ?? 0}
+                    </span>
+                    <span className="inline-flex items-center gap-1" title="Коментарі">
+                      <MessageCircle className="w-3.5 h-3.5" />
+                      {post.comments_count}
+                    </span>
+                  </div>
                 </div>
               </div>
             );

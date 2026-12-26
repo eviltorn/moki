@@ -1,5 +1,5 @@
 ﻿import { useEffect, useState } from 'react';
-import { BellOff, Briefcase, Check, ImagePlus, Lock, MessageCircle, Pin, Plus, Shield, Star, User as UserIcon, Users, X } from 'lucide-react';
+import { BadgeCheck, BellOff, Briefcase, Check, ImagePlus, Lock, MessageCircle, Pin, Plus, Shield, Star, User as UserIcon, Users, X } from 'lucide-react';
 import { api } from '../api';
 import type { AppResponse, GroupChat, User } from '../types';
 import { BionicText } from './BionicText';
@@ -356,6 +356,7 @@ export function ResponsesScreen({
                         <span className="font-extrabold text-[#2B243A] text-sm truncate">
                           {peer?.display_name ?? 'Митець'}
                         </span>
+                        {peer?.is_verified && <BadgeCheck className="w-3.5 h-3.5 text-sky-400 shrink-0" />}
                         {isTech && (
                           <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-rose-500/20 text-rose-500 text-[9px] font-extrabold shrink-0">
                             <Shield className="w-2.5 h-2.5" />

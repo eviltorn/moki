@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowLeft, AtSign, Bell, BellOff, Check, CheckCheck, ImagePlus, LogOut, Mic, Pencil, Pin, Reply, Send, Shield, Smile, Trash2, User as UserIcon, Users, X } from 'lucide-react';
+import { ArrowLeft, AtSign, BadgeCheck, Bell, BellOff, Check, CheckCheck, ImagePlus, LogOut, Mic, Pencil, Pin, Reply, Send, Shield, Smile, Trash2, User as UserIcon, Users, X } from 'lucide-react';
 import { api } from '../api';
 import { haptic } from '../telegram';
 import type { GroupChat, GroupChatMember, GroupChatMessage } from '../types';
@@ -839,6 +839,12 @@ export function GroupChatModal({
                       }`}
                       loading="lazy" decoding="async"
                     />
+                    {mem.is_verified && (
+                      <span
+                        title="Преміум / Перевірений профіль"
+                        className="pointer-events-none absolute -top-0.5 -right-0.5 z-20 w-3 h-3 rounded-full bg-sky-400 border-2 border-white shadow-[0_0_6px_rgba(56,189,248,0.85)]"
+                      />
+                    )}
                     {mem.is_online && !isTypingNow && (
                       <span className="absolute bottom-0 right-0 z-20 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-white" />
                     )}
@@ -1131,6 +1137,9 @@ export function GroupChatModal({
                     />
                   </div>
                   <span className="text-[11px] font-extrabold text-[#5B4196]">{m.sender_name}</span>
+                  {m.sender_verified && (
+                    <BadgeCheck className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                  )}
                   {m.sender_id === 0 ? (
                     <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded-full bg-[#6C53A8]/15 text-[#6C53A8] text-[9px] font-extrabold">
                       🤖 Бот
